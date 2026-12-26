@@ -98,7 +98,7 @@ document.addEventListener('click',e=>{
 function exportData(){const blob=new Blob([JSON.stringify({format:'central-inteligencias-export-v1',exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='central-inteligencias-backup.json';a.click();URL.revokeObjectURL(a.href)}
 $('#exportBtn').onclick=exportData;$('#exportBtn2').onclick=exportData;$('#importBtn').onclick=()=>$('#importFile').click();
 $('#importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());const d=parsed.data;if(!d||!Array.isArray(d.tasks)||!Array.isArray(d.agents)||!Array.isArray(d.approvals)||!Array.isArray(d.memory)||!Array.isArray(d.projects))throw Error('Formato não reconhecido');if(confirm('Substituir os dados locais pelos dados deste arquivo?')){state=d;log('Dados importados de arquivo JSON');save();alert('Importação concluída.')}}catch(err){alert('Não foi possível importar: '+err.message)}e.target.value=''});
-$('#clearBtn').onclick=()=>{if(confirm('Isso apagará tarefas, agentes personalizados, aprovações, notas e projetos locais. Continuar?')){state=initial();log('Dados locais reinicializados');save()}};
+$('#clearBtn').onclick=()=>{const scope=apiToken?'ATENÇÃO: isso apagará os dados deste aparelho E substituirá o banco compartilhado por um conjunto vazio.':'Isso apagará os dados locais deste navegador.';if(confirm(scope+' Continuar?')){state=initial();log('Dados reinicializados');save()}};
 
 async function connectBackend(){
  const token=prompt('Cole o token de acesso do backend. Ele ficará apenas na memória desta aba e não será salvo no navegador:');
@@ -112,7 +112,7 @@ async function connectBackend(){
   const localCount=Object.values(sharedData()).reduce((n,a)=>n+a.length,0);
   apiToken=token;
   if(remoteCount>0){
-   if(confirm('O banco já possui '+remoteCount+' registros. OK = carregar os dados do banco neste aparelho. Cancelar = manter os dados locais e enviá-los ao banco.')){
+   if(localCount===0||confirm('O banco já possui '+remoteCount+' registros. OK = carregar os dados do banco neste aparelho. Cancelar = manter os dados locais e enviá-los ao banco.')){
     setSharedData(remote);log('Dados carregados do banco compartilhado');localStorage.setItem(KEY,JSON.stringify(state));render();
    }else{
     const saved=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
