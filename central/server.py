@@ -8,10 +8,10 @@ from __future__ import annotations
 import hmac
 import json
 import os
-import secrets
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -48,8 +48,17 @@ class CentralStore:
         connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
+    @contextmanager
+    def session(self):
+        connection = self.connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def initialize(self) -> None:
-        with self.connect() as db:
+        with self.session() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS records (
                     id TEXT PRIMARY KEY,
