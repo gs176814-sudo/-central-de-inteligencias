@@ -1,0 +1,96 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from central.server import CentralStore, RESOURCES, app
+
+
+class CentralStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = CentralStore(Path(self.temp.name) / "central.sqlite3")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_persists_records_between_store_instances(self):
+        created = self.store.create_record("tasks", {"title": "Auditar projeto"})
+        reopened = CentralStore(self.store.database_path)
+        items = reopened.list_records("tasks")
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["id"], created["id"])
+        self.assertEqual(items[0]["title"], "Auditar projeto")
+
+    def test_update_and_delete_are_scoped_to_resource(self):
+        created = self.store.create_record("agents", {"name": "Analista"})
+        self.assertIsNone(self.store.update_record("tasks", created["id"], {"name": "X"}))
+        updated = self.store.update_record("agents", created["id"], {"name": "Analista macro"})
+        self.assertEqual(updated["name"], "Analista macro")
+        self.assertTrue(self.store.delete_record("agents", created["id"]))
+        self.assertFalse(self.store.delete_record("agents", created["id"]))
+
+    def test_audit_log_records_mutations(self):
+        item = self.store.create_record("memory", {"title": "Decisão"})
+        self.store.update_record("memory", item["id"], {"title": "Decisão revista"})
+        self.store.delete_record("memory", item["id"])
+        self.assertEqual([event["event"] for event in self.store.audit_events()],
+                         ["created", "updated", "deleted"])
+
+    def test_rejects_unknown_resource(self):
+        with self.assertRaises(ValueError):
+            self.store.list_records("secrets")
+
+    def test_allowed_resources_are_explicit(self):
+        self.assertEqual(RESOURCES, {"agents", "tasks", "projects", "approvals", "memory"})
+
+
+class CentralApiTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {
+            "CENTRAL_API_TOKEN": "test-token-that-is-long-enough-123456",
+            "CENTRAL_DATABASE_PATH": str(Path(self.temp.name) / "api.sqlite3"),
+            "CENTRAL_ALLOWED_ORIGINS": "https://example.test",
+        })
+        self.env.start()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.client.close()
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_health_does_not_require_authentication(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["execution"], "disabled")
+
+    def test_data_routes_reject_missing_or_invalid_token(self):
+        self.assertEqual(self.client.get("/api/tasks").status_code, 401)
+        response = self.client.get("/api/tasks", headers={"Authorization": "Bearer wrong"})
+        self.assertEqual(response.status_code, 401)
+
+    def test_authenticated_crud_and_audit(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        created = self.client.post("/api/tasks", json={"data": {"title": "Teste"}},
+                                   headers=headers)
+        self.assertEqual(created.status_code, 201)
+        record_id = created.json()["id"]
+        listed = self.client.get("/api/tasks", headers=headers)
+        self.assertEqual(listed.json()["items"][0]["title"], "Teste")
+        updated = self.client.put(f"/api/tasks/{record_id}",
+                                  json={"data": {"title": "Atualizada"}}, headers=headers)
+        self.assertEqual(updated.status_code, 200)
+        audit = self.client.get("/api/audit/events", headers=headers)
+        self.assertEqual([x["event"] for x in audit.json()["items"]],
+                         ["created", "updated"])
+        deleted = self.client.delete(f"/api/tasks/{record_id}", headers=headers)
+        self.assertEqual(deleted.status_code, 204)
+
+
+if __name__ == "__main__":
+    unittest.main()
