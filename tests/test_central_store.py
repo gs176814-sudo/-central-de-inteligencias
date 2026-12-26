@@ -25,6 +25,19 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual(items[0]["id"], created["id"])
         self.assertEqual(items[0]["title"], "Auditar projeto")
 
+    def test_in_memory_database_persists_between_connections(self):
+        memory_store = CentralStore(":memory:")
+        created = memory_store.create_record("tasks", {"title": "Memória compartilhada"})
+        listed = memory_store.list_records("tasks")
+        self.assertEqual(listed[0]["id"], created["id"])
+        self.assertEqual(listed[0]["title"], "Memória compartilhada")
+
+    def test_record_listing_supports_bounded_pagination(self):
+        for title in ("A", "B", "C"):
+            self.store.create_record("tasks", {"title": title})
+        page = self.store.list_records("tasks", limit=2, offset=1)
+        self.assertEqual(len(page), 2)
+
     def test_update_and_delete_are_scoped_to_resource(self):
         created = self.store.create_record("agents", {"name": "Analista"})
         self.assertIsNone(self.store.update_record("tasks", created["id"], {"name": "X"}))
@@ -88,6 +101,18 @@ class CentralApiTests(unittest.TestCase):
             headers={**headers, "Content-Type": "application/json"},
         )
         self.assertEqual(response.status_code, 413)
+
+    def test_api_pagination_and_limit_validation(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        for title in ("A", "B", "C"):
+            self.client.post("/api/tasks", json={"data": {"title": title}}, headers=headers)
+        page = self.client.get("/api/tasks?limit=2&offset=1", headers=headers)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(len(page.json()["items"]), 2)
+        invalid = self.client.get("/api/tasks?limit=501", headers=headers)
+        self.assertEqual(invalid.status_code, 422)
+        audit = self.client.get("/api/audit/events?limit=2", headers=headers)
+        self.assertEqual(len(audit.json()["items"]), 2)
 
     def test_authenticated_crud_and_audit(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
