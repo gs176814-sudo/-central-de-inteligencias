@@ -87,7 +87,7 @@ class CentralStore:
     def list_records(self, resource: str) -> list[dict[str, Any]]:
         self._resource(resource)
         self.initialize()
-        with self.connect() as db:
+        with self.session() as db
             rows = db.execute(
                 "SELECT id, data, created_at, updated_at FROM records "
                 "WHERE resource = ? ORDER BY updated_at DESC", (resource,)
@@ -103,7 +103,7 @@ class CentralStore:
         self.initialize()
         record_id, now = str(uuid.uuid4()), utc_now()
         encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-        with self.connect() as db:
+        with self.session() as db
             db.execute(
                 "INSERT INTO records(id, resource, data, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?)", (record_id, resource, encoded, now, now)
@@ -123,7 +123,7 @@ class CentralStore:
         self.initialize()
         now = utc_now()
         encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-        with self.connect() as db:
+        with self.session() as db
             cursor = db.execute(
                 "UPDATE records SET data = ?, updated_at = ? "
                 "WHERE id = ? AND resource = ?",
@@ -146,7 +146,7 @@ class CentralStore:
         self._resource(resource)
         self.initialize()
         now = utc_now()
-        with self.connect() as db:
+        with self.session() as db
             cursor = db.execute(
                 "DELETE FROM records WHERE id = ? AND resource = ?",
                 (record_id, resource)
@@ -161,7 +161,7 @@ class CentralStore:
 
     def audit_events(self) -> list[dict[str, Any]]:
         self.initialize()
-        with self.connect() as db:
+        with self.session() as db
             rows = db.execute(
                 "SELECT event, resource, record_id, occurred_at, details "
                 "FROM audit_log ORDER BY id"
