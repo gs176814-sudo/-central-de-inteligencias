@@ -44,6 +44,12 @@ class CentralStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.list_records("secrets")
 
+    def test_server_generated_id_cannot_be_overridden_by_record_data(self):
+        created = self.store.create_record("tasks", {"id": "forged", "title": "Teste"})
+        self.assertNotEqual(created["id"], "forged")
+        listed = self.store.list_records("tasks")
+        self.assertEqual(listed[0]["id"], created["id"])
+
     def test_allowed_resources_are_explicit(self):
         self.assertEqual(RESOURCES, {"agents", "tasks", "projects", "approvals", "memory"})
 
@@ -73,6 +79,15 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/tasks").status_code, 401)
         response = self.client.get("/api/tasks", headers={"Authorization": "Bearer wrong"})
         self.assertEqual(response.status_code, 401)
+
+    def test_oversized_request_body_is_rejected(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        response = self.client.post(
+            "/api/tasks",
+            content='{"data":{"value":"' + ("x" * 270_000) + '"}}',
+            headers={**headers, "Content-Type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 413)
 
     def test_authenticated_crud_and_audit(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
