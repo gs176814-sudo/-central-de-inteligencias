@@ -45,16 +45,22 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const initial=()=>({tasks:[],agents:[{id:'chatgpt',name:'ChatGPT',role:'Gerente-geral / coordenação',mode:'manual',status:'Assistido/manual'},{id:'gemini',name:'Gemini',role:'Pesquisa e segunda opinião',mode:'manual',status:'Não conectado'},{id:'claude',name:'Claude',role:'Raciocínio e revisão',mode:'manual',status:'Não conectado'}],approvals:[],memory:[],projects:[{id:'central',name:'Central de Inteligências',goal:'Construir uma plataforma multiagente segura, expansível e com custo de R$ 0,00.'}],activity:[]});
 let state;
 let apiToken='';
+let snapshotRevision=null;
 let syncQueue=Promise.resolve();
 try{state=JSON.parse(localStorage.getItem(KEY))||initial()}catch(e){state=initial()}
 function sharedData(){return {tasks:state.tasks,agents:state.agents,projects:state.projects,approvals:state.approvals,memory:state.memory}}
 function setSharedData(data){state={...state,...data,activity:state.activity||[]}}
+async function pushSnapshot(){
+ const response=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({revision:snapshotRevision,data:sharedData()})});
+ if(response.status===409){apiToken='';snapshotRevision=null;throw Error('O banco foi alterado em outro dispositivo. A sincronização foi pausada para proteger os dados; reconecte e carregue a versão mais recente.');}
+ if(!response.ok)throw Error('Falha ao salvar no banco ('+response.status+').');
+ const result=await response.json();snapshotRevision=result.revision;
+}
 function save(){
  localStorage.setItem(KEY,JSON.stringify(state));render();
  if(apiToken){
   syncQueue=syncQueue.then(async()=>{
-   const response=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
-   if(!response.ok)throw Error('Falha ao salvar no banco ('+response.status+').');
+   await pushSnapshot();
    $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
   }).catch(err=>{$('#connectionStatus').textContent='ERRO DE SINCRONIZAÇÃO';console.error(err)});
  }
@@ -107,7 +113,7 @@ async function connectBackend(){
  try{
   const response=await fetch('/api/snapshot',{headers:{'Authorization':'Bearer '+token}});
   if(!response.ok)throw Error(response.status===401?'Token inválido.':response.status===503?'Backend ainda não configurado no servidor.':'Não foi possível acessar o banco ('+response.status+').');
-  const payload=await response.json();const remote=payload.data;
+  const payload=await response.json();const remote=payload.data;snapshotRevision=payload.revision;
   const remoteCount=Object.values(remote).reduce((n,a)=>n+a.length,0);
   const localCount=Object.values(sharedData()).reduce((n,a)=>n+a.length,0);
   apiToken=token;
@@ -115,18 +121,16 @@ async function connectBackend(){
    if(localCount===0||confirm('O banco já possui '+remoteCount+' registros. OK = carregar os dados do banco neste aparelho. Cancelar = manter os dados locais e enviá-los ao banco.')){
     setSharedData(remote);log('Dados carregados do banco compartilhado');localStorage.setItem(KEY,JSON.stringify(state));render();
    }else{
-    const saved=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
-    if(!saved.ok)throw Error('Não foi possível enviar os dados locais ao banco.');
+    await pushSnapshot();
    }
   }else if(localCount>0){
    if(confirm('O banco está vazio e este aparelho tem '+localCount+' registros. OK = enviar os dados locais ao banco. Cancelar = carregar o banco vazio e substituir a tela atual.')){
-    const saved=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
-    if(!saved.ok)throw Error('Não foi possível enviar os dados locais ao banco.');
+    await pushSnapshot();
    }else{setSharedData(remote);localStorage.setItem(KEY,JSON.stringify(state));render()}
   }else{setSharedData(remote);render()}
   $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
   log('Conexão com banco persistente estabelecida');localStorage.setItem(KEY,JSON.stringify(state));render();
- }catch(err){apiToken='';alert('Conexão não concluída: '+err.message);$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS'}
+ }catch(err){apiToken='';snapshotRevision=null;alert('Conexão não concluída: '+err.message);$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS'}
  finally{button.disabled=false;button.textContent='Conectar banco'}
 }
 $('#connectBtn').addEventListener('click',connectBackend);
