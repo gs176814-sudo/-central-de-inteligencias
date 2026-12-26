@@ -97,61 +97,127 @@ class SnapshotInput(BaseModel):
     data: dict[str, list[dict[str, Any]]]
 
 
+
+class DatabaseConnection:
+    """Small SQL compatibility layer for SQLite and PostgreSQL."""
+    def __init__(self, raw, postgres: bool = False):
+        self.raw = raw
+        self.postgres = postgres
+
+    def _query(self, sql: str) -> str:
+        return sql.replace("?", "%s") if self.postgres else sql
+
+    def execute(self, sql: str, params=()):
+        return self.raw.execute(self._query(sql), params)
+
+    def executemany(self, sql: str, params):
+        return self.raw.executemany(self._query(sql), params)
+
+    def executescript(self, script: str):
+        if self.postgres:
+            for statement in script.split(";"):
+                if statement.strip():
+                    self.execute(statement)
+        else:
+            self.raw.executescript(script)
+
+    def close(self):
+        self.raw.close()
+
+
 class CentralStore:
     """Small SQLite repository with an append-only audit trail."""
 
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
+        self.is_postgres = self.database_path.startswith(("postgresql://", "postgres://"))
+        if self.database_path.startswith("postgres://"):
+            self.database_path = "postgresql://" + self.database_path[len("postgres://"):]
         self._memory_uri = (
             f"file:central-{uuid.uuid4().hex}?mode=memory&cache=shared"
-            if self.database_path == ":memory:" else None
+            if self.database_path == ":memory:" and not self.is_postgres else None
         )
         self._memory_keeper = (
             sqlite3.connect(self._memory_uri, uri=True, timeout=10)
             if self._memory_uri else None
         )
 
-    def connect(self) -> sqlite3.Connection:
+    def connect(self) -> DatabaseConnection:
+        if self.is_postgres:
+            try:
+                import psycopg
+                from psycopg.rows import dict_row
+            except ImportError as exc:
+                raise RuntimeError("PostgreSQL configurado, mas psycopg não está instalado.") from exc
+            raw = psycopg.connect(self.database_path, row_factory=dict_row, connect_timeout=10)
+            return DatabaseConnection(raw, postgres=True)
         if self._memory_uri:
-            connection = sqlite3.connect(self._memory_uri, uri=True, timeout=10)
+            raw = sqlite3.connect(self._memory_uri, uri=True, timeout=10)
         else:
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-            connection = sqlite3.connect(self.database_path, timeout=10)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA journal_mode = WAL")
-        return connection
+            raw = sqlite3.connect(self.database_path, timeout=10)
+        raw.row_factory = sqlite3.Row
+        raw.execute("PRAGMA foreign_keys = ON")
+        raw.execute("PRAGMA journal_mode = WAL")
+        return DatabaseConnection(raw)
+
+
 
     @contextmanager
     def session(self):
         connection = self.connect()
         try:
-            with connection:
+            with connection.raw:
                 yield connection
         finally:
             connection.close()
 
     def initialize(self) -> None:
         with self.session() as db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS records (
-                    id TEXT PRIMARY KEY,
-                    resource TEXT NOT NULL,
-                    data TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_records_resource_updated
-                    ON records(resource, updated_at DESC);
-                CREATE TABLE IF NOT EXISTS audit_log (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    event TEXT NOT NULL,
-                    resource TEXT NOT NULL,
-                    record_id TEXT,
-                    occurred_at TEXT NOT NULL,
-                    details TEXT NOT NULL
-                );
-            """)
+            if self.is_postgres:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS records (
+                        id TEXT PRIMARY KEY,
+                        resource TEXT NOT NULL,
+                        data TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                """)
+                db.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_records_resource_updated
+                    ON records(resource, updated_at DESC)
+                """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS audit_log (
+                        id BIGSERIAL PRIMARY KEY,
+                        event TEXT NOT NULL,
+                        resource TEXT NOT NULL,
+                        record_id TEXT,
+                        occurred_at TEXT NOT NULL,
+                        details TEXT NOT NULL
+                    )
+                """)
+            else:
+                db.executescript("""
+                    CREATE TABLE IF NOT EXISTS records (
+                        id TEXT PRIMARY KEY,
+                        resource TEXT NOT NULL,
+                        data TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_records_resource_updated
+                        ON records(resource, updated_at DESC);
+                    CREATE TABLE IF NOT EXISTS audit_log (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        event TEXT NOT NULL,
+                        resource TEXT NOT NULL,
+                        record_id TEXT,
+                        occurred_at TEXT NOT NULL,
+                        details TEXT NOT NULL
+                    );
+                """)
 
     @staticmethod
     def _resource(resource: str) -> None:
@@ -314,6 +380,9 @@ class CentralStore:
 
 
 def configured_store() -> CentralStore:
+    database_url = os.getenv("CENTRAL_DATABASE_URL", "").strip()
+    if database_url:
+        return CentralStore(database_url)
     path = os.getenv("CENTRAL_DATABASE_PATH", "data/central.sqlite3")
     return CentralStore(path)
 
