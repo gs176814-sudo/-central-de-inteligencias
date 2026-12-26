@@ -94,7 +94,12 @@ class RecordInput(BaseModel):
 
 
 class SnapshotInput(BaseModel):
+    revision: int = Field(ge=0)
     data: dict[str, list[dict[str, Any]]]
+
+
+class SnapshotConflictError(RuntimeError):
+    """Raised when a client tries to replace a newer shared snapshot."""
 
 
 
@@ -198,6 +203,12 @@ class CentralStore:
                         details TEXT NOT NULL
                     )
                 """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS snapshot_meta (
+                        id INTEGER PRIMARY KEY,
+                        revision BIGINT NOT NULL
+                    )
+                """)
             else:
                 db.executescript("""
                     CREATE TABLE IF NOT EXISTS records (
@@ -217,7 +228,13 @@ class CentralStore:
                         occurred_at TEXT NOT NULL,
                         details TEXT NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS snapshot_meta (
+                        id INTEGER PRIMARY KEY,
+                        revision INTEGER NOT NULL
+                    );
                 """)
+            db.execute("INSERT INTO snapshot_meta(id, revision) VALUES (1, 0) "
+                       "ON CONFLICT (id) DO NOTHING")
 
     @staticmethod
     def _resource(resource: str) -> None:
@@ -302,11 +319,14 @@ class CentralStore:
             return cursor.rowcount > 0
 
 
-    def get_snapshot(self) -> dict[str, list[dict[str, Any]]]:
-        """Return all shared resources as one consistent browser snapshot."""
+    def get_snapshot_state(self) -> dict[str, Any]:
+        """Return snapshot data and revision from one consistent database view."""
         self.initialize()
         snapshot: dict[str, list[dict[str, Any]]] = {name: [] for name in RESOURCES}
         with self.session() as db:
+            if self.is_postgres:
+                db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            meta = db.execute("SELECT revision FROM snapshot_meta WHERE id = 1").fetchone()
             rows = db.execute(
                 "SELECT id, resource, data, created_at, updated_at "
                 "FROM records ORDER BY resource, updated_at DESC, id"
@@ -318,10 +338,16 @@ class CentralStore:
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],
             })
-        return snapshot
+        return {"data": snapshot, "revision": int(meta["revision"])}
 
-    def replace_snapshot(self, snapshot: dict[str, list[dict[str, Any]]]) -> dict[str, int]:
-        """Atomically replace shared records while preserving supplied IDs/timestamps."""
+    def get_snapshot(self) -> dict[str, list[dict[str, Any]]]:
+        """Backward-compatible data-only snapshot accessor."""
+        return self.get_snapshot_state()["data"]
+
+    def replace_snapshot(
+        self, snapshot: dict[str, list[dict[str, Any]]], expected_revision: int
+    ) -> dict[str, Any]:
+        """Replace the snapshot only if the caller still holds the current revision."""
         if not isinstance(snapshot, dict) or set(snapshot) != RESOURCES:
             raise ValueError("O snapshot deve conter exatamente os cinco recursos permitidos.")
         total = 0
@@ -355,6 +381,12 @@ class CentralStore:
         self.initialize()
         counts = {resource: len(snapshot[resource]) for resource in RESOURCES}
         with self.session() as db:
+            cursor = db.execute(
+                "UPDATE snapshot_meta SET revision = revision + 1 "
+                "WHERE id = 1 AND revision = ?", (expected_revision,)
+            )
+            if cursor.rowcount != 1:
+                raise SnapshotConflictError("O banco recebeu alterações mais recentes. Recarregue os dados antes de salvar.")
             db.execute("DELETE FROM records")
             db.executemany(
                 "INSERT INTO records(id, resource, data, created_at, updated_at) "
@@ -366,7 +398,7 @@ class CentralStore:
                 ("snapshot_replaced", "all", None, now,
                  json.dumps({"counts": counts, "total": total}, ensure_ascii=False))
             )
-        return counts
+        return {"counts": counts, "revision": expected_revision + 1}
 
     def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         self.initialize()
@@ -431,7 +463,7 @@ def health() -> dict[str, str]:
 
 @app.get("/api/snapshot")
 def read_snapshot(_: str = Depends(require_ceo)) -> dict[str, Any]:
-    return {"data": configured_store().get_snapshot()}
+    return configured_store().get_snapshot_state()
 
 
 @app.get("/api/{resource}")
@@ -482,10 +514,12 @@ def delete_resource(resource: str, record_id: str,
 @app.put("/api/snapshot")
 def write_snapshot(payload: SnapshotInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
     try:
-        counts = configured_store().replace_snapshot(payload.data)
+        result = configured_store().replace_snapshot(payload.data, payload.revision)
+    except SnapshotConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"status": "saved", "counts": counts}
+    return {"status": "saved", **result}
 
 
 @app.get("/api/audit/events")
