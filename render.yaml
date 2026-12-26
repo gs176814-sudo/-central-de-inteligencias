@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: central-de-inteligencias
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.central
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: CENTRAL_API_TOKEN
+        generateValue: true
+      - key: CENTRAL_DATABASE_URL
+        sync: false
