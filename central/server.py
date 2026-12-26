@@ -25,6 +25,66 @@ MAX_BODY_BYTES = 256_000
 bearer = HTTPBearer(auto_error=False)
 
 
+class RequestSizeLimitMiddleware:
+    """Reject oversized HTTP request bodies before route processing."""
+
+    def __init__(self, app, max_bytes: int = MAX_BODY_BYTES):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        content_length = headers.get(b"content-length")
+        if content_length:
+            try:
+                if int(content_length) > self.max_bytes:
+                    await self._reject(send)
+                    return
+            except ValueError:
+                await self._reject(send)
+                return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            body.extend(message.get("body", b""))
+            if len(body) > self.max_bytes:
+                await self._reject(send)
+                return
+            if not message.get("more_body", False):
+                break
+
+        replayed = False
+
+        async def replay_body():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_body, send)
+
+    @staticmethod
+    async def _reject(send):
+        body = b'{"detail":"Corpo da requisicao excede o limite permitido."}'
+        await send({
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [(b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode("ascii"))],
+        })
+        await send({"type": "http.response.body", "body": body})
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -92,7 +152,7 @@ class CentralStore:
                 "SELECT id, data, created_at, updated_at FROM records "
                 "WHERE resource = ? ORDER BY updated_at DESC", (resource,)
             ).fetchall()
-        return [{"id": row["id"], **json.loads(row["data"]),
+        return [{**json.loads(row["data"]), "id": row["id"],
                  "created_at": row["created_at"], "updated_at": row["updated_at"]}
                 for row in rows]
 
@@ -113,7 +173,7 @@ class CentralStore:
                 "VALUES (?, ?, ?, ?, ?)",
                 ("created", resource, record_id, now, "{}")
             )
-        return {"id": record_id, **data, "created_at": now, "updated_at": now}
+        return {**data, "id": record_id, "created_at": now, "updated_at": now}
 
     def update_record(self, resource: str, record_id: str,
                       data: dict[str, Any]) -> dict[str, Any] | None:
@@ -139,7 +199,7 @@ class CentralStore:
             row = db.execute(
                 "SELECT created_at FROM records WHERE id = ?", (record_id,)
             ).fetchone()
-        return {"id": record_id, **data, "created_at": row["created_at"],
+        return {**data, "id": record_id, "created_at": row["created_at"],
                 "updated_at": now}
 
     def delete_record(self, resource: str, record_id: str) -> bool:
@@ -179,6 +239,7 @@ app = FastAPI(
     version="0.1.0",
     description="API persistente para tarefas, agentes, projetos, memória e aprovações.",
 )
+app.add_middleware(RequestSizeLimitMiddleware)
 
 allowed_origins = [
     origin.strip() for origin in os.getenv("CENTRAL_ALLOWED_ORIGINS", "").split(",")
