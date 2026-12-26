@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Central de Inteligências</title>
+  <style>
+    :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+    body { width: 340px; margin: 0; padding: 16px; }
+    h1 { font-size: 17px; margin: 0 0 8px; }
+    .status { display: inline-block; padding: 4px 8px; border-radius: 99px; background: #176b3a; color: white; font-size: 11px; }
+    p { line-height: 1.45; }
+    #page { overflow-wrap: anywhere; opacity: .85; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 110px; resize: vertical; font: 12px ui-monospace, monospace; }
+    button { width: 100%; padding: 10px; margin-top: 10px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    #copy { background: #2563eb; color: white; }
+    #refresh { background: #7773; }
+    .note { font-size: 11px; opacity: .7; }
+  </style>
+</head>
+<body>
+  <h1>Central de Inteligências</h1>
+  <span class="status">SOMENTE LEITURA</span>
+  <p id="page">Carregando aba atual…</p>
+  <textarea id="context" readonly aria-label="Metadados da aba atual"></textarea>
+  <button id="copy" type="button">Copiar metadados</button>
+  <button id="refresh" type="button">Atualizar leitura</button>
+  <p class="note">A extensão só lê título e endereço da aba atual após abrir o painel. Não lê formulários, senhas ou conteúdo da página. Nada é enviado a servidores.</p>
+  <script src="popup.js"></script>
+</body>
+</html>
