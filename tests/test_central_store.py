@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from central.server import CentralStore, RESOURCES, app
+from central.server import CentralStore, RESOURCES, app, configured_store
 
 
 class CentralStoreTests(unittest.TestCase):
@@ -16,6 +16,20 @@ class CentralStoreTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+
+    def test_postgres_url_selects_postgres_backend(self):
+        store = CentralStore("postgresql://user:password@localhost/database")
+        self.assertTrue(store.is_postgres)
+
+    def test_configured_store_prefers_database_url(self):
+        with patch.dict(os.environ, {
+            "CENTRAL_DATABASE_URL": "postgresql://user:password@localhost/database",
+            "CENTRAL_DATABASE_PATH": "/tmp/should-not-be-used.sqlite3",
+        }):
+            store = configured_store()
+        self.assertTrue(store.is_postgres)
+        self.assertTrue(store.database_path.startswith("postgresql://"))
 
     def test_persists_records_between_store_instances(self):
         created = self.store.create_record("tasks", {"title": "Auditar projeto"})
