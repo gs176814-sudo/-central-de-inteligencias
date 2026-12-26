@@ -67,6 +67,28 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual(RESOURCES, {"agents", "tasks", "projects", "approvals", "memory"})
 
 
+
+    def test_snapshot_round_trip_preserves_records_and_audits_replacement(self):
+        original = {
+            "agents": [{"id": "agent-1", "name": "Analista", "created_at": "2026-01-01T00:00:00Z"}],
+            "tasks": [{"id": "task-1", "title": "Tarefa", "created_at": "2026-01-02T00:00:00Z"}],
+            "projects": [], "approvals": [], "memory": [],
+        }
+        counts = self.store.replace_snapshot(original)
+        self.assertEqual(counts["agents"], 1)
+        restored = self.store.get_snapshot()
+        self.assertEqual(restored["agents"][0]["id"], "agent-1")
+        self.assertEqual(restored["tasks"][0]["title"], "Tarefa")
+        self.assertEqual(self.store.audit_events()[-1]["event"], "snapshot_replaced")
+
+    def test_snapshot_rejects_duplicate_ids_without_replacing_existing_data(self):
+        self.store.create_record("tasks", {"title": "Preservar"})
+        invalid = {"agents": [{"id": "same"}], "tasks": [{"id": "same"}],
+                   "projects": [], "approvals": [], "memory": []}
+        with self.assertRaises(ValueError):
+            self.store.replace_snapshot(invalid)
+        self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
+
 class CentralApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -113,6 +135,28 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 422)
         audit = self.client.get("/api/audit/events?limit=2", headers=headers)
         self.assertEqual(len(audit.json()["items"]), 2)
+
+
+    def test_snapshot_requires_authentication_and_round_trips(self):
+        self.assertEqual(self.client.get("/api/snapshot").status_code, 401)
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        payload = {"data": {"agents": [], "tasks": [{"id": "t1", "title": "Persistir"}],
+                            "projects": [], "approvals": [], "memory": []}}
+        saved = self.client.put("/api/snapshot", json=payload, headers=headers)
+        self.assertEqual(saved.status_code, 200)
+        loaded = self.client.get("/api/snapshot", headers=headers)
+        self.assertEqual(loaded.json()["data"]["tasks"][0]["title"], "Persistir")
+
+    def test_snapshot_rejects_duplicate_ids(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        payload = {"data": {"agents": [{"id": "dup"}], "tasks": [{"id": "dup"}],
+                            "projects": [], "approvals": [], "memory": []}}
+        self.assertEqual(self.client.put("/api/snapshot", json=payload, headers=headers).status_code, 422)
+
+    def test_web_interface_is_served_from_api_origin(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Central de Inteligências", response.text)
 
     def test_authenticated_crud_and_audit(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}

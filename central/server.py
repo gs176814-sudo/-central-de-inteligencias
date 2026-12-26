@@ -93,6 +93,10 @@ class RecordInput(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+class SnapshotInput(BaseModel):
+    data: dict[str, list[dict[str, Any]]]
+
+
 class CentralStore:
     """Small SQLite repository with an append-only audit trail."""
 
@@ -231,6 +235,73 @@ class CentralStore:
                 )
             return cursor.rowcount > 0
 
+
+    def get_snapshot(self) -> dict[str, list[dict[str, Any]]]:
+        """Return all shared resources as one consistent browser snapshot."""
+        self.initialize()
+        snapshot: dict[str, list[dict[str, Any]]] = {name: [] for name in RESOURCES}
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT id, resource, data, created_at, updated_at "
+                "FROM records ORDER BY resource, updated_at DESC, id"
+            ).fetchall()
+        for row in rows:
+            snapshot[row["resource"]].append({
+                **json.loads(row["data"]),
+                "id": row["id"],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            })
+        return snapshot
+
+    def replace_snapshot(self, snapshot: dict[str, list[dict[str, Any]]]) -> dict[str, int]:
+        """Atomically replace shared records while preserving supplied IDs/timestamps."""
+        if not isinstance(snapshot, dict) or set(snapshot) != RESOURCES:
+            raise ValueError("O snapshot deve conter exatamente os cinco recursos permitidos.")
+        total = 0
+        prepared = []
+        seen_ids: set[str] = set()
+        now = utc_now()
+        for resource in sorted(RESOURCES):
+            items = snapshot[resource]
+            if not isinstance(items, list) or len(items) > 5000:
+                raise ValueError(f"Lista inválida ou grande demais: {resource}.")
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ValueError(f"Registro inválido em {resource}.")
+                record_id = item.get("id")
+                if not isinstance(record_id, str) or not record_id or len(record_id) > 128:
+                    record_id = str(uuid.uuid4())
+                if record_id in seen_ids:
+                    raise ValueError("O snapshot contém IDs duplicados.")
+                seen_ids.add(record_id)
+                created_at = item.get("created_at")
+                updated_at = item.get("updated_at")
+                if not isinstance(created_at, str) or len(created_at) > 64:
+                    created_at = now
+                if not isinstance(updated_at, str) or len(updated_at) > 64:
+                    updated_at = created_at
+                data = {key: value for key, value in item.items()
+                        if key not in {"id", "created_at", "updated_at"}}
+                encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+                prepared.append((record_id, resource, encoded, created_at, updated_at))
+                total += 1
+        self.initialize()
+        counts = {resource: len(snapshot[resource]) for resource in RESOURCES}
+        with self.session() as db:
+            db.execute("DELETE FROM records")
+            db.executemany(
+                "INSERT INTO records(id, resource, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?)", prepared
+            )
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("snapshot_replaced", "all", None, now,
+                 json.dumps({"counts": counts, "total": total}, ensure_ascii=False))
+            )
+        return counts
+
     def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         self.initialize()
         with self.session() as db:
@@ -289,6 +360,11 @@ def health() -> dict[str, str]:
             "execution": "disabled"}
 
 
+@app.get("/api/snapshot")
+def read_snapshot(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return {"data": configured_store().get_snapshot()}
+
+
 @app.get("/api/{resource}")
 def list_resource(
     resource: str,
@@ -334,6 +410,15 @@ def delete_resource(resource: str, record_id: str,
         raise HTTPException(status_code=404, detail="Registro não encontrado.")
 
 
+@app.put("/api/snapshot")
+def write_snapshot(payload: SnapshotInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        counts = configured_store().replace_snapshot(payload.data)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"status": "saved", "counts": counts}
+
+
 @app.get("/api/audit/events")
 def audit(
     limit: int = Query(default=100, ge=1, le=500),
@@ -341,3 +426,9 @@ def audit(
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
     return {"items": configured_store().audit_events(limit, offset)}
+
+
+# The web app is served by the same origin, so the browser never needs CORS
+# configuration or a token embedded in public HTML.
+from fastapi.staticfiles import StaticFiles
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web")

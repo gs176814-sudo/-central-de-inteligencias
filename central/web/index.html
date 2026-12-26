@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="shell">
-<header class="top"><div class="brand"><div class="mark">CI</div><div><h1>Central de Inteligências</h1><p>Plataforma executiva • versão inicial local</p></div></div><div class="top-actions"><span class="status">MODO LOCAL • SEM APIs CONECTADAS</span><button id="exportBtn">Exportar dados</button><button id="importBtn">Importar</button><input id="importFile" type="file" accept="application/json" class="hidden"></div></header>
+<header class="top"><div class="brand"><div class="mark">CI</div><div><h1>Central de Inteligências</h1><p>Plataforma executiva • painel conectado ao banco quando autenticado</p></div></div><div class="top-actions"><span class="status" id="connectionStatus">DESCONECTADO • DADOS LOCAIS</span><button id="connectBtn">Conectar banco</button><button id="exportBtn">Exportar dados</button><button id="importBtn">Importar</button><input id="importFile" type="file" accept="application/json" class="hidden"></div></header>
 <div class="layout">
 <nav class="nav" aria-label="Navegação">
 <button class="active" data-page="overview">▦ Visão geral</button><button data-page="tasks">▤ Tarefas</button><button data-page="agents">◈ Agentes</button><button data-page="approvals">✓ Aprovações</button><button data-page="memory">▣ Memória</button><button data-page="projects">▧ Projetos</button><button data-page="settings">⚙ Dados e limites</button>
@@ -22,14 +22,14 @@
 <main>
 <section id="overview" class="page active"><div class="heading"><div><h2>Painel executivo</h2><p>Visão do trabalho registrado nesta instalação do navegador.</p></div><button class="primary" data-open="taskModal">+ Nova tarefa</button></div>
 <div class="metrics"><div class="metric"><span>Tarefas registradas</span><strong id="mTasks">0</strong></div><div class="metric"><span>Em andamento</span><strong id="mActive">0</strong></div><div class="metric"><span>Aguardando aprovação</span><strong id="mApprovals">0</strong></div><div class="metric"><span>Agentes cadastrados</span><strong id="mAgents">0</strong></div></div>
-<div class="notice">Esta versão salva informações somente neste navegador e dispositivo. Ela não autentica o CEO, não sincroniza dados entre aparelhos e não chama Gemini, Claude, corretoras ou serviços externos. Respostas de agentes devem ser inseridas manualmente e identificadas como manuais.</div>
+<div class="notice">Sem conectar o banco, os dados ficam neste navegador. Ao conectar, tarefas, agentes, projetos, aprovações e memória são sincronizados com o banco persistente. Agentes externos permanecem SEM APIs CONECTADAS e corretoras ainda não estão conectadas.</div>
 <div class="cols"><div class="panel"><h3>Atividade recente</h3><div id="recentList" class="list"></div></div><div class="panel"><h3>Agentes e conexão</h3><div id="agentSummary" class="list"></div></div></div></section>
 <section id="tasks" class="page"><div class="heading"><div><h2>Gestão de tarefas</h2><p>Registre objetivos, distribua manualmente e consolide as respostas.</p></div><button class="primary" data-open="taskModal">+ Nova tarefa</button></div><div id="taskList" class="list"></div></section>
 <section id="agents" class="page"><div class="heading"><div><h2>Agentes</h2><p>Cadastro e estado declarado. Cadastro não significa integração.</p></div><button class="primary" data-open="agentModal">+ Cadastrar agente</button></div><div id="agentList" class="list"></div></section>
 <section id="approvals" class="page"><div class="heading"><div><h2>Central de aprovações</h2><p>Registro local de decisões do CEO; não autoriza nem executa ações externas.</p></div><button class="primary" data-open="approvalModal">+ Registrar solicitação</button></div><div class="notice">Aprovações registradas aqui são apenas controle local. Não devem ser usadas como autorização de ordens financeiras ou comandos externos.</div><div id="approvalList" class="list"></div></section>
 <section id="memory" class="page"><div class="heading"><div><h2>Memória institucional</h2><p>Notas e decisões persistidas neste navegador.</p></div><button class="primary" data-open="memoryModal">+ Nova nota</button></div><div id="memoryList" class="list"></div></section>
 <section id="projects" class="page"><div class="heading"><div><h2>Projetos</h2><p>Organize frentes de trabalho e seus objetivos.</p></div><button class="primary" data-open="projectModal">+ Novo projeto</button></div><div id="projectList" class="list"></div></section>
-<section id="settings" class="page"><div class="heading"><div><h2>Dados, segurança e limites</h2><p>Transparência sobre o que esta versão faz e não faz.</p></div></div><div class="panel"><h3>Persistência e privacidade</h3><p class="muted small">Os dados ficam no armazenamento local do navegador. Limpar os dados do site pode apagá-los. Use Exportar dados para guardar uma cópia JSON. Não registre senhas, tokens, chaves de API, dados bancários ou informações sigilosas.</p><div class="row"><button id="exportBtn2">Exportar cópia JSON</button><button class="danger" id="clearBtn">Apagar dados locais</button></div></div><div class="panel"><h3>Integrações</h3><table class="table"><thead><tr><th>Componente</th><th>Estado</th><th>Observação</th></tr></thead><tbody><tr><td>ChatGPT gerente-geral</td><td><span class="tag yellow">Assistido/manual</span></td><td>Esta página não acessa sua conta ChatGPT.</td></tr><tr><td>Gemini</td><td><span class="tag red">Não conectado</span></td><td>Sem chave/API configurada.</td></tr><tr><td>Claude</td><td><span class="tag red">Não conectado</span></td><td>Sem chave/API configurada.</td></tr><tr><td>Corretoras e plataformas</td><td><span class="tag red">Desativado</span></td><td>Nenhuma ordem ou operação é enviada.</td></tr><tr><td>Memória compartilhada</td><td><span class="tag yellow">Local</span></td><td>Sem banco de dados remoto/autenticação.</td></tr></tbody></table></div><div class="panel"><h3>Sobre a versão</h3><p class="muted small">MVP de interface local, sem backend, login, sincronização, APIs de IA ou execução financeira. Próxima fase de engenharia: autenticação real, backend persistente, autorização segura e conectores oficiais somente após validar custo e termos.</p><p class="small">Versão 0.1.0 • Orçamento de execução: R$ 0,00 • Execução externa: bloqueada</p></div></section>
+<section id="settings" class="page"><div class="heading"><div><h2>Dados, segurança e limites</h2><p>Transparência sobre o que esta versão faz e não faz.</p></div></div><div class="panel"><h3>Persistência e privacidade</h3><p class="muted small">Sem conexão, os dados ficam no navegador. Com conexão, os registros principais são sincronizados com o banco. O token de acesso é mantido apenas na memória desta aba; ao atualizar a página será necessário conectar novamente. Use HTTPS e nunca compartilhe o token.</p><div class="row"><button id="exportBtn2">Exportar cópia JSON</button><button class="danger" id="clearBtn">Apagar dados locais</button></div></div><div class="panel"><h3>Integrações</h3><table class="table"><thead><tr><th>Componente</th><th>Estado</th><th>Observação</th></tr></thead><tbody><tr><td>ChatGPT gerente-geral</td><td><span class="tag yellow">Assistido/manual</span></td><td>Esta página não acessa sua conta ChatGPT.</td></tr><tr><td>Gemini</td><td><span class="tag red">Não conectado</span></td><td>Sem chave/API configurada.</td></tr><tr><td>Claude</td><td><span class="tag red">Não conectado</span></td><td>Sem chave/API configurada.</td></tr><tr><td>Corretoras e plataformas</td><td><span class="tag red">Desativado</span></td><td>Nenhuma ordem ou operação é enviada.</td></tr><tr><td>Memória compartilhada</td><td><span class="tag yellow">Banco ao conectar</span></td><td>Persistência compartilhada protegida por token de operador.</td></tr></tbody></table></div><div class="panel"><h3>Sobre a versão</h3><p class="muted small">Painel web com backend persistente e token compartilhado. O token não autentica o CEO por identidade individual; é uma proteção provisória de operador único. Ainda não há login individual, APIs de IA, corretoras ou execução financeira.</p><p class="small">Versão 0.1.0 • Orçamento de execução: R$ 0,00 • Execução externa: bloqueada</p></div></section>
 </main></div><footer>Central de Inteligências • Controle do CEO • Nenhuma ação externa é executada por esta interface.</footer></div>
 <div class="modal" id="taskModal"><div class="dialog"><h3>Nova tarefa</h3><form id="taskForm"><label>Título</label><input name="title" required maxlength="120"><label>Objetivo / contexto</label><textarea name="description" required></textarea><div class="form-grid"><div><label>Projeto</label><select name="project"></select></div><div><label>Responsável</label><select name="agent"></select></div></div><label>Prioridade</label><select name="priority"><option>Normal</option><option>Alta</option><option>Crítica</option><option>Baixa</option></select><div class="dialog-actions"><button type="button" data-close>Cancelar</button><button class="primary">Salvar tarefa</button></div></form></div></div>
 <div class="modal" id="agentModal"><div class="dialog"><h3>Cadastrar agente</h3><form id="agentForm"><label>Nome do agente/modelo</label><input name="name" required placeholder="Ex.: Gemini"><label>Especialidade</label><input name="role" required placeholder="Pesquisa, revisão, análise..."><label>Modo de participação</label><select name="mode"><option value="manual">Manual / assistido</option><option value="api">API (não conectada)</option></select><div class="dialog-actions"><button type="button" data-close>Cancelar</button><button class="primary">Cadastrar</button></div></form></div></div>
@@ -44,8 +44,21 @@ const $$=s=>Array.from(document.querySelectorAll(s));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const initial=()=>({tasks:[],agents:[{id:'chatgpt',name:'ChatGPT',role:'Gerente-geral / coordenação',mode:'manual',status:'Assistido/manual'},{id:'gemini',name:'Gemini',role:'Pesquisa e segunda opinião',mode:'manual',status:'Não conectado'},{id:'claude',name:'Claude',role:'Raciocínio e revisão',mode:'manual',status:'Não conectado'}],approvals:[],memory:[],projects:[{id:'central',name:'Central de Inteligências',goal:'Construir uma plataforma multiagente segura, expansível e com custo de R$ 0,00.'}],activity:[]});
 let state;
+let apiToken='';
+let syncQueue=Promise.resolve();
 try{state=JSON.parse(localStorage.getItem(KEY))||initial()}catch(e){state=initial()}
-function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function sharedData(){return {tasks:state.tasks,agents:state.agents,projects:state.projects,approvals:state.approvals,memory:state.memory}}
+function setSharedData(data){state={...state,...data,activity:state.activity||[]}}
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(state));render();
+ if(apiToken){
+  syncQueue=syncQueue.then(async()=>{
+   const response=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
+   if(!response.ok)throw Error('Falha ao salvar no banco ('+response.status+').');
+   $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
+  }).catch(err=>{$('#connectionStatus').textContent='ERRO DE SINCRONIZAÇÃO';console.error(err)});
+ }
+}
 function log(message){state.activity.unshift({id:uid(),message,at:new Date().toISOString()});state.activity=state.activity.slice(0,40)}
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function date(v){try{return new Date(v).toLocaleString('pt-BR')}catch{return ''}}
@@ -85,7 +98,39 @@ document.addEventListener('click',e=>{
 function exportData(){const blob=new Blob([JSON.stringify({format:'central-inteligencias-export-v1',exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='central-inteligencias-backup.json';a.click();URL.revokeObjectURL(a.href)}
 $('#exportBtn').onclick=exportData;$('#exportBtn2').onclick=exportData;$('#importBtn').onclick=()=>$('#importFile').click();
 $('#importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());const d=parsed.data;if(!d||!Array.isArray(d.tasks)||!Array.isArray(d.agents)||!Array.isArray(d.approvals)||!Array.isArray(d.memory)||!Array.isArray(d.projects))throw Error('Formato não reconhecido');if(confirm('Substituir os dados locais pelos dados deste arquivo?')){state=d;log('Dados importados de arquivo JSON');save();alert('Importação concluída.')}}catch(err){alert('Não foi possível importar: '+err.message)}e.target.value=''});
-$('#clearBtn').onclick=()=>{if(confirm('Isso apagará tarefas, agentes personalizados, aprovações, notas e projetos locais. Continuar?')){state=initial();log('Dados locais reinicializados');save()}};
+$('#clearBtn').onclick=()=>{const scope=apiToken?'ATENÇÃO: isso apagará os dados deste aparelho E substituirá o banco compartilhado por um conjunto vazio.':'Isso apagará os dados locais deste navegador.';if(confirm(scope+' Continuar?')){state=initial();log('Dados reinicializados');save()}};
+
+async function connectBackend(){
+ const token=prompt('Cole o token de acesso do backend. Ele ficará apenas na memória desta aba e não será salvo no navegador:');
+ if(!token)return;
+ const button=$('#connectBtn');button.disabled=true;button.textContent='Conectando...';
+ try{
+  const response=await fetch('/api/snapshot',{headers:{'Authorization':'Bearer '+token}});
+  if(!response.ok)throw Error(response.status===401?'Token inválido.':response.status===503?'Backend ainda não configurado no servidor.':'Não foi possível acessar o banco ('+response.status+').');
+  const payload=await response.json();const remote=payload.data;
+  const remoteCount=Object.values(remote).reduce((n,a)=>n+a.length,0);
+  const localCount=Object.values(sharedData()).reduce((n,a)=>n+a.length,0);
+  apiToken=token;
+  if(remoteCount>0){
+   if(localCount===0||confirm('O banco já possui '+remoteCount+' registros. OK = carregar os dados do banco neste aparelho. Cancelar = manter os dados locais e enviá-los ao banco.')){
+    setSharedData(remote);log('Dados carregados do banco compartilhado');localStorage.setItem(KEY,JSON.stringify(state));render();
+   }else{
+    const saved=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
+    if(!saved.ok)throw Error('Não foi possível enviar os dados locais ao banco.');
+   }
+  }else if(localCount>0){
+   if(confirm('O banco está vazio e este aparelho tem '+localCount+' registros. OK = enviar os dados locais ao banco. Cancelar = carregar o banco vazio e substituir a tela atual.')){
+    const saved=await fetch('/api/snapshot',{method:'PUT',headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:JSON.stringify({data:sharedData()})});
+    if(!saved.ok)throw Error('Não foi possível enviar os dados locais ao banco.');
+   }else{setSharedData(remote);localStorage.setItem(KEY,JSON.stringify(state));render()}
+  }else{setSharedData(remote);render()}
+  $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
+  log('Conexão com banco persistente estabelecida');localStorage.setItem(KEY,JSON.stringify(state));render();
+ }catch(err){apiToken='';alert('Conexão não concluída: '+err.message);$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS'}
+ finally{button.disabled=false;button.textContent='Conectar banco'}
+}
+$('#connectBtn').addEventListener('click',connectBackend);
+
 render();
 })();
 </script>
