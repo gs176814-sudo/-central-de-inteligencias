@@ -12,7 +12,7 @@ O backend pode ser executado em container Docker, com banco SQLite em volume per
 - `CENTRAL_ALLOWED_ORIGINS`: origem HTTPS exata do painel, separada por vírgulas. Não é necessária quando a interface e a API são servidas pelo mesmo host.
 
 ## Container
-Construa com `docker build -f Dockerfile.central -t central-api .` e execute com um volume persistente montado em `/data` quando usar SQLite. Se `CENTRAL_DATABASE_URL` estiver configurada, os dados serão gravados no PostgreSQL externo. Publique a porta 8000 somente atrás de HTTPS/reverse proxy. Não exponha a porta diretamente à internet sem TLS e controles de rede.
+Construa com `docker build -f Dockerfile.central -t central-api .` e execute com um volume persistente montado em `/data` quando usar SQLite. Se `CENTRAL_DATABASE_URL` estiver configurada, os dados serão gravados no PostgreSQL externo. O container respeita a variável `PORT` do provedor (com fallback local para 8000). Publique o serviço somente atrás de HTTPS/reverse proxy. Não exponha a porta diretamente à internet sem TLS e controles de rede.
 
 ## Opção gratuita para protótipo
 A arquitetura pode usar Render Free para o serviço web e Neon Free para PostgreSQL. O Render Free suspende o serviço após 15 minutos sem tráfego e perde arquivos locais em reinícios; por isso não use SQLite local nesse host. O Neon Free oferece PostgreSQL com limite de 1 GB e 100 CU-hours por mês, sem exigir cartão segundo a documentação consultada. Ambos podem mudar os limites; confirme as condições no momento da criação. Essa combinação é adequada para protótipo, não oferece garantia de disponibilidade nem substitui backups.
