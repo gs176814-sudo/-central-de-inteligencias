@@ -360,6 +360,11 @@ def health() -> dict[str, str]:
             "execution": "disabled"}
 
 
+@app.get("/api/snapshot")
+def read_snapshot(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return {"data": configured_store().get_snapshot()}
+
+
 @app.get("/api/{resource}")
 def list_resource(
     resource: str,
@@ -403,11 +408,6 @@ def delete_resource(resource: str, record_id: str,
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="Registro não encontrado.")
-
-
-@app.get("/api/snapshot")
-def read_snapshot(_: str = Depends(require_ceo)) -> dict[str, Any]:
-    return {"data": configured_store().get_snapshot()}
 
 
 @app.put("/api/snapshot")
