@@ -236,7 +236,7 @@ class CentralStore:
         with self.session() as db:
             rows = db.execute(
                 "SELECT id, event, resource, record_id, occurred_at, details "
-                "FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?",
+                "FROM audit_log ORDER BY id ASC LIMIT ? OFFSET ?",
                 (limit, offset)
             ).fetchall()
         return [dict(row) for row in rows]
