@@ -1,0 +1,251 @@
+"""Authenticated, persistent API for the Central de Inteligências MVP.
+
+This service stores operational records only. It does not connect to brokers,
+invoke AI providers, or execute financial operations.
+"""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import secrets
+import sqlite3
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+
+RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
+MAX_BODY_BYTES = 256_000
+bearer = HTTPBearer(auto_error=False)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class RecordInput(BaseModel):
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class CentralStore:
+    """Small SQLite repository with an append-only audit trail."""
+
+    def __init__(self, database_path: str | Path):
+        self.database_path = str(database_path)
+
+    def connect(self) -> sqlite3.Connection:
+        if self.database_path != ":memory:":
+            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA journal_mode = WAL")
+        return connection
+
+    def initialize(self) -> None:
+        with self.connect() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS records (
+                    id TEXT PRIMARY KEY,
+                    resource TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_records_resource_updated
+                    ON records(resource, updated_at DESC);
+                CREATE TABLE IF NOT EXISTS audit_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event TEXT NOT NULL,
+                    resource TEXT NOT NULL,
+                    record_id TEXT,
+                    occurred_at TEXT NOT NULL,
+                    details TEXT NOT NULL
+                );
+            """)
+
+    @staticmethod
+    def _resource(resource: str) -> None:
+        if resource not in RESOURCES:
+            raise ValueError("Recurso não permitido")
+
+    def list_records(self, resource: str) -> list[dict[str, Any]]:
+        self._resource(resource)
+        self.initialize()
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT id, data, created_at, updated_at FROM records "
+                "WHERE resource = ? ORDER BY updated_at DESC", (resource,)
+            ).fetchall()
+        return [{"id": row["id"], **json.loads(row["data"]),
+                 "created_at": row["created_at"], "updated_at": row["updated_at"]}
+                for row in rows]
+
+    def create_record(self, resource: str, data: dict[str, Any]) -> dict[str, Any]:
+        self._resource(resource)
+        if not isinstance(data, dict):
+            raise ValueError("Os dados devem ser um objeto JSON")
+        self.initialize()
+        record_id, now = str(uuid.uuid4()), utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO records(id, resource, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?)", (record_id, resource, encoded, now, now)
+            )
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("created", resource, record_id, now, "{}")
+            )
+        return {"id": record_id, **data, "created_at": now, "updated_at": now}
+
+    def update_record(self, resource: str, record_id: str,
+                      data: dict[str, Any]) -> dict[str, Any] | None:
+        self._resource(resource)
+        if not isinstance(data, dict):
+            raise ValueError("Os dados devem ser um objeto JSON")
+        self.initialize()
+        now = utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        with self.connect() as db:
+            cursor = db.execute(
+                "UPDATE records SET data = ?, updated_at = ? "
+                "WHERE id = ? AND resource = ?",
+                (encoded, now, record_id, resource)
+            )
+            if cursor.rowcount == 0:
+                return None
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("updated", resource, record_id, now, "{}")
+            )
+            row = db.execute(
+                "SELECT created_at FROM records WHERE id = ?", (record_id,)
+            ).fetchone()
+        return {"id": record_id, **data, "created_at": row["created_at"],
+                "updated_at": now}
+
+    def delete_record(self, resource: str, record_id: str) -> bool:
+        self._resource(resource)
+        self.initialize()
+        now = utc_now()
+        with self.connect() as db:
+            cursor = db.execute(
+                "DELETE FROM records WHERE id = ? AND resource = ?",
+                (record_id, resource)
+            )
+            if cursor.rowcount:
+                db.execute(
+                    "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    ("deleted", resource, record_id, now, "{}")
+                )
+            return cursor.rowcount > 0
+
+    def audit_events(self) -> list[dict[str, Any]]:
+        self.initialize()
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT event, resource, record_id, occurred_at, details "
+                "FROM audit_log ORDER BY id"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def configured_store() -> CentralStore:
+    path = os.getenv("CENTRAL_DATABASE_PATH", "data/central.sqlite3")
+    return CentralStore(path)
+
+
+app = FastAPI(
+    title="Central de Inteligências API",
+    version="0.1.0",
+    description="API persistente para tarefas, agentes, projetos, memória e aprovações.",
+)
+
+allowed_origins = [
+    origin.strip() for origin in os.getenv("CENTRAL_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+if allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+
+def require_ceo(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
+    expected = os.getenv("CENTRAL_API_TOKEN", "")
+    if len(expected) < 32:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="API ainda não configurada: defina CENTRAL_API_TOKEN com pelo menos 32 caracteres.",
+        )
+    supplied = credentials.credentials if credentials else ""
+    if not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Credencial inválida ou ausente.")
+    return "ceo-token"
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    token_ready = len(os.getenv("CENTRAL_API_TOKEN", "")) >= 32
+    return {"status": "ok", "authentication": "configured" if token_ready else "not_configured",
+            "execution": "disabled"}
+
+
+@app.get("/api/{resource}")
+def list_resource(resource: str, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        return {"items": configured_store().list_records(resource)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/{resource}", status_code=201)
+def create_resource(resource: str, payload: RecordInput,
+                    _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        return configured_store().create_record(resource, payload.data)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.put("/api/{resource}/{record_id}")
+def update_resource(resource: str, record_id: str, payload: RecordInput,
+                    _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        result = configured_store().update_record(resource, record_id, payload.data)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail="Registro não encontrado.")
+    return result
+
+
+@app.delete("/api/{resource}/{record_id}", status_code=204)
+def delete_resource(resource: str, record_id: str,
+                    _: str = Depends(require_ceo)) -> None:
+    try:
+        deleted = configured_store().delete_record(resource, record_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Registro não encontrado.")
+
+
+@app.get("/api/audit")
+def audit(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return {"items": configured_store().audit_events()}
