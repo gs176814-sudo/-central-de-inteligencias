@@ -130,6 +130,11 @@ async function connectBackend(){
  finally{button.disabled=false;button.textContent='Conectar banco'}
 }
 $('#connectBtn').addEventListener('click',connectBackend);
+if(location.hostname.endsWith('github.io')){
+ $('#connectionStatus').textContent='DEMONSTRAÇÃO ESTÁTICA • BACKEND NÃO HOSPEDADO';
+ $('#connectBtn').disabled=true;
+ $('#connectBtn').textContent='Backend não publicado';
+}
 
 render();
 })();
