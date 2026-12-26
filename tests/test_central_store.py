@@ -67,6 +67,24 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual([event["event"] for event in self.store.audit_events()],
                          ["created", "updated", "deleted"])
 
+    def test_crud_mutations_increment_snapshot_revision(self):
+        self.assertEqual(self.store.get_snapshot_state()["revision"], 0)
+        item = self.store.create_record("tasks", {"title": "Criada"})
+        self.assertEqual(self.store.get_snapshot_state()["revision"], 1)
+        self.store.update_record("tasks", item["id"], {"title": "Atualizada"})
+        self.assertEqual(self.store.get_snapshot_state()["revision"], 2)
+        self.store.delete_record("tasks", item["id"])
+        self.assertEqual(self.store.get_snapshot_state()["revision"], 3)
+
+    def test_stale_snapshot_cannot_overwrite_crud_mutations(self):
+        item = self.store.create_record("tasks", {"title": "Registro mais recente"})
+        empty = {"agents": [], "tasks": [], "projects": [], "approvals": [], "memory": []}
+        with self.assertRaises(SnapshotConflictError):
+            self.store.replace_snapshot(empty, expected_revision=0)
+        current = self.store.get_snapshot_state()
+        self.assertEqual(current["revision"], 1)
+        self.assertEqual(current["data"]["tasks"][0]["id"], item["id"])
+
     def test_rejects_unknown_resource(self):
         with self.assertRaises(ValueError):
             self.store.list_records("secrets")

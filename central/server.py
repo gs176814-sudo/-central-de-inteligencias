@@ -267,6 +267,7 @@ class CentralStore:
                 "INSERT INTO records(id, resource, data, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?)", (record_id, resource, encoded, now, now)
             )
+            db.execute("UPDATE snapshot_meta SET revision = revision + 1 WHERE id = 1")
             db.execute(
                 "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -290,6 +291,7 @@ class CentralStore:
             )
             if cursor.rowcount == 0:
                 return None
+            db.execute("UPDATE snapshot_meta SET revision = revision + 1 WHERE id = 1")
             db.execute(
                 "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -311,6 +313,7 @@ class CentralStore:
                 (record_id, resource)
             )
             if cursor.rowcount:
+                db.execute("UPDATE snapshot_meta SET revision = revision + 1 WHERE id = 1")
                 db.execute(
                     "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
                     "VALUES (?, ?, ?, ?, ?)",
