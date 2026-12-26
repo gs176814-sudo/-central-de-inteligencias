@@ -15,4 +15,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run central core tests
-        run: python -m unittest discover -s tests -p "test_central_core.py" -v
+        run: python -m unittest discover -s tests -p "test_central_*.py" -v
