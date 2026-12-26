@@ -112,7 +112,7 @@ class CentralStoreTests(unittest.TestCase):
         invalid = {"agents": [{"id": "same"}], "tasks": [{"id": "same"}],
                    "projects": [], "approvals": [], "memory": []}
         with self.assertRaises(ValueError):
-            self.store.replace_snapshot(invalid)
+            self.store.replace_snapshot(invalid, expected_revision=0)
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
 class CentralApiTests(unittest.TestCase):
