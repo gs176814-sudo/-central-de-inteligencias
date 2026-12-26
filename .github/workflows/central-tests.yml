@@ -2,7 +2,7 @@ name: Python tests
 
 on:
   push:
-    branches: ["main", "central-inteligencias-mvp"]
+    branches: ["main", "central-inteligencias-mvp", "fase-2-backend-persistencia"]
   pull_request:
     branches: ["main"]
 
