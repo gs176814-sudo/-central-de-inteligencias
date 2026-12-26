@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -98,11 +98,21 @@ class CentralStore:
 
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
+        self._memory_uri = (
+            f"file:central-{uuid.uuid4().hex}?mode=memory&cache=shared"
+            if self.database_path == ":memory:" else None
+        )
+        self._memory_keeper = (
+            sqlite3.connect(self._memory_uri, uri=True, timeout=10)
+            if self._memory_uri else None
+        )
 
     def connect(self) -> sqlite3.Connection:
-        if self.database_path != ":memory:":
+        if self._memory_uri:
+            connection = sqlite3.connect(self._memory_uri, uri=True, timeout=10)
+        else:
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(self.database_path, timeout=10)
+            connection = sqlite3.connect(self.database_path, timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA journal_mode = WAL")
@@ -144,13 +154,15 @@ class CentralStore:
         if resource not in RESOURCES:
             raise ValueError("Recurso não permitido")
 
-    def list_records(self, resource: str) -> list[dict[str, Any]]:
+    def list_records(self, resource: str, limit: int = 100,
+                     offset: int = 0) -> list[dict[str, Any]]:
         self._resource(resource)
         self.initialize()
         with self.session() as db:
             rows = db.execute(
                 "SELECT id, data, created_at, updated_at FROM records "
-                "WHERE resource = ? ORDER BY updated_at DESC", (resource,)
+                "WHERE resource = ? ORDER BY updated_at DESC, id LIMIT ? OFFSET ?",
+                (resource, limit, offset)
             ).fetchall()
         return [{**json.loads(row["data"]), "id": row["id"],
                  "created_at": row["created_at"], "updated_at": row["updated_at"]}
@@ -219,12 +231,13 @@ class CentralStore:
                 )
             return cursor.rowcount > 0
 
-    def audit_events(self) -> list[dict[str, Any]]:
+    def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         self.initialize()
         with self.session() as db:
             rows = db.execute(
-                "SELECT event, resource, record_id, occurred_at, details "
-                "FROM audit_log ORDER BY id"
+                "SELECT id, event, resource, record_id, occurred_at, details "
+                "FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?",
+                (limit, offset)
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -277,9 +290,14 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/{resource}")
-def list_resource(resource: str, _: str = Depends(require_ceo)) -> dict[str, Any]:
+def list_resource(
+    resource: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
     try:
-        return {"items": configured_store().list_records(resource)}
+        return {"items": configured_store().list_records(resource, limit, offset)}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -317,5 +335,9 @@ def delete_resource(resource: str, record_id: str,
 
 
 @app.get("/api/audit/events")
-def audit(_: str = Depends(require_ceo)) -> dict[str, Any]:
-    return {"items": configured_store().audit_events()}
+def audit(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    return {"items": configured_store().audit_events(limit, offset)}
