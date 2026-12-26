@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Central de Inteligências — Companion",
+  "version": "0.1.0",
+  "description": "Captura metadados da aba atual somente quando solicitada, sem alterar páginas ou transmitir dados.",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_title": "Central de Inteligências",
+    "default_popup": "popup.html"
+  }
+}
