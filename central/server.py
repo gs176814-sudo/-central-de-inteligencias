@@ -255,6 +255,6 @@ def delete_resource(resource: str, record_id: str,
         raise HTTPException(status_code=404, detail="Registro não encontrado.")
 
 
-@app.get("/api/audit")
+@app.get("/api/audit/events")
 def audit(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return {"items": configured_store().audit_events()}
