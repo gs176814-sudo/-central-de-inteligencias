@@ -1,7 +1,9 @@
 # Implantação do backend da Central
 
 ## O que esta entrega permite
-O backend pode ser executado em container Docker, com banco SQLite em volume persistente. A API exige `CENTRAL_API_TOKEN` para todas as rotas de dados e mantém a execução financeira desativada.
+O backend pode ser executado em container Docker, com banco SQLite em volume persistente. A API serve também a interface web na mesma origem (`/`), evitando expor o token ao JavaScript público. A API exige `CENTRAL_API_TOKEN` para todas as rotas de dados e mantém a execução financeira desativada.
+
+**Importante sobre GitHub Pages:** GitHub Pages hospeda apenas arquivos estáticos; não executa FastAPI nem fornece banco de dados. A página publicada ali funciona somente como demonstração local e desativa o botão de conexão. Para sincronização real entre aparelhos, publique o container FastAPI em um host HTTPS com armazenamento persistente e abra a URL desse serviço.
 
 ## Variáveis obrigatórias
 - `CENTRAL_API_TOKEN`: segredo aleatório forte, mínimo de 32 caracteres. Configure no painel de segredos do host; nunca no Git.
@@ -16,7 +18,7 @@ O repositório não cria contas, não aceita termos em nome do CEO, não adicion
 
 ## Limites atuais
 - Token Bearer compartilhado: ainda não é login individual, MFA, gestão de sessão ou recuperação de conta.
-- O painel GitHub Pages ainda não está conectado à API.
+- A publicação no GitHub Pages é apenas demonstração estática; a sincronização exige abrir a URL do backend FastAPI.
 - Não há provedor de IA nem corretora conectados.
 - Não há execução de operações.
 - Não use o serviço com dados sensíveis até implementar identidade individual, gestão de segredos, backups e revisão de segurança.
