@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from central.server import CentralStore, RESOURCES, app, configured_store
+from central.server import CentralStore, RESOURCES, SnapshotConflictError, app, configured_store
 
 
 class CentralStoreTests(unittest.TestCase):
@@ -88,19 +88,31 @@ class CentralStoreTests(unittest.TestCase):
             "tasks": [{"id": "task-1", "title": "Tarefa", "created_at": "2026-01-02T00:00:00Z"}],
             "projects": [], "approvals": [], "memory": [],
         }
-        counts = self.store.replace_snapshot(original)
-        self.assertEqual(counts["agents"], 1)
+        result = self.store.replace_snapshot(original, expected_revision=0)
+        self.assertEqual(result["counts"]["agents"], 1)
+        self.assertEqual(result["revision"], 1)
         restored = self.store.get_snapshot()
         self.assertEqual(restored["agents"][0]["id"], "agent-1")
         self.assertEqual(restored["tasks"][0]["title"], "Tarefa")
         self.assertEqual(self.store.audit_events()[-1]["event"], "snapshot_replaced")
+
+    def test_stale_snapshot_revision_cannot_overwrite_newer_data(self):
+        empty = {"agents": [], "tasks": [], "projects": [], "approvals": [], "memory": []}
+        current = {**empty, "tasks": [{"id": "new", "title": "Versão atual"}]}
+        stale = {**empty, "tasks": [{"id": "old", "title": "Versão antiga"}]}
+        self.store.replace_snapshot(current, expected_revision=0)
+        with self.assertRaises(SnapshotConflictError):
+            self.store.replace_snapshot(stale, expected_revision=0)
+        state = self.store.get_snapshot_state()
+        self.assertEqual(state["revision"], 1)
+        self.assertEqual(state["data"]["tasks"][0]["title"], "Versão atual")
 
     def test_snapshot_rejects_duplicate_ids_without_replacing_existing_data(self):
         self.store.create_record("tasks", {"title": "Preservar"})
         invalid = {"agents": [{"id": "same"}], "tasks": [{"id": "same"}],
                    "projects": [], "approvals": [], "memory": []}
         with self.assertRaises(ValueError):
-            self.store.replace_snapshot(invalid)
+            self.store.replace_snapshot(invalid, expected_revision=0)
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
 class CentralApiTests(unittest.TestCase):
@@ -154,16 +166,22 @@ class CentralApiTests(unittest.TestCase):
     def test_snapshot_requires_authentication_and_round_trips(self):
         self.assertEqual(self.client.get("/api/snapshot").status_code, 401)
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
-        payload = {"data": {"agents": [], "tasks": [{"id": "t1", "title": "Persistir"}],
+        payload = {"revision": 0, "data": {"agents": [], "tasks": [{"id": "t1", "title": "Persistir"}],
                             "projects": [], "approvals": [], "memory": []}}
         saved = self.client.put("/api/snapshot", json=payload, headers=headers)
         self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["revision"], 1)
         loaded = self.client.get("/api/snapshot", headers=headers)
+        self.assertEqual(loaded.json()["revision"], 1)
         self.assertEqual(loaded.json()["data"]["tasks"][0]["title"], "Persistir")
+        stale = self.client.put("/api/snapshot", json=payload, headers=headers)
+        self.assertEqual(stale.status_code, 409)
+        unchanged = self.client.get("/api/snapshot", headers=headers)
+        self.assertEqual(unchanged.json()["data"]["tasks"][0]["title"], "Persistir")
 
     def test_snapshot_rejects_duplicate_ids(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
-        payload = {"data": {"agents": [{"id": "dup"}], "tasks": [{"id": "dup"}],
+        payload = {"revision": 0, "data": {"agents": [{"id": "dup"}], "tasks": [{"id": "dup"}],
                             "projects": [], "approvals": [], "memory": []}}
         self.assertEqual(self.client.put("/api/snapshot", json=payload, headers=headers).status_code, 422)
 
