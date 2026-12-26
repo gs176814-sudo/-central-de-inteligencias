@@ -34,7 +34,7 @@ capturas de tela. Use HTTPS ao expor a API pela internet.
 - `POST /api/{resource}` com corpo `{"data": {...}}`
 - `PUT /api/{resource}/{id}` com corpo `{"data": {...}}`
 - `DELETE /api/{resource}/{id}`
-- `GET /api/audit`
+- `GET /api/audit/events`
 
 O token Bearer é uma credencial compartilhada de operador único, não substitui
 uma identidade individual forte, MFA, gestão de sessões ou recuperação de
