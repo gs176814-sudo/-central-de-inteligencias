@@ -40,6 +40,8 @@ O token Bearer é uma credencial compartilhada de operador único, não substitu
 uma identidade individual forte, MFA, gestão de sessões ou recuperação de
 conta. A API ainda não está conectada ao painel estático.
 
+Consulte também [`DEPLOYMENT.md`](DEPLOYMENT.md) para execução em container e requisitos de hospedagem.
+
 ## Limites e próximos passos
 
 SQLite é adequado para desenvolvimento e uma instância pequena; não é uma
