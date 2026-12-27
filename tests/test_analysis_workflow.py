@@ -45,6 +45,16 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertIn("15.0", role["finding"] + " ".join(role["evidence"]))
         self.assertIn("5.2", " ".join(role["evidence"]))
 
+    def test_reports_official_news_when_macro_series_unavailable(self):
+        snapshot = dict(self.snapshot)
+        snapshot["official_news"] = {
+            "available_sources": 2,
+            "items": [{"title": "Fed update"}, {"title": "ECB update"}],
+        }
+        role = build_integrated_report(snapshot)["roles"][1]
+        self.assertEqual(role["status"], "parcial")
+        self.assertIn("2 item(ns)", " ".join(role["evidence"]))
+
     def test_reports_order_book_spread_and_depth_when_available(self):
         snapshot = dict(self.snapshot)
         snapshot["liquidity"] = {

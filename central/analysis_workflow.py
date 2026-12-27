@@ -18,6 +18,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     volume_ratio = indicators.get("volume_vs_avg20")
     liquidity = snapshot.get("liquidity") or {}
     macro = snapshot.get("macro") or {}
+    official_news = snapshot.get("official_news") or {}
     macro_indicators = macro.get("indicators") or {}
     support = float(levels["support_20"])
     resistance = float(levels["resistance_20"])
@@ -56,6 +57,9 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         else:
             macro_evidence.append(f"{label}: indisponível nesta consulta.")
     macro_available = sum(item.get("status") == "available" for item in macro_indicators.values())
+    news_items = official_news.get("items") or []
+    news_sources = official_news.get("available_sources", 0)
+    macro_context_available = bool(macro_available or news_sources)
 
     roles = [
         {
@@ -66,16 +70,18 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Macro e Notícias",
-            "status": "parcial" if macro_available else "dados insuficientes",
+            "status": "parcial" if macro_context_available else "dados insuficientes",
             "finding": (
-                "Contexto macro inicial do Brasil obtido em séries oficiais do Banco Central. "
-                "Os dados são referências diárias, não sinal intradiário; notícias, calendário global e outros bancos centrais ainda não estão conectados."
-                if macro_available else
-                "Fontes macroeconômicas não retornaram dados válidos nesta consulta. Nenhuma conclusão macro deve ser presumida."
+                ("Séries oficiais do Banco Central disponíveis. " if macro_available else "Séries do Banco Central indisponíveis. ")
+                + ("Comunicados primários do Fed e BCE consultados; cobertura institucional, não notícias globais completas."
+                   if news_sources else "Feeds oficiais do Fed e BCE indisponíveis nesta consulta.")
+                if macro_context_available else
+                "Fontes macroeconômicas e feeds oficiais não retornaram dados válidos. Nenhuma conclusão macro deve ser presumida."
             ),
             "evidence": [
                 *macro_evidence,
-                "Fonte: Banco Central do Brasil — SGS; conferir data de referência e periodicidade.",
+                f"Comunicados oficiais recentes: {len(news_items)} item(ns) de {news_sources} fonte(s) disponíveis (Fed/BCE).",
+                "Fontes: Banco Central do Brasil — SGS; Federal Reserve e Banco Central Europeu — RSS oficial.",
                 *(macro.get("limitations", []) if macro else ["Contexto macro não consultado."]),
             ],
         },

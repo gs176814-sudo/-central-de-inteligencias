@@ -25,6 +25,7 @@ from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations
 from central.backtesting import run_sma_backtest
+from central.global_news import fetch_global_central_bank_news
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -587,6 +588,12 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/market/news")
+def global_central_bank_news(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Return recent primary-source central-bank releases from official RSS feeds."""
+    return fetch_global_central_bank_news()
+
+
 @app.get("/api/market/macro")
 def brazil_macro_context(_: str = Depends(require_ceo)) -> dict[str, Any]:
     """Return official Brazilian macro reference data from BCB SGS."""
@@ -617,6 +624,7 @@ def integrated_market_report(
             snapshot["macro"] = fetch_brazil_macro_snapshot()
         except MacroDataError:
             snapshot["macro"] = None
+        snapshot["official_news"] = fetch_global_central_bank_news()
         return build_integrated_report(snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
