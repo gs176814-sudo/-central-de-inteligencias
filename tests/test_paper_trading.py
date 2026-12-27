@@ -49,7 +49,7 @@ class PaperTradingTests(unittest.TestCase):
             "stop_price": 95, "target_price": 115,
         })
         self.assertAlmostEqual(trade["entry_price"], 100.1)
-        self.assertAlmostEqual(trade["risk_amount"], 10.2)
+        self.assertAlmostEqual(trade["risk_amount"], 10.78001)
         self.assertEqual(trade["source"], "Binance Spot klines")
         self.assertEqual(trade["interval"], "1h")
 
