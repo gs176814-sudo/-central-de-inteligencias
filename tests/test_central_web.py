@@ -34,9 +34,12 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA", self.html)
 
     def test_paper_trading_uses_restored_http_only_session_without_token(self):
-        self.assertIn("credentials:'same-origin'", self.html)
-        self.assertIn("if(token)headers.Authorization='Bearer '+token", self.html)
-        self.assertNotIn("if(!token)throw Error('Conecte o banco/token no topo.')", self.html)
+        start = self.html.index("const panel=document.getElementById('paperTradingPanel')")
+        end = self.html.index("</script>", start)
+        paper_script = self.html[start:end]
+        self.assertIn("credentials:'same-origin'", paper_script)
+        self.assertIn("if(token)headers.Authorization='Bearer '+token", paper_script)
+        self.assertNotIn("if(!token)throw Error", paper_script)
 
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
