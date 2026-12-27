@@ -23,7 +23,7 @@ def account_connection_status() -> dict[str, Any]:
                            and os.getenv("BINANCE_API_SECRET", "").strip()),
         "mode": "read_only",
         "exchange": "Binance Spot",
-        "note": "Configure uma chave com permissão de leitura בלבד; não habilite trade ou saque.",
+        "note": "Configure uma chave com permissão somente de leitura; não habilite trade ou saque.",
     }
 
 
