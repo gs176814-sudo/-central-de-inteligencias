@@ -116,6 +116,10 @@ class DatabaseConnection:
         return self.raw.execute(self._query(sql), params)
 
     def executemany(self, sql: str, params):
+        if self.postgres:
+            cursor = self.raw.cursor()
+            cursor.executemany(self._query(sql), params)
+            return cursor
         return self.raw.executemany(self._query(sql), params)
 
     def executescript(self, script: str):
