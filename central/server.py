@@ -606,6 +606,13 @@ def create_learning_observation(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get("/api/learning/observations")
+def list_learning_observations(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    records = configured_store().list_records("memory", limit=500)
+    observations = [item for item in records if item.get("kind") == "learning_observation"]
+    return {"items": observations}
+
+
 @app.get("/api/learning/summary")
 def learning_summary(_: str = Depends(require_ceo)) -> dict[str, Any]:
     """Summarize resolved hypotheses without treating them as future probabilities."""
