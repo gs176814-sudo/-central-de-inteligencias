@@ -21,6 +21,14 @@ class WebMvpTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.html)
 
+    def test_cancel_keeps_local_data_but_keeps_backend_authenticated(self):
+        self.assertIn("let syncPaused=false", self.html)
+        self.assertIn("function preserveLocalSession(token,revision)", self.html)
+        self.assertIn("apiToken=token;", self.html)
+        self.assertIn("syncPaused=true", self.html)
+        self.assertIn("if(apiToken&&!syncPaused)", self.html)
+        self.assertIn("BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA", self.html)
+
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
         self.assertNotIn('<link rel="stylesheet" href="http', self.html)
