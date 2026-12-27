@@ -67,7 +67,8 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
 
     entry = entry_reference * (1 + slippage_bps / 10000)
     notional = entry * quantity
-    risk_per_unit = max(entry - stop, 0) if stop is not None else None
+    stop_effective = stop * (1 - slippage_bps / 10000) if stop is not None else None
+    risk_per_unit = max(entry - stop_effective, 0) if stop_effective is not None else None
     return {
         "kind": "paper_trade", "symbol": symbol, "side": "long",
         "entry_reference_price": entry_reference, "entry_price": entry,
@@ -78,7 +79,11 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
         "interval": interval or None, "thesis": thesis or None,
         "invalidation": invalidation or None, "stop_price": stop,
         "target_price": target,
-        "risk_amount": round(risk_per_unit * quantity, 8) if risk_per_unit is not None else None,
+        "risk_amount": round(
+            risk_per_unit * quantity
+            + (notional * fee_bps / 10000)
+            + (stop_effective * quantity * fee_bps / 10000), 8
+        ) if risk_per_unit is not None else None,
         "status": "open", "exit_reference_price": None, "exit_price": None,
         "exit_source": None, "exit_observed_at": None,
         "gross_pnl": None, "net_pnl": None, "return_pct": None, "r_multiple": None,
