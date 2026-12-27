@@ -40,6 +40,9 @@ def create_observation(data: dict[str, Any]) -> dict[str, Any]:
     if len(invalidation) < 5 or len(invalidation) > 1000:
         raise ValueError("A condição de invalidação deve conter entre 5 e 1000 caracteres.")
     confidence = str(data.get("confidence", "not_assessed")).strip()
+    review_horizon = str(data.get("review_horizon", "manual")).strip()
+    if review_horizon not in {"1 candle", "4 candles", "24 hours", "7 days", "manual"}:
+        raise ValueError("Horizonte de revisão inválido.")
     if confidence not in {"low", "medium", "high", "not_assessed"}:
         raise ValueError("Confiança deve ser low, medium, high ou not_assessed.")
     return {
@@ -51,6 +54,7 @@ def create_observation(data: dict[str, Any]) -> dict[str, Any]:
         "thesis": thesis,
         "invalidation": invalidation,
         "confidence": confidence,
+        "review_horizon": review_horizon,
         "status": "open",
         "created_at": _now(),
         "resolved_at": None,
