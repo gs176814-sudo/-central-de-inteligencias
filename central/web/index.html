@@ -61,6 +61,7 @@ let snapshotRevision=null;
 let syncQueue=Promise.resolve();
 try{state=JSON.parse(localStorage.getItem(KEY))||initial()}catch(e){state=initial()}
 function ensureBaseStructure(){
+ const before=JSON.stringify(state);
  const defaults=initial();
  if(!Array.isArray(state.agents))state.agents=[];
  const ids=new Set(state.agents.map(a=>a.id));
@@ -69,6 +70,10 @@ function ensureBaseStructure(){
  const projectIds=new Set(state.projects.map(p=>p.id));
  defaults.projects.forEach(project=>{if(!projectIds.has(project.id))state.projects.push(project)});
  for(const key of ['tasks','approvals','memory','activity'])if(!Array.isArray(state[key]))state[key]=[];
+ if(JSON.stringify(state)!==before){
+  localStorage.setItem(KEY+'.safety-backup',JSON.stringify({savedAt:new Date().toISOString(),data:JSON.parse(before)}));
+  localStorage.setItem(KEY,JSON.stringify(state));
+ }
 }
 ensureBaseStructure();
 function sharedData(){return {tasks:state.tasks,agents:state.agents,projects:state.projects,approvals:state.approvals,memory:state.memory}}
