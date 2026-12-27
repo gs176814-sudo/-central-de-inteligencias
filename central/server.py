@@ -110,6 +110,7 @@ class LearningObservationInput(BaseModel):
     thesis: str
     invalidation: str
     confidence: str = "not_assessed"
+    review_horizon: str = "manual"
 
 
 class LearningResolveInput(BaseModel):
