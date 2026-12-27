@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book
 from central.analysis_workflow import build_integrated_report
+from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
@@ -558,6 +559,15 @@ def market_analysis(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/market/macro")
+def brazil_macro_context(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Return official Brazilian macro reference data from BCB SGS."""
+    try:
+        return fetch_brazil_macro_snapshot()
+    except MacroDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @app.get("/api/market/report")
 def integrated_market_report(
     symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
@@ -575,6 +585,10 @@ def integrated_market_report(
             # Keep the technical report available when the separate depth endpoint is unavailable.
             snapshot["liquidity"] = None
             snapshot["liquidity_status"] = "unavailable"
+        try:
+            snapshot["macro"] = fetch_brazil_macro_snapshot()
+        except MacroDataError:
+            snapshot["macro"] = None
         return build_integrated_report(snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
