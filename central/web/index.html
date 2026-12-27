@@ -229,6 +229,7 @@ button.addEventListener('click',async()=>{
   const response=await fetch(url,{headers:{Authorization:'Bearer '+token}});
   const data=await response.json();
   if(!response.ok)throw Error(data.detail||'Não foi possível gerar o relatório.');
+  window.centralLastReport=data;
   panel.innerHTML='<div class="market-head"><div><h3>Relatório integrado • '+esc(data.symbol)+'</h3><p class="muted small">'+esc(data.market)+' • '+esc(data.interval)+' • '+esc(new Date(data.observed_at).toLocaleString('pt-BR'))+'</p></div><span class="tag yellow">Somente leitura</span></div><div class="notice">'+esc(data.decision.reason)+'</div>'+data.roles.map((role,index)=>'<article class="item"><div class="item-head"><strong>'+(index+1)+'. '+esc(role.agent)+'</strong><span class="tag '+(role.status==='concluído'?'green':'yellow')+'">'+esc(role.status)+'</span></div><p>'+esc(role.finding)+'</p><ul>'+(role.evidence||[]).map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul></article>').join('')+'<div class="notice" style="margin-top:12px">'+esc(data.disclaimer)+'</div>';
  }catch(error){panel.innerHTML='<div class="notice">'+esc(error.message)+'</div>';}
  finally{button.disabled=false;button.textContent='Gerar relatório integrado (7 papéis)';}
@@ -236,4 +237,48 @@ button.addEventListener('click',async()=>{
 })();
 </script>
 
+<script>
+(()=>{'use strict';
+const reportPanel=document.getElementById('integratedReport');
+if(!reportPanel)return;
+const learning=document.createElement('section');
+learning.id='learningPanel';learning.className='panel';
+learning.innerHTML='<h3>Aprendizado com resultados</h3><p class="muted small">A Central registra hipóteses, acompanha o resultado informado e mede o histórico. Não altera estratégias automaticamente nem transforma acertos passados em garantia futura.</p><div class="row"><button type="button" class="primary" id="saveHypothesis">Registrar hipótese deste relatório</button><button type="button" id="refreshLearning">Atualizar aprendizado</button></div><div id="learningSummary" class="notice" style="margin-top:12px">Conecte o backend e atualize para consultar o histórico.</div><h4>Hipóteses em aberto</h4><div id="learningOpen" class="list"><div class="empty">Nenhuma hipótese carregada.</div></div>';
+reportPanel.insertAdjacentElement('afterend',learning);
+const $=s=>learning.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=()=>window.centralGetApiToken?.();
+async function api(path,options={}){const t=token();if(!t)throw Error('Conecte o banco/token pelo botão no topo.');const r=await fetch(path,{...options,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Falha ao consultar aprendizado.');return d;}
+async function refresh(){
+ try{
+  const [summary,items]=await Promise.all([api('/api/learning/summary'),api('/api/learning/observations')]);
+  $('#learningSummary').innerHTML='<strong>Histórico:</strong> '+summary.resolved+' hipótese(s) encerrada(s), '+summary.correct+' acerto(s), '+summary.incorrect+' erro(s).<br><strong>Precisão direcional observada:</strong> '+(summary.directional_accuracy_pct==null?'Ainda sem amostra.':summary.directional_accuracy_pct+'%')+'<br><span class="small">'+esc(summary.warning)+'</span>';
+  const open=(items.items||[]).filter(x=>x.status==='open');
+  $('#learningOpen').innerHTML=open.map(x=>'<article class="item"><strong>'+esc(x.symbol)+' • '+esc(x.interval)+' • '+(x.expected_direction==='up'?'Alta':'Baixa')+'</strong><p>'+esc(x.thesis)+'</p><p class="small">Preço de referência: '+esc(x.entry_price)+' • Confiança: '+esc(x.confidence)+'</p><label>Preço observado no encerramento</label><input type="number" step="any" min="0" data-realized="'+esc(x.id)+'" placeholder="Informe o preço atual/observado"><button type="button" class="primary" data-resolve="'+esc(x.id)+'" style="margin-top:8px">Encerrar e avaliar</button></article>').join('')||'<div class="empty">Nenhuma hipótese em aberto.</div>';
+ }catch(e){$('#learningSummary').textContent=e.message;}
+}
+$('#saveHypothesis').addEventListener('click',async()=>{
+ const d=window.centralLastReport;
+ if(!d){$('#learningSummary').textContent='Gere primeiro o relatório integrado.';return;}
+ if(!['altista','baixista'].includes(d.snapshot?.bias)){ $('#learningSummary').textContent='O relatório está neutro. Não será criada hipótese direcional sem tese definida.';return;}
+ const technical=(d.roles||[]).find(x=>x.agent==='Analista Técnico')?.finding||'';
+ const risk=(d.roles||[]).find(x=>x.agent==='Revisor Cético')?.finding||'';
+ try{
+  await api('/api/learning/observations',{method:'POST',body:JSON.stringify({symbol:d.symbol,interval:d.interval,expected_direction:d.snapshot.bias==='altista'?'up':'down',entry_price:d.snapshot.price,thesis:technical+' | '+risk,invalidation:'A hipótese deve ser revista se a estrutura técnica descrita no relatório deixar de existir; confirme níveis e contexto antes de encerrar.',confidence:'not_assessed'})});
+  $('#learningSummary').textContent='Hipótese registrada no banco. Volte após o horizonte que deseja avaliar e informe o preço observado.';
+  await refresh();
+ }catch(e){$('#learningSummary').textContent=e.message;}
+});
+$('#refreshLearning').addEventListener('click',refresh);
+learning.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-resolve]');if(!b)return;
+ const id=b.dataset.resolve,input=learning.querySelector('[data-realized="'+id+'"]');
+ const price=Number(input?.value);
+ if(!Number.isFinite(price)||price<=0){$('#learningSummary').textContent='Informe um preço observado válido.';return;}
+ b.disabled=true;
+ try{const result=await api('/api/learning/observations/'+encodeURIComponent(id)+'/resolve',{method:'POST',body:JSON.stringify({realized_price:price})});$('#learningSummary').textContent='Hipótese encerrada: '+(result.outcome==='correct'?'direção correta':'direção incorreta')+'.';await refresh();}
+ catch(err){$('#learningSummary').textContent=err.message;b.disabled=false;}
+});
+})();
+</script>
 </body></html>
