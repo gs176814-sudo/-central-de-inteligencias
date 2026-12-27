@@ -5,6 +5,7 @@ model, produce calibrated probabilities, or alter trading rules automatically.
 """
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -31,8 +32,8 @@ def create_observation(data: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Intervalo inválido.")
     if direction not in {"up", "down"}:
         raise ValueError("Direção esperada deve ser up ou down.")
-    if entry <= 0:
-        raise ValueError("Preço de referência deve ser maior que zero.")
+    if not math.isfinite(entry) or entry <= 0:
+        raise ValueError("Preço de referência deve ser positivo e finito.")
     thesis = str(data.get("thesis", "")).strip()
     invalidation = str(data.get("invalidation", "")).strip()
     if len(thesis) < 10 or len(thesis) > 2000:
@@ -73,8 +74,10 @@ def resolve_observation(observation: dict[str, Any], realized_price: float) -> d
         entry = float(observation["entry_price"])
     except (TypeError, ValueError, KeyError) as exc:
         raise ValueError("Preço realizado inválido.") from exc
-    if price <= 0:
-        raise ValueError("Preço realizado deve ser maior que zero.")
+    if not math.isfinite(price) or price <= 0:
+        raise ValueError("Preço realizado deve ser positivo e finito.")
+    if not math.isfinite(entry) or entry <= 0:
+        raise ValueError("Preço de referência armazenado é inválido.")
     direction = observation.get("expected_direction")
     correct = (price > entry) if direction == "up" else (price < entry)
     updated = dict(observation)
