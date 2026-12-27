@@ -74,6 +74,22 @@ class MarketIntelligenceTests(unittest.TestCase):
         with self.assertRaises(MarketDataError):
             fetch_klines("BTCUSDT", "1h", 60)
 
+    def test_rejects_non_finite_candle_prices(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(invalid=invalid):
+                candles = make_candles([100.0] * 60)
+                candles[-1][4] = str(invalid)
+                with self.assertRaises(ValueError):
+                    analyze_klines("BTCUSDT", "1h", candles)
+
+    def test_rejects_non_finite_candle_volume(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(invalid=invalid):
+                candles = make_candles([100.0] * 60)
+                candles[-1][5] = str(invalid)
+                with self.assertRaises(ValueError):
+                    analyze_klines("BTCUSDT", "1h", candles)
+
     def test_rejects_insufficient_candles(self):
         with self.assertRaises(ValueError):
             analyze_klines("BTCUSDT", "1h", make_candles([100] * 20))
