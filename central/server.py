@@ -27,7 +27,7 @@ from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapsh
 from central.learning_engine import create_observation, resolve_observation, summarize_observations
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
-from central.paper_trading import open_paper_trade, close_paper_trade, summarize_paper_trades
+from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
 from central.agent_runtime import AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 
@@ -723,6 +723,67 @@ def market_analysis(
 def list_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
     trades = configured_store().list_paper_trades(limit=500)
     return {"items": trades, "summary": summarize_paper_trades(trades)}
+
+
+@app.post("/api/paper/trades/monitor")
+def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Check open virtual positions against newly closed Binance Spot candles."""
+    store = configured_store()
+    trades = store.list_paper_trades(limit=500)
+    open_trades = [item for item in trades if item.get("kind") == "paper_trade"
+                   and item.get("status") == "open"]
+    checked = closed = 0
+    results: list[dict[str, Any]] = []
+    cache: dict[tuple[str, str], list[list]] = {}
+    for trade in open_trades[:20]:
+        symbol = str(trade.get("symbol", "")).upper()
+        interval = str(trade.get("interval") or "")
+        if not interval:
+            results.append({"id": trade.get("id"), "symbol": symbol,
+                            "status": "skipped", "reason": "missing_timeframe"})
+            continue
+        try:
+            key = (symbol, interval)
+            if key not in cache:
+                cache[key] = fetch_klines(symbol, interval, 60)
+            outcome = evaluate_stop_target(trade, cache[key], trade.get("created_at"))
+            checked += 1
+            if outcome["status"] == "triggered":
+                updated = close_paper_trade(
+                    trade, outcome["exit_price"],
+                    "Binance Spot public klines • monitor automático",
+                    outcome["exit_observed_at"], outcome["exit_reason"],
+                    outcome["trigger_candle"],
+                )
+                saved = store.update_paper_trade(trade["id"], updated)
+                if saved:
+                    closed += 1
+                    results.append({
+                        "id": trade["id"], "symbol": symbol, "status": "closed",
+                        "reason": outcome["exit_reason"],
+                        "trigger_price": outcome["trigger_price"],
+                        "exit_price": saved.get("exit_price"),
+                        "net_pnl": saved.get("net_pnl"),
+                        "candle_close_at": outcome["exit_observed_at"],
+                    })
+                else:
+                    results.append({"id": trade["id"], "symbol": symbol,
+                                    "status": "conflict"})
+            else:
+                results.append({"id": trade.get("id"), "symbol": symbol,
+                                "status": outcome["status"],
+                                "reason": outcome.get("reason"),
+                                "checked_candles": outcome.get("checked_candles", 0)})
+        except (MarketDataError, ValueError) as exc:
+            results.append({"id": trade.get("id"), "symbol": symbol,
+                            "status": "error", "reason": str(exc)})
+    remaining = max(0, len(open_trades) - 20)
+    return {
+        "checked": checked, "closed": closed,
+        "open_positions": len(open_trades), "not_checked_limit": remaining,
+        "results": results,
+        "warning": "Monitoramento por candles fechados da Binance Spot. A verificação ocorre quando o painel está aberto; não é vigilância 24/7. Se stop e alvo forem tocados no mesmo candle, o simulador assume stop primeiro.",
+    }
 
 
 @app.post("/api/paper/trades", status_code=201)
