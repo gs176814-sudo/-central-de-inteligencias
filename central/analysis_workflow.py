@@ -59,6 +59,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     macro_available = sum(item.get("status") == "available" for item in macro_indicators.values())
     news_items = official_news.get("items") or []
     news_sources = official_news.get("available_sources", 0)
+    macro_context_available = bool(macro_available or news_sources)
 
     roles = [
         {
@@ -69,12 +70,12 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Macro e Notícias",
-            "status": "parcial" if macro_available else "dados insuficientes",
+            "status": "parcial" if macro_context_available else "dados insuficientes",
             "finding": (
                 "Contexto macro inicial do Brasil obtido em séries oficiais do Banco Central. "
                 "Comunicados primários do Fed e BCE também foram consultados; a cobertura é institucional e não equivale a notícias globais completas."
-                if macro_available else
-                "Fontes macroeconômicas não retornaram dados válidos nesta consulta. Nenhuma conclusão macro deve ser presumida."
+                if macro_context_available else
+                "Fontes macroeconômicas e feeds oficiais não retornaram dados válidos. Nenhuma conclusão macro deve ser presumida."
             ),
             "evidence": [
                 *macro_evidence,
