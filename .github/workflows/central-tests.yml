@@ -26,3 +26,4 @@ jobs:
           python -m unittest discover -s tests -p "test_macro_intelligence.py" -v
           python -m unittest discover -s tests -p "test_backtesting.py" -v
           python -m unittest discover -s tests -p "test_global_news.py" -v
+          python -m unittest discover -s tests -p "test_global_news.py" -v
