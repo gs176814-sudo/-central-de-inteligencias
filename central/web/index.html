@@ -208,14 +208,19 @@ function snapshotsMatch(local,remote){
 async function restoreSession(){
  if(location.hostname.endsWith('github.io'))return;
  try{
-  const auth=await fetch('/api/session/status');
-  if(!auth.ok)return;
+  const auth=await fetch('/api/session/status',{credentials:'same-origin',cache:'no-store'});
+  if(!auth.ok){
+   apiToken='';snapshotRevision=null;
+   $('#connectionStatus').textContent='DESCONECTADO • SESSÃO NÃO RESTAURADA';
+   log('Sessão do servidor não foi restaurada (HTTP '+auth.status+'); dados locais preservados');
+   return;
+  }
   apiToken='cookie-session';
   if(syncPaused){
    $('#connectionStatus').textContent='BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA';
    return;
   }
-  const response=await fetch('/api/snapshot');
+  const response=await fetch('/api/snapshot',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw Error('Não foi possível verificar o snapshot remoto ('+response.status+').');
   const payload=await response.json();
   if(!snapshotsMatch(sharedData(),payload.data)){
@@ -226,7 +231,8 @@ async function restoreSession(){
    return;
   }
   snapshotRevision=payload.revision;
-  $('#connectionStatus').textContent='CONECTADO • BANCO VERIFICADO';
+  $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
+  log('Sessão restaurada e banco verificado após abrir ou atualizar a Central');
  }catch(error){
   apiToken='';snapshotRevision=null;
   $('#connectionStatus').textContent='SESSÃO NÃO VALIDADA • DADOS LOCAIS';
