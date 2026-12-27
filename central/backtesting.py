@@ -67,7 +67,7 @@ def run_sma_backtest(
                 "entry_price_including_costs": round(entry, 8),
                 "exit_price_after_costs": round(execution, 8),
                 "return_pct": round((execution / entry - 1) * 100, 6),
-                "net_pnl": round(proceeds - initial_capital if not trades else proceeds - _trade_basis_placeholder, 8),
+                "net_pnl": round(proceeds - (entry * quantity), 8),
             })
             cash = proceeds
             quantity = 0.0
