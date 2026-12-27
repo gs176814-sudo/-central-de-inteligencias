@@ -28,6 +28,7 @@ from central.learning_engine import create_observation, resolve_observation, sum
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
+from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 
@@ -122,6 +123,21 @@ class PaperTradeInput(BaseModel):
     invalidation: str = Field(min_length=5, max_length=1000)
     stop_price: float = Field(gt=0)
     target_price: float = Field(gt=0)
+
+
+class PaperRiskSizingInput(BaseModel):
+    # No defaults: the CEO must explicitly provide every simulation assumption.
+    equity: float = Field(gt=0)
+    risk_pct: float = Field(ge=0.01, le=100)
+    entry_price: float = Field(gt=0)
+    stop_price: float = Field(gt=0)
+    target_price: float = Field(gt=0)
+    fee_bps: float = Field(ge=0, le=1000)
+    slippage_bps: float = Field(ge=0, le=1000)
+    current_exposure: float = Field(ge=0)
+    max_exposure_pct: float = Field(ge=0, le=100)
+    daily_loss_used: float = Field(ge=0)
+    max_daily_loss_pct: float = Field(ge=0, le=100)
 
 
 class PaperTradeCloseInput(BaseModel):
@@ -807,6 +823,22 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
         "results": results,
         "warning": "Monitoramento por candles fechados da Binance Spot. A verificação ocorre quando o painel está aberto; não é vigilância 24/7. A vela que já estava em formação ao abrir a posição é ignorada para não usar máximas/mínimas anteriores à entrada. Se stop e alvo forem tocados no mesmo candle, o simulador assume stop primeiro.",
     }
+
+
+@app.post("/api/paper/risk/size")
+def calculate_paper_risk_size(
+    payload: PaperRiskSizingInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Calculate a hypothetical long Spot size; never creates a trade or order."""
+    try:
+        result = calculate_long_spot_size(payload.dict())
+        return {
+            **result,
+            "symbol": None,
+            "note": "Pré-cálculo isolado. Nenhuma posição foi registrada.",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/paper/trades", status_code=201)
