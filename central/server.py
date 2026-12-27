@@ -581,6 +581,16 @@ app = FastAPI(
 )
 app.add_middleware(RequestSizeLimitMiddleware)
 
+@app.middleware("http")
+async def prevent_stale_web_app(request: Request, call_next):
+    """Prevent browsers from reusing an old cached dashboard after deployments."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 allowed_origins = [
     origin.strip() for origin in os.getenv("CENTRAL_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
