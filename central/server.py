@@ -6,6 +6,7 @@ invoke AI providers, or execute financial operations.
 from __future__ import annotations
 
 import hmac
+import hashlib
 import json
 import os
 import sqlite3
@@ -15,7 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -594,7 +595,24 @@ if allowed_origins:
     )
 
 
-def require_ceo(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
+def _valid_session_cookie(cookie_value: str, expected: str) -> bool:
+    try:
+        expires_text, supplied_signature = cookie_value.split(".", 1)
+        expires = int(expires_text)
+    except (ValueError, AttributeError):
+        return False
+    now = int(datetime.now(timezone.utc).timestamp())
+    if expires <= now or expires > now + 12 * 60 * 60 + 60:
+        return False
+    message = f"central-session:{expires}".encode("utf-8")
+    signature = hmac.new(expected.encode("utf-8"), message, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(supplied_signature, signature)
+
+
+def require_ceo(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> str:
     expected = os.getenv("CENTRAL_API_TOKEN", "")
     if len(expected) < 32:
         raise HTTPException(
@@ -602,17 +620,66 @@ def require_ceo(credentials: HTTPAuthorizationCredentials | None = Depends(beare
             detail="API ainda não configurada: defina CENTRAL_API_TOKEN com pelo menos 32 caracteres.",
         )
     supplied = credentials.credentials if credentials else ""
-    if not supplied or not hmac.compare_digest(supplied, expected):
+    bearer_ok = bool(supplied) and hmac.compare_digest(supplied, expected)
+    cookie_ok = _valid_session_cookie(request.cookies.get("central_session", ""), expected)
+    if not (bearer_ok or cookie_ok):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail="Credencial inválida ou ausente.")
-    return "ceo-token"
+                            detail="Credencial inválida, ausente ou expirada.")
+    return "ceo-session"
+
+
+@app.post("/api/session/login")
+def create_session(
+    response: Response,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> dict[str, str]:
+    expected = os.getenv("CENTRAL_API_TOKEN", "")
+    supplied = credentials.credentials if credentials else ""
+    if len(expected) < 32:
+        raise HTTPException(status_code=503, detail="Autenticação não configurada no servidor.")
+    if not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Token inválido.")
+    expires = int(datetime.now(timezone.utc).timestamp()) + 12 * 60 * 60
+    message = f"central-session:{expires}".encode("utf-8")
+    signature = hmac.new(expected.encode("utf-8"), message, hashlib.sha256).hexdigest()
+    response.set_cookie(
+        key="central_session",
+        value=f"{expires}.{signature}",
+        max_age=12 * 60 * 60,
+        httponly=True,
+        secure=True,
+        samesite="strict",
+        path="/",
+    )
+    return {"status": "authenticated", "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()}
+
+
+@app.get("/api/session/status")
+def session_status(_: str = Depends(require_ceo)) -> dict[str, bool]:
+    return {"authenticated": True}
+
+
+@app.post("/api/session/logout")
+def delete_session(response: Response) -> dict[str, str]:
+    response.delete_cookie("central_session", path="/", secure=True, httponly=True, samesite="strict")
+    return {"status": "logged_out"}
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     token_ready = len(os.getenv("CENTRAL_API_TOKEN", "")) >= 32
-    return {"status": "ok", "authentication": "configured" if token_ready else "not_configured",
-            "execution": "disabled"}
+    storage = "postgresql" if os.getenv("CENTRAL_DATABASE_URL", "").strip() else "sqlite"
+    if not token_ready:
+        return {"status": "degraded", "authentication": "not_configured",
+                "database": "not_checked", "storage": storage, "execution": "disabled"}
+    try:
+        configured_store().get_snapshot_state()
+        database_status = "connected"
+    except Exception:
+        database_status = "error"
+    return {"status": "ok" if database_status == "connected" else "degraded",
+            "authentication": "configured", "database": database_status,
+            "storage": storage, "execution": "disabled"}
 
 
 @app.get("/api/market/analysis")
