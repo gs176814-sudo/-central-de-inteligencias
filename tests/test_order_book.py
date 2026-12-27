@@ -18,6 +18,14 @@ class OrderBookTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze_order_book({"bids": [["101", "1"]], "asks": [["100", "1"]]})
 
+    def test_rejects_non_finite_prices_and_quantities(self):
+        for invalid in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    analyze_order_book({"bids": [[invalid, "1"]], "asks": [["100.1", "1"]]})
+                with self.assertRaises(ValueError):
+                    analyze_order_book({"bids": [["99.9", invalid]], "asks": [["100.1", "1"]]})
+
     def test_rejects_empty_book(self):
         with self.assertRaises(ValueError):
             analyze_order_book({"bids": [], "asks": []})
