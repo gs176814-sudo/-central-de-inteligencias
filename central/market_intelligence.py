@@ -81,17 +81,28 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     if len(candles) < 50:
         raise ValueError("São necessários pelo menos 50 candles.")
     try:
-        closes = [float(row[4]) for row in candles]
+        opens = [float(row[1]) for row in candles]
         highs = [float(row[2]) for row in candles]
         lows = [float(row[3]) for row in candles]
+        closes = [float(row[4]) for row in candles]
         volumes = [float(row[5]) for row in candles]
-        opened_at = int(candles[-1][0])
-        closed_at = int(candles[-1][6])
+        open_times = [int(row[0]) for row in candles]
+        close_times = [int(row[6]) for row in candles]
+        opened_at = open_times[-1]
+        closed_at = close_times[-1]
     except (IndexError, TypeError, ValueError) as exc:
         raise ValueError("Formato de candles inválido.") from exc
-    if (any(not math.isfinite(value) or value <= 0 for value in closes + highs + lows)
+    prices = opens + highs + lows + closes
+    if (any(not math.isfinite(value) or value <= 0 for value in prices)
             or any(not math.isfinite(value) or value < 0 for value in volumes)):
         raise ValueError("A fonte retornou valores de mercado inválidos.")
+    if any(low > min(open_, close) or high < max(open_, close) or low > high
+           for open_, high, low, close in zip(opens, highs, lows, closes)):
+        raise ValueError("A fonte retornou candles com OHLC inconsistente.")
+    if any(open_times[i] >= open_times[i + 1] for i in range(len(open_times) - 1)):
+        raise ValueError("Candles devem estar em ordem cronológica estrita.")
+    if any(close_time <= open_time for open_time, close_time in zip(open_times, close_times)):
+        raise ValueError("Candles contêm horários de abertura/fechamento inválidos.")
 
     price = closes[-1]
     sma20 = _sma(closes, 20)
