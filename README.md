@@ -1,76 +1,90 @@
 # Central de Inteligências
 
-Plataforma executiva em evolução para organizar projetos, agentes, tarefas, memória institucional e aprovações do CEO, com backend persistente e base preparada para inteligência de mercado e trading.
+Plataforma web em evolução, especializada em inteligência de mercado e trading. O CEO mantém o controle das decisões. A aplicação deve apresentar evidências, hipóteses, incertezas, riscos e condições de invalidação — sem prometer resultados.
 
-## Estado atual — versão de teste
+**Painel:** https://central-de-inteligencias-2vea.onrender.com  
+**Repositório:** https://github.com/gs176814-sudo/-central-de-inteligencias
 
-A aplicação web está publicada no Render e o backend FastAPI possui integração com PostgreSQL via `CENTRAL_DATABASE_URL`, mantendo SQLite como alternativa local.
+## Estado real do MVP
 
-**Importante:** a publicação da correção mais recente do PostgreSQL e a sincronização inicial dos dados locais ainda precisam ser confirmadas. Não considerar a persistência validada até concluir um teste real de gravação e leitura.
+A aplicação está publicada no Render (plano gratuito) e o backend FastAPI suporta PostgreSQL/Neon e SQLite para desenvolvimento local.
 
-Painel: https://central-de-inteligencias-2vea.onrender.com
+Funcionalidades já implementadas no código:
 
-## O que já existe
+- Painel responsivo em português para projetos, agentes, tarefas, memória e aprovações.
+- API protegida por token Bearer, com limite de tamanho de requisição, trilha de auditoria e controle de concorrência por revisão de snapshot.
+- Backup/exportação e importação JSON no navegador.
+- Dados públicos da Binance Spot: candles, indicadores técnicos descritivos, níveis recentes e livro de ofertas quando disponível.
+- Relatório determinístico com sete papéis de análise, incluindo revisão cética.
+- Contexto macroeconômico brasileiro via séries públicas do Banco Central do Brasil e notícias de bancos centrais (Federal Reserve e BCE).
+- Equipe opcional de sete papéis com chamadas LLM via Groq, se GROQ_API_KEY estiver configurada. Os papéis usam o mesmo provedor/modelo configurado; não são sete modelos independentes.
+- Backtest histórico SMA20/SMA50 long-only, com taxas, slippage, curva de patrimônio, drawdown e comparação buy-and-hold.
+- Paper trading Spot long-only persistente, sem envio de ordens à corretora.
+- Conector opcional de conta Binance Spot para leitura de saldos, por chave privada configurada somente no servidor e com permissão de leitura.
 
-- Painel web responsivo em português.
-- Cadastro de agentes e especialidades.
-- Gestão de tarefas, projetos, memória e aprovações administrativas.
-- Exportação e importação de backup JSON.
-- Backend FastAPI com autenticação por token Bearer.
-- API para leitura e gravação de registros e snapshots.
-- PostgreSQL via Neon e SQLite para desenvolvimento local.
-- Trilha de auditoria e controle de concorrência de snapshots.
-- Testes automatizados no GitHub Actions.
-- Serviço web no Render com plano gratuito.
+## O que ainda não está validado ou implementado
 
-## O que ainda não está implementado
+- **Persistência em uso real:** o deploy da correção do PostgreSQL está ativo, mas a sincronização dos registros locais deste navegador e a validação ponta a ponta ainda estão pendentes. O banco consultado estava vazio na última verificação. Não considerar a persistência validada até gravar, reler e confirmar os dados.
+- A conexão de conta Binance depende de chaves configuradas pelo usuário e de permissões efetivamente somente leitura. O conector não envia ordens.
+- A disponibilidade e a qualidade das fontes externas podem variar; falhas de notícias, macro ou livro de ofertas devem ser tratadas como dados ausentes, não como sinal de mercado.
+- O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
+- O ciclo de aprendizado registra e mede hipóteses históricas; não treina automaticamente um modelo preditivo nem altera regras de operação.
+- As sete funções LLM são análises consultivas. Não possuem acesso a corretoras, contas privadas ou ferramentas de execução.
+- Integrações operacionais com MetaTrader, IQ Option, Quotex, margem, futuros e opções ainda não estão validadas.
+- Não existe execução de ordens financeiras.
 
-- Invocação automática de ChatGPT, Gemini, Claude ou outros modelos.
-- Orquestração real de agentes com debates e validação cruzada.
-- Dados de mercado em tempo real e motor de análise completo.
-- Integrações operacionais validadas com Binance, MetaTrader, IQ Option ou Quotex.
-- Paper trading integrado e avaliação histórica de estratégias.
-- Execução de ordens financeiras.
+## Arquitetura de segurança e decisão
 
-O código legado de robôs e estratégias que possa existir no repositório não deve ser confundido com funcionalidades integradas e validadas da Central.
+1. **Inteligência e sinais:** análises e cenários para decisão e execução manual pelo CEO.
+2. **Operações sob aprovação:** qualquer futura integração de execução deverá exigir autorização específica antes de cada ordem, com controles e auditoria próprios.
+3. A aprovação administrativa registrada no painel não é, por si só, autorização técnica para enviar uma ordem.
+4. O código atualmente implantado não oferece endpoints de envio de ordens e mantém a execução externa desativada.
+5. Nunca inserir tokens, chaves privadas ou connection strings no frontend, em commits ou em mensagens. Segredos ficam somente nas variáveis de ambiente do servidor.
 
-## Como testar a versão publicada
+## Sincronização segura dos dados
 
-1. Acesse o painel acima.
-2. Faça backup dos dados locais usando **Exportar dados** antes de qualquer sincronização.
-3. Use **Conectar banco** somente quando a versão corrigida estiver publicada.
-4. Quando o banco estiver vazio e o navegador oferecer enviar os dados locais, escolha essa opção apenas depois de confirmar o backup.
-5. Confirme que os registros aparecem após recarregar a página e em outro dispositivo.
+1. Antes de sincronizar, usar **Exportar dados** no navegador para guardar um backup JSON.
+2. Abrir **Conectar banco** e inserir o token somente no prompt do próprio painel.
+3. Se o banco estiver vazio e o aparelho tiver registros, confirmar o backup antes de escolher o envio.
+4. Se optar por não sincronizar, os dados locais são preservados e a sincronização automática fica pausada.
+5. Após o envio, confirmar a contagem no painel, recarregar e verificar novamente. Não repetir uma tentativa que falhou sem antes consultar os logs.
+6. Não apagar nem substituir snapshots sem autorização e backup verificável.
 
-Nunca compartilhe o token da API, senhas ou connection strings. O token deve ser inserido somente no painel e mantido em segredo.
+## Configuração de ambiente
 
-## Direção do produto
+Variáveis usadas pelo backend:
 
-A Central é especializada em inteligência de mercado e trading, com dois modos:
+- CENTRAL_API_TOKEN: token Bearer com pelo menos 32 caracteres.
+- CENTRAL_DATABASE_URL: conexão PostgreSQL; se ausente, usa CENTRAL_DATABASE_PATH.
+- GROQ_API_KEY: opcional, para a equipe LLM.
+- CENTRAL_AI_MODEL: opcional, para selecionar o modelo compatível com a API Groq.
+- BINANCE_API_KEY e BINANCE_API_SECRET: opcionais, somente para consulta de conta Spot.
 
-1. **Inteligência e sinais:** análises, cenários, evidências, probabilidades, riscos e invalidações para decisão e execução manual pelo CEO.
-2. **Operações sob aprovação:** preparar operações para eventual execução, sempre exigindo aprovação específica do CEO antes de qualquer ordem.
+Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, margem e futuros desabilitados. Nunca enviar segredos pelo chat.
 
-A análise deve considerar contexto macroeconômico, notícias, tendência, estrutura de preço, suportes e resistências, volume, liquidez, indicadores, psicologia do mercado e gestão de risco. A plataforma deve expor incertezas e hipóteses contrárias, sem prometer resultados.
+## Desenvolvimento e testes
 
-## Plano de evolução — publicar, testar e corrigir
+O serviço web usa Dockerfile.central e requirements-central.txt. Os testes automatizados são executados pelo GitHub Actions com Python 3.12:
 
-1. Confirmar o deploy corrigido e sincronizar os dados sem perdas.
-2. Validar o CRUD e a persistência no PostgreSQL.
-3. Evoluir o painel para o fluxo de inteligência de mercado.
-4. Implementar o primeiro agente real e o coordenador.
-5. Conectar fontes de dados de mercado somente leitura.
-6. Criar análises, alertas, sinais e paper trading.
-7. Integrar plataformas gradualmente, conforme APIs oficiais e viabilidade.
-8. Avaliar segurança e controles antes de qualquer execução externa.
+```bash
+python -m pip install -r requirements-central.txt "httpx>=0.27.0"
+python -m unittest discover -s tests -p "test_central_*.py" -v
+python -m unittest discover -s tests -p "test_market_intelligence.py" -v
+python -m unittest discover -s tests -p "test_analysis_workflow.py" -v
+python -m unittest discover -s tests -p "test_order_book.py" -v
+python -m unittest discover -s tests -p "test_learning_engine.py" -v
+python -m unittest discover -s tests -p "test_macro_intelligence.py" -v
+python -m unittest discover -s tests -p "test_backtesting.py" -v
+python -m unittest discover -s tests -p "test_global_news.py" -v
+python -m unittest discover -s tests -p "test_paper_trading.py" -v
+python -m unittest discover -s tests -p "test_agent_runtime.py" -v
+python -m unittest discover -s tests -p "test_binance_account.py" -v
+```
 
-A estratégia é entregar versões utilizáveis cedo, testar com uso real, corrigir falhas e evoluir continuamente. Não esperar perfeição para publicar.
+## Restrições do projeto
 
-## Segurança e limites
-
-- Orçamento inicial: R$ 0; usar planos gratuitos e respeitar limites.
-- Não contratar serviços, aceitar cobranças ou ativar planos pagos sem autorização.
-- Não inserir credenciais no frontend, em commits ou em arquivos públicos.
-- Não apagar dados existentes sem autorização.
-- Aprovações administrativas no painel não equivalem, por si só, a uma autorização criptográfica para executar operações.
-- Execução financeira permanece desativada até existir autenticação, controles, auditoria, testes e aprovação específica do CEO.
+- Orçamento inicial: R$ 0. Não contratar serviços, ativar planos pagos ou aceitar cobranças sem autorização.
+- Não apagar dados existentes nem sobrescrever snapshots sem backup e autorização.
+- Não solicitar que o CEO compartilhe tokens ou chaves privadas em mensagens.
+- Não habilitar execução financeira sem projeto específico de segurança, testes, auditoria e aprovação explícita.
+- Entregar em etapas utilizáveis, testar, registrar bloqueios e corrigir sem repetir verificações desnecessárias.
