@@ -79,12 +79,14 @@ def resolve_observation(observation: dict[str, Any], realized_price: float) -> d
     if not math.isfinite(entry) or entry <= 0:
         raise ValueError("Preço de referência armazenado é inválido.")
     direction = observation.get("expected_direction")
-    correct = (price > entry) if direction == "up" else (price < entry)
+    outcome = "neutral" if price == entry else (
+        "correct" if (price > entry if direction == "up" else price < entry) else "incorrect"
+    )
     updated = dict(observation)
     updated.update({
         "status": "resolved",
         "realized_price": price,
-        "outcome": "correct" if correct else "incorrect",
+        "outcome": outcome,
         "realized_return_pct": round((price / entry - 1) * 100, 6),
         "resolved_at": _now(),
     })
@@ -93,24 +95,28 @@ def resolve_observation(observation: dict[str, Any], realized_price: float) -> d
 
 def summarize_observations(observations: list[dict[str, Any]]) -> dict[str, Any]:
     valid = [x for x in observations if x.get("kind") == "learning_observation"]
-    resolved = [x for x in valid if x.get("status") == "resolved" and x.get("outcome") in {"correct", "incorrect"}]
-    correct = sum(x["outcome"] == "correct" for x in resolved)
-    count = len(resolved)
+    closed = [x for x in valid if x.get("status") == "resolved"]
+    directional = [x for x in closed if x.get("outcome") in {"correct", "incorrect"}]
+    correct = sum(x["outcome"] == "correct" for x in directional)
+    count = len(directional)
+    neutral = sum(x.get("outcome") == "neutral" for x in closed)
     return {
         "total": len(valid),
         "open": sum(x.get("status") == "open" for x in valid),
-        "resolved": count,
+        "resolved": len(closed),
+        "directional_resolved": count,
+        "neutral": neutral,
         "correct": correct,
         "incorrect": count - correct,
         "directional_accuracy_pct": round(correct / count * 100, 2) if count else None,
         "sample_quality": "insufficient" if count < 30 else "descriptive_only",
         "warning": (
-            "Amostra pequena: não inferir vantagem estatística." if count < 30
-            else "Métrica histórica descritiva; não garante desempenho futuro nem prova causalidade."
+            "Amostra direcional pequena: não inferir vantagem estatística. Resultados neutros são excluídos da precisão." if count < 30
+            else "Métrica histórica descritiva; resultados neutros são excluídos da precisão. Não garante desempenho futuro nem prova causalidade."
         ),
-        "by_symbol": _group_accuracy(resolved, "symbol"),
-        "by_interval": _group_accuracy(resolved, "interval"),
-        "by_confidence": _group_accuracy(resolved, "confidence"),
+        "by_symbol": _group_accuracy(directional, "symbol"),
+        "by_interval": _group_accuracy(directional, "interval"),
+        "by_confidence": _group_accuracy(directional, "confidence"),
     }
 
 
