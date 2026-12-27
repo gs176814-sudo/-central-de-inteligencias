@@ -29,7 +29,21 @@ class IntegratedWorkflowTests(unittest.TestCase):
     def test_marks_missing_macro_and_order_book_data(self):
         report = build_integrated_report(self.snapshot)
         self.assertEqual(report["roles"][1]["status"], "dados insuficientes")
-        self.assertEqual(report["roles"][3]["status"], "parcial")
+        self.assertEqual(report["roles"][3]["status"], "dados insuficientes")
+
+    def test_reports_order_book_spread_and_depth_when_available(self):
+        snapshot = dict(self.snapshot)
+        snapshot["liquidity"] = {
+            "spread_bps": 2.5, "depth_side_bias": "maior profundidade compradora",
+            "best_bid": 99.9, "best_ask": 100.1,
+            "bid_depth_quote_1pct": 1000, "ask_depth_quote_1pct": 800,
+            "depth_imbalance": 0.1111,
+            "limitations": ["Fotografia momentânea do livro."],
+        }
+        role = build_integrated_report(snapshot)["roles"][3]
+        self.assertEqual(role["status"], "parcial")
+        self.assertIn("2.5000", role["finding"])
+        self.assertIn("Profundidade nocional", role["evidence"][2])
 
 
 if __name__ == "__main__":
