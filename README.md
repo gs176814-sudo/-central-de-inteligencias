@@ -1,68 +1,76 @@
 # Central de Inteligências
 
-Plataforma executiva em desenvolvimento para coordenar agentes de IA, projetos, tarefas, memória institucional e aprovações do CEO.
+Plataforma executiva em evolução para organizar projetos, agentes, tarefas, memória institucional e aprovações do CEO, com backend persistente e base preparada para inteligência de mercado e trading.
 
-> **Estado honesto:** o MVP web está pronto para teste local e publicação estática. Ainda não é uma plataforma multiagente de produção: não há autenticação real, backend compartilhado, APIs de IA conectadas, conectores de corretoras ou execução de ordens. Nenhuma operação externa é executada.
+## Estado atual — versão de teste
 
-## Começar agora — sem instalar nada
+A aplicação web está publicada no Render e o backend FastAPI possui integração com PostgreSQL via `CENTRAL_DATABASE_URL`, mantendo SQLite como alternativa local.
 
-1. Abra [o painel web](central/web/index.html) no GitHub.
-2. Baixe o arquivo `index.html` e abra-o em um navegador moderno.
-3. Cadastre projetos, agentes e tarefas. As respostas dos agentes devem ser coladas manualmente.
-4. Use **Exportar dados** para fazer backup em JSON.
+**Importante:** a publicação da correção mais recente do PostgreSQL e a sincronização inicial dos dados locais ainda precisam ser confirmadas. Não considerar a persistência validada até concluir um teste real de gravação e leitura.
 
-Os dados ficam no armazenamento local do navegador. Não sincronizam entre computador e celular. Limpar os dados do site pode apagá-los.
+Painel: https://central-de-inteligencias-2vea.onrender.com
 
-## Publicar o painel pelo GitHub Pages
+## O que já existe
 
-O repositório inclui um workflow para publicar `central/web/` no GitHub Pages após habilitar a origem **GitHub Actions**:
+- Painel web responsivo em português.
+- Cadastro de agentes e especialidades.
+- Gestão de tarefas, projetos, memória e aprovações administrativas.
+- Exportação e importação de backup JSON.
+- Backend FastAPI com autenticação por token Bearer.
+- API para leitura e gravação de registros e snapshots.
+- PostgreSQL via Neon e SQLite para desenvolvimento local.
+- Trilha de auditoria e controle de concorrência de snapshots.
+- Testes automatizados no GitHub Actions.
+- Serviço web no Render com plano gratuito.
 
-1. Abra **Settings → Pages** no repositório.
-2. Em **Build and deployment → Source**, selecione **GitHub Actions**.
-3. Confirme que Actions está permitido para o repositório.
-4. O workflow será executado em um push para `main`; acompanhe em **Actions**.
-5. Quando o deploy terminar, o endereço aparecerá em **Settings → Pages**.
+## O que ainda não está implementado
 
-O site será público. Não coloque nele dados pessoais, senhas, tokens ou chaves de API. A ativação do Pages e a exposição pública precisam ser feitas pelo proprietário da conta.
+- Invocação automática de ChatGPT, Gemini, Claude ou outros modelos.
+- Orquestração real de agentes com debates e validação cruzada.
+- Dados de mercado em tempo real e motor de análise completo.
+- Integrações operacionais validadas com Binance, MetaTrader, IQ Option ou Quotex.
+- Paper trading integrado e avaliação histórica de estratégias.
+- Execução de ordens financeiras.
 
-## O que existe no MVP
+O código legado de robôs e estratégias que possa existir no repositório não deve ser confundido com funcionalidades integradas e validadas da Central.
 
-- Painel executivo responsivo.
-- Cadastro local de agentes e especialidades.
-- Gestão local de tarefas, projetos e respostas manuais.
-- Memória institucional local.
-- Registro local de pedidos e decisões de aprovação.
-- Backup e restauração JSON.
-- Núcleo Python com modelos de domínio multi-mercado, contrato de conectores e regra de aprovação de escopo exato.
-- Testes automatizados em GitHub Actions.
+## Como testar a versão publicada
 
-## Limitações e segurança
+1. Acesse o painel acima.
+2. Faça backup dos dados locais usando **Exportar dados** antes de qualquer sincronização.
+3. Use **Conectar banco** somente quando a versão corrigida estiver publicada.
+4. Quando o banco estiver vazio e o navegador oferecer enviar os dados locais, escolha essa opção apenas depois de confirmar o backup.
+5. Confirme que os registros aparecem após recarregar a página e em outro dispositivo.
 
-- O registro de aprovação no navegador é **administrativo**, não é autenticação nem autorização criptográfica para executar ações.
-- A aprovação Python atual é um protótipo em memória, sem identidade autenticada, persistência durável ou trilha de auditoria de produção.
-- Gemini, Claude e ChatGPT não são invocados automaticamente pela página.
-- Não há dados de mercado em tempo real nem conexão com Binance, IQ Option, Quotex ou MetaTrader nesta versão.
-- Nenhuma ordem, publicação, mensagem, compra ou movimentação financeira é enviada.
-- Não inserir credenciais ou dados sensíveis na aplicação.
+Nunca compartilhe o token da API, senhas ou connection strings. O token deve ser inserido somente no painel e mantido em segredo.
 
-## Arquitetura e próximos marcos
+## Direção do produto
 
-1. Backend e banco de dados compartilhado, com cota gratuita e sem cartão comprovados.
-2. Autenticação forte e papéis de acesso do CEO.
-3. Memória institucional com trilha de auditoria.
-4. Integrações de IA oficiais, com limites e termos verificados.
-5. Dados de mercado somente leitura e paper trading.
-6. Testes de segurança independentes.
-7. Execução externa permanece desativada até revisão e aprovação específica.
+A Central é especializada em inteligência de mercado e trading, com dois modos:
 
-## Estrutura relevante
+1. **Inteligência e sinais:** análises, cenários, evidências, probabilidades, riscos e invalidações para decisão e execução manual pelo CEO.
+2. **Operações sob aprovação:** preparar operações para eventual execução, sempre exigindo aprovação específica do CEO antes de qualquer ordem.
 
-- `central/web/`: MVP web estático.
-- `central/`: núcleo Python da Central.
-- `docs/ARCHITECTURE_CENTRAL.md`: decisões de arquitetura.
-- `tests/`: testes automatizados.
-- Arquivos legados do robô de trading de referência permanecem no repositório e **não devem ser confundidos com funcionalidades da Central**. Não foram habilitados para execução por este MVP.
+A análise deve considerar contexto macroeconômico, notícias, tendência, estrutura de preço, suportes e resistências, volume, liquidez, indicadores, psicologia do mercado e gestão de risco. A plataforma deve expor incertezas e hipóteses contrárias, sem prometer resultados.
 
-## Custo
+## Plano de evolução — publicar, testar e corrigir
 
-O MVP não exige hospedagem paga, API paga ou cartão para ser executado localmente. GitHub Pages depende da disponibilidade/configuração da conta e da exposição pública do repositório. Serviços externos futuros só serão adotados após validar cotas, termos e custos.
+1. Confirmar o deploy corrigido e sincronizar os dados sem perdas.
+2. Validar o CRUD e a persistência no PostgreSQL.
+3. Evoluir o painel para o fluxo de inteligência de mercado.
+4. Implementar o primeiro agente real e o coordenador.
+5. Conectar fontes de dados de mercado somente leitura.
+6. Criar análises, alertas, sinais e paper trading.
+7. Integrar plataformas gradualmente, conforme APIs oficiais e viabilidade.
+8. Avaliar segurança e controles antes de qualquer execução externa.
+
+A estratégia é entregar versões utilizáveis cedo, testar com uso real, corrigir falhas e evoluir continuamente. Não esperar perfeição para publicar.
+
+## Segurança e limites
+
+- Orçamento inicial: R$ 0; usar planos gratuitos e respeitar limites.
+- Não contratar serviços, aceitar cobranças ou ativar planos pagos sem autorização.
+- Não inserir credenciais no frontend, em commits ou em arquivos públicos.
+- Não apagar dados existentes sem autorização.
+- Aprovações administrativas no painel não equivalem, por si só, a uma autorização criptográfica para executar operações.
+- Execução financeira permanece desativada até existir autenticação, controles, auditoria, testes e aprovação específica do CEO.
