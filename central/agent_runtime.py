@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -143,4 +144,41 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
             "A disponibilidade e a cota gratuita dependem da conta e podem mudar.",
             "Nenhum agente possui ferramentas para enviar ordens ou alterar configurações.",
         ],
+    }
+
+
+
+def check_provider_connection() -> dict[str, Any]:
+    """Verify the configured provider with one minimal, read-only model call."""
+    status = runtime_status()
+    if not status["configured"]:
+        return {
+            "provider": status["provider"],
+            "configured": False,
+            "connected": False,
+            "status": "not_configured",
+            "model": status["model"],
+            "order_execution": "disabled",
+            "detail": "GROQ_API_KEY não está configurada no servidor.",
+        }
+
+    started = time.monotonic()
+    result = _call_agent(
+        "Verificação de conexão",
+        "Responda somente com: CONEXÃO OK.",
+        {"check": "provider_connectivity"},
+    )
+    latency_ms = round((time.monotonic() - started) * 1000)
+    connected = result.get("status") == "concluído"
+    return {
+        "provider": status["provider"],
+        "configured": True,
+        "connected": connected,
+        "status": "connected" if connected else "unavailable",
+        "model": status["model"],
+        "latency_ms": latency_ms,
+        "order_execution": "disabled",
+        "detail": "Conexão com o provedor validada." if connected else result.get(
+            "finding", "O provedor não concluiu a chamada de teste."
+        ),
     }
