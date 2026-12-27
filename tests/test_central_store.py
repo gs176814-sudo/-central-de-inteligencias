@@ -142,7 +142,7 @@ class CentralApiTests(unittest.TestCase):
             "CENTRAL_ALLOWED_ORIGINS": "https://example.test",
         })
         self.env.start()
-        self.client = TestClient(app)
+        self.client = TestClient(app, base_url="https://example.test")
 
     def tearDown(self):
         self.client.close()
@@ -224,6 +224,36 @@ class CentralApiTests(unittest.TestCase):
                          ["created", "updated"])
         deleted = self.client.delete(f"/api/tasks/{record_id}", headers=headers)
         self.assertEqual(deleted.status_code, 204)
+
+
+    def test_login_creates_secure_cookie_and_restores_authenticated_session(self):
+        token = "test-token-that-is-long-enough-123456"
+        login = self.client.post(
+            "/api/session/login",
+            headers={"Authorization": "Bearer " + token},
+        )
+        self.assertEqual(login.status_code, 200)
+        cookie_header = login.headers.get("set-cookie", "")
+        self.assertIn("central_session=", cookie_header)
+        self.assertIn("httponly", cookie_header.lower())
+        self.assertIn("secure", cookie_header.lower())
+        self.assertIn("samesite=strict", cookie_header.lower())
+
+        status_response = self.client.get("/api/session/status")
+        self.assertEqual(status_response.status_code, 200)
+        self.assertTrue(status_response.json()["authenticated"])
+
+        snapshot = self.client.get("/api/snapshot")
+        self.assertEqual(snapshot.status_code, 200)
+        self.assertEqual(snapshot.json()["revision"], 0)
+
+    def test_login_rejects_invalid_token_without_session_cookie(self):
+        response = self.client.post(
+            "/api/session/login",
+            headers={"Authorization": "Bearer wrong-token"},
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("central_session=", response.headers.get("set-cookie", ""))
 
 
 if __name__ == "__main__":

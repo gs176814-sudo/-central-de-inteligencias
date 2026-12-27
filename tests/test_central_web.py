@@ -22,8 +22,12 @@ class WebMvpTests(unittest.TestCase):
                 self.assertIn(marker, self.html)
 
     def test_cancel_keeps_local_data_but_keeps_backend_authenticated(self):
-        self.assertIn("let syncPaused=false", self.html)
+        self.assertIn("let syncPaused=localStorage.getItem(KEY+'.sync-paused')==='true'", self.html)
         self.assertIn("function preserveLocalSession(token,revision)", self.html)
+        self.assertIn("localStorage.setItem(KEY+'.sync-paused','true')", self.html)
+        self.assertIn("localStorage.removeItem(KEY+'.sync-paused')", self.html)
+        self.assertIn("function restoreSession()", self.html)
+        self.assertIn("snapshotsMatch(sharedData(),payload.data)", self.html)
         self.assertIn("apiToken=token;", self.html)
         self.assertIn("syncPaused=true", self.html)
         self.assertIn("if(apiToken&&!syncPaused)", self.html)
