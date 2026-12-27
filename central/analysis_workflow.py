@@ -16,6 +16,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     sma50 = float(indicators["sma50"])
     rsi = float(indicators["rsi14"])
     volume_ratio = indicators.get("volume_vs_avg20")
+    liquidity = snapshot.get("liquidity") or {}
     support = float(levels["support_20"])
     resistance = float(levels["resistance_20"])
 
@@ -66,11 +67,26 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Volume e Liquidez",
-            "status": "parcial",
-            "finding": volume_note + ". Volume não equivale a liquidez executável.",
+            "status": "parcial" if liquidity else "dados insuficientes",
+            "finding": (
+                volume_note + ". " +
+                (
+                    f"Spread observado: {liquidity['spread_bps']:.4f} pontos-base; "
+                    f"{liquidity['depth_side_bias']} no livro. "
+                    "A leitura é momentânea e não confirma fluxo executado."
+                    if liquidity else "Livro de ofertas, spread e profundidade indisponíveis."
+                )
+            ),
             "evidence": [
                 "Volume do candle comparado à média dos últimos 20 candles.",
-                "Livro de ofertas, spread e profundidade não foram consultados.",
+                *(
+                    [
+                        f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
+                        f"Profundidade nocional até 1%: compra {liquidity['bid_depth_quote_1pct']:.8g}; venda {liquidity['ask_depth_quote_1pct']:.8g}.",
+                        f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
+                        *liquidity.get("limitations", []),
+                    ] if liquidity else ["Livro de ofertas, spread e profundidade indisponíveis ou inválidos nesta consulta."]
+                ),
             ],
         },
         {
@@ -96,7 +112,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "status": "concluído",
             "finding": f"Resultado descritivo: viés {snapshot.get('bias', 'indisponível')}; confiança probabilística não calculada. A evidência disponível é incompleta para decisão operacional.",
             "evidence": [
-                "Próxima validação necessária: contexto macro/notícias, livro de ofertas e histórico de desempenho da regra.",
+                "Próxima validação necessária: contexto macro/notícias, histórico de desempenho e persistência temporal da profundidade do livro.",
                 "Este relatório não é recomendação de investimento.",
             ],
         },
@@ -116,7 +132,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "stance": "sem_sinal_operacional",
             "probability": None,
             "confidence": "não calculada",
-            "reason": "A revisão é descritiva e faltam dados macro, livro de ofertas e parâmetros individuais de risco.",
+            "reason": "A revisão é descritiva e faltam dados macro e parâmetros individuais de risco; o livro de ofertas é apenas uma fotografia momentânea.",
             "order_execution": "disabled",
         },
         "disclaimer": "Ciclo determinístico de sete papéis; não são sete modelos de IA autônomos. Dados públicos Spot, somente leitura. Nenhuma ordem é criada ou enviada.",

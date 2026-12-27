@@ -129,3 +129,69 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "Somente dados públicos Spot; nenhuma ordem é enviada.",
         ],
     }
+
+
+BINANCE_DEPTH_URL = "https://api.binance.com/api/v3/depth"
+
+
+def fetch_order_book(symbol: str, limit: int = 100) -> dict:
+    """Fetch a public Spot order-book snapshot; never submits or signs orders."""
+    symbol = symbol.strip().upper()
+    if not SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValueError("Símbolo inválido para consultar o livro de ofertas.")
+    if limit not in {5, 10, 20, 50, 100, 500, 1000}:
+        raise ValueError("Limite inválido para o livro de ofertas.")
+    url = BINANCE_DEPTH_URL + "?" + urlencode({"symbol": symbol, "limit": limit})
+    request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
+    try:
+        with urlopen(request, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise MarketDataError("Não foi possível obter o livro de ofertas público da Binance.") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("bids"), list) or not isinstance(payload.get("asks"), list):
+        raise MarketDataError("A Binance retornou um livro de ofertas em formato inválido.")
+    return payload
+
+
+def analyze_order_book(order_book: dict) -> dict:
+    """Summarize spread and quote depth within 1% of mid-price."""
+    try:
+        bids = [(float(row[0]), float(row[1])) for row in order_book["bids"]]
+        asks = [(float(row[0]), float(row[1])) for row in order_book["asks"]]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise ValueError("Formato do livro de ofertas inválido.") from exc
+    if not bids or not asks or any(p <= 0 or q <= 0 for p, q in bids + asks):
+        raise ValueError("Livro de ofertas sem níveis válidos.")
+    best_bid = max(price for price, _ in bids)
+    best_ask = min(price for price, _ in asks)
+    if best_bid >= best_ask:
+        raise ValueError("Livro de ofertas cruzado ou inconsistente.")
+    mid = (best_bid + best_ask) / 2
+    spread = best_ask - best_bid
+    bid_depth = sum(price * qty for price, qty in bids if price >= mid * 0.99)
+    ask_depth = sum(price * qty for price, qty in asks if price <= mid * 1.01)
+    total_depth = bid_depth + ask_depth
+    imbalance = (bid_depth - ask_depth) / total_depth if total_depth else 0.0
+    if imbalance >= 0.10:
+        side_bias = "maior profundidade compradora"
+    elif imbalance <= -0.10:
+        side_bias = "maior profundidade vendedora"
+    else:
+        side_bias = "profundidade relativamente equilibrada"
+    return {
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "best_bid": best_bid,
+        "best_ask": best_ask,
+        "mid_price": mid,
+        "spread_absolute": spread,
+        "spread_bps": round(spread / mid * 10000, 4),
+        "bid_depth_quote_1pct": round(bid_depth, 8),
+        "ask_depth_quote_1pct": round(ask_depth, 8),
+        "depth_imbalance": round(imbalance, 4),
+        "depth_side_bias": side_bias,
+        "method": "Valor nocional (preço × quantidade) até 1% do preço médio.",
+        "limitations": [
+            "É uma fotografia momentânea do livro; ordens podem ser canceladas ou alteradas.",
+            "Profundidade exibida não garante execução; não inclui impacto real, fila ou slippage.",
+        ],
+    }
