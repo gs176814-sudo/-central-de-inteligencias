@@ -1,7 +1,7 @@
 """Auditable virtual long-only trades; never connects to exchange order endpoints."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Any
 import re
@@ -117,14 +117,14 @@ def close_paper_trade(
         "net_pnl": round(net, 8),
         "return_pct": round(net / (entry * quantity) * 100, 6),
         "r_multiple": round(net / float(risk_amount), 6) if risk_amount and float(risk_amount) > 0 else None,
-        "closed_at": datetime.now().astimezone().isoformat(),
+        "closed_at": datetime.now(timezone.utc).isoformat(),
     })
     return updated
 
 
 def summarize_paper_trades(trades: list[dict[str, Any]]) -> dict[str, Any]:
     valid = [x for x in trades if x.get("kind") == "paper_trade"]
-    closed = [x for x in valid if x.get("status") == "closed"]
+    closed = sorted(\n        [x for x in valid if x.get("status") == "closed"],\n        key=lambda x: x.get("closed_at") or x.get("created_at") or "",\n    )
     pnls = [float(x.get("net_pnl") or 0) for x in closed]
     net = sum(pnls)
     wins = [x for x in pnls if x > 0]
