@@ -49,7 +49,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("window.setInterval(monitor,60000)", self.html)
         self.assertIn("document.visibilityState==='hidden'", self.html)
         self.assertIn("a cada 60 segundos", self.html)
-        self.assertIn("não é vigilância 24/7", self.html)
+        self.assertIn("Não é vigilância 24/7", self.html)
 
 
 if __name__ == "__main__":
