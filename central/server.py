@@ -26,6 +26,7 @@ from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapsh
 from central.learning_engine import create_observation, resolve_observation, summarize_observations
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
+from central.paper_trading import open_paper_trade, close_paper_trade, summarize_paper_trades
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -103,6 +104,17 @@ class RecordInput(BaseModel):
 class SnapshotInput(BaseModel):
     revision: int = Field(ge=0)
     data: dict[str, list[dict[str, Any]]]
+
+
+class PaperTradeInput(BaseModel):
+    symbol: str
+    entry_price: float = Field(gt=0)
+    quantity: float = Field(gt=0)
+    fee_bps: float = Field(default=10.0, ge=0, le=100)
+
+
+class PaperTradeCloseInput(BaseModel):
+    exit_price: float = Field(gt=0)
 
 
 class BacktestInput(BaseModel):
@@ -282,6 +294,18 @@ class CentralStore:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_learning_observations_created
                 ON learning_observations(created_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS paper_trades (
+                    id TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_paper_trades_created
+                ON paper_trades(created_at DESC)
             """)
 
     @staticmethod
@@ -492,6 +516,42 @@ class CentralStore:
         return {**data, "id": record_id, "created_at": row["created_at"],
                 "updated_at": now}
 
+    def create_paper_trade(self, data: dict[str, Any]) -> dict[str, Any]:
+        self.initialize()
+        record_id, now = str(uuid.uuid4()), utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        with self.session() as db:
+            db.execute(
+                "INSERT INTO paper_trades(id, data, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                (record_id, encoded, now, now)
+            )
+        return {**data, "id": record_id, "created_at": now, "updated_at": now}
+
+    def list_paper_trades(self, limit: int = 500) -> list[dict[str, Any]]:
+        self.initialize()
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT id, data, created_at, updated_at FROM paper_trades "
+                "ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [{**json.loads(row["data"]), "id": row["id"],
+                 "created_at": row["created_at"], "updated_at": row["updated_at"]}
+                for row in rows]
+
+    def update_paper_trade(self, record_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
+        self.initialize()
+        now = utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        with self.session() as db:
+            cursor = db.execute(
+                "UPDATE paper_trades SET data = ?, updated_at = ? WHERE id = ?",
+                (encoded, now, record_id)
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = db.execute("SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)).fetchone()
+        return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
+
     def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         self.initialize()
         with self.session() as db:
@@ -568,6 +628,40 @@ def market_analysis(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/paper/trades")
+def list_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    trades = configured_store().list_paper_trades(limit=500)
+    return {"items": trades, "summary": summarize_paper_trades(trades)}
+
+
+@app.post("/api/paper/trades", status_code=201)
+def create_paper_trade(payload: PaperTradeInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        trade = open_paper_trade(payload.dict())
+        return configured_store().create_paper_trade(trade)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/paper/trades/{trade_id}/close")
+def close_paper_trade_endpoint(
+    trade_id: str, payload: PaperTradeCloseInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    store = configured_store()
+    trades = store.list_paper_trades(limit=500)
+    trade = next((item for item in trades if item.get("id") == trade_id), None)
+    if trade is None:
+        raise HTTPException(status_code=404, detail="Operação simulada não encontrada.")
+    try:
+        updated = close_paper_trade(trade, payload.exit_price)
+        result = store.update_paper_trade(trade_id, updated)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Operação simulada não encontrada.")
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/market/backtest")
