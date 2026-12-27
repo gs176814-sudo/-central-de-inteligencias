@@ -157,6 +157,17 @@ class PaperTradingTests(unittest.TestCase):
         result = evaluate_stop_target(opened, [candle])
         self.assertEqual(result["status"], "data_gap")
 
+    def test_monitor_close_update_is_idempotent_against_stale_snapshot(self):
+        store = CentralStore(":memory:")
+        opened = open_paper_trade({"symbol": "BTCUSDT", "entry_price": 100, "quantity": 1})
+        saved = store.create_paper_trade(opened)
+        stale = store.list_paper_trades()[0]
+        closed = close_paper_trade(stale, 105, "Binance Spot", "2026-12-27T13:00:00Z", "take_profit")
+        first = store.update_paper_trade_if_unchanged(saved["id"], stale, closed)
+        second = store.update_paper_trade_if_unchanged(saved["id"], stale, closed)
+        self.assertEqual(first["status"], "closed")
+        self.assertIsNone(second)
+
 
 if __name__ == "__main__":
     unittest.main()
