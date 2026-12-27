@@ -24,7 +24,7 @@ Funcionalidades já implementadas no código:
 
 ## O que ainda não está validado ou implementado
 
-- **Persistência em uso real:** o deploy da correção do PostgreSQL está ativo, mas a sincronização dos registros locais deste navegador e a validação ponta a ponta ainda estão pendentes. O banco consultado estava vazio na última verificação. Não considerar a persistência validada até gravar, reler e confirmar os dados.
+- **Persistência em uso real (verificação de 27/12/2026):** o Neon production está acessível e contém 9 registros em `public.records` (7 agentes e 2 projetos), revisão do snapshot = 1, além de 1 evento de auditoria. O deploy ativo consulta o banco no endpoint `/health`. A sincronização da instalação atual do navegador ainda precisa de confirmação autenticada, comparando os nove registros locais com o snapshot remoto. A contagem no banco, isoladamente, não prova que os dados locais deste aparelho são idênticos.
 - A conexão de conta Binance depende de chaves configuradas pelo usuário e de permissões efetivamente somente leitura. O conector não envia ordens.
 - A disponibilidade e a qualidade das fontes externas podem variar; falhas de notícias, macro ou livro de ofertas devem ser tratadas como dados ausentes, não como sinal de mercado.
 - O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
