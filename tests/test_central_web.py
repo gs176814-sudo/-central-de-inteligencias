@@ -14,7 +14,9 @@ class WebMvpTests(unittest.TestCase):
     def test_external_execution_is_explicitly_disabled(self):
         self.assertIn("Nenhuma ordem ou operação é enviada", self.html)
         self.assertIn("não autentica o CEO", self.html)
-        self.assertIn("SEM APIs CONECTADAS", self.html)
+        self.assertIn("integração de IA compartilhada via Groq", self.html)
+        self.assertIn("Testar conexão real", self.html)
+        self.assertIn("/api/agents/ai-status/check", self.html)
 
     def test_core_workflows_are_present(self):
         for marker in ("taskForm", "agentForm", "approvalForm", "memoryForm", "projectForm", "exportData"):
