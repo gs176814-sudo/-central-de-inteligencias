@@ -33,6 +33,11 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("if(apiToken&&!syncPaused)", self.html)
         self.assertIn("BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA", self.html)
 
+    def test_paper_trading_uses_restored_http_only_session_without_token(self):
+        self.assertIn("credentials:'same-origin'", self.html)
+        self.assertIn("if(token)headers.Authorization='Bearer '+token", self.html)
+        self.assertNotIn("if(!token)throw Error('Conecte o banco/token no topo.')", self.html)
+
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
         self.assertNotIn('<link rel="stylesheet" href="http', self.html)
