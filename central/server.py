@@ -805,7 +805,7 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
         "checked": checked, "closed": closed,
         "open_positions": len(open_trades), "not_checked_limit": remaining,
         "results": results,
-        "warning": "Monitoramento por candles fechados da Binance Spot. A verificação ocorre quando o painel está aberto; não é vigilância 24/7. Se stop e alvo forem tocados no mesmo candle, o simulador assume stop primeiro.",
+        "warning": "Monitoramento por candles fechados da Binance Spot. A verificação ocorre quando o painel está aberto; não é vigilância 24/7. A vela que já estava em formação ao abrir a posição é ignorada para não usar máximas/mínimas anteriores à entrada. Se stop e alvo forem tocados no mesmo candle, o simulador assume stop primeiro.",
     }
 
 
