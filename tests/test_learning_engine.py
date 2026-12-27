@@ -25,6 +25,19 @@ class LearningEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.observation(expected_direction="buy")
 
+    def test_rejects_non_finite_reference_prices(self):
+        for price in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(price=price):
+                with self.assertRaises(ValueError):
+                    self.observation(entry_price=price)
+
+    def test_rejects_non_finite_realized_prices(self):
+        item = self.observation()
+        for price in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(price=price):
+                with self.assertRaises(ValueError):
+                    resolve_observation(item, price)
+
     def test_resolves_directional_outcome(self):
         item = resolve_observation(self.observation(), 105)
         self.assertEqual(item["outcome"], "correct")
