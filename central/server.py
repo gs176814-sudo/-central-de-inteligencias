@@ -28,7 +28,7 @@ from central.learning_engine import create_observation, resolve_observation, sum
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
-from central.agent_runtime import AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status
+from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
@@ -873,6 +873,12 @@ def binance_spot_readonly_account(_: str = Depends(require_ceo)) -> dict[str, An
 @app.get("/api/agents/ai-status")
 def ai_agent_status(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return runtime_status()
+
+
+@app.post("/api/agents/ai-status/check")
+def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Perform one minimal provider call; never exposes the server-side API key."""
+    return check_provider_connection()
 
 
 @app.get("/api/market/agents")
