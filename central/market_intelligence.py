@@ -6,6 +6,7 @@ probabilities or investment recommendations.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from datetime import datetime, timezone
@@ -88,7 +89,8 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         closed_at = int(candles[-1][6])
     except (IndexError, TypeError, ValueError) as exc:
         raise ValueError("Formato de candles inválido.") from exc
-    if any(value <= 0 for value in closes + highs + lows) or any(value < 0 for value in volumes):
+    if (any(not math.isfinite(value) or value <= 0 for value in closes + highs + lows)
+            or any(not math.isfinite(value) or value < 0 for value in volumes)):
         raise ValueError("A fonte retornou valores de mercado inválidos.")
 
     price = closes[-1]
@@ -170,7 +172,10 @@ def analyze_order_book(order_book: dict) -> dict:
         asks = [(float(row[0]), float(row[1])) for row in order_book["asks"]]
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         raise ValueError("Formato do livro de ofertas inválido.") from exc
-    if not bids or not asks or any(p <= 0 or q <= 0 for p, q in bids + asks):
+    if not bids or not asks or any(
+        not math.isfinite(p) or not math.isfinite(q) or p <= 0 or q <= 0
+        for p, q in bids + asks
+    ):
         raise ValueError("Livro de ofertas sem níveis válidos.")
     best_bid = max(price for price, _ in bids)
     best_ask = min(price for price, _ in asks)
