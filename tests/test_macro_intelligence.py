@@ -1,0 +1,38 @@
+import unittest
+from unittest.mock import patch
+
+from central.macro_intelligence import fetch_sgs_series, fetch_brazil_macro_snapshot, MacroDataError
+
+
+class MacroIntelligenceTests(unittest.TestCase):
+    @patch("central.macro_intelligence.urlopen")
+    def test_fetch_sgs_series_parses_official_values(self, mocked):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return b'[{"data":"20/12/2026","valor":"15.00"},{"data":"21/12/2026","valor":"15.00"}]'
+        mocked.return_value = Response()
+        result = fetch_sgs_series(432)
+        self.assertEqual(result[-1]["value"], 15.0)
+
+    def test_rejects_unknown_series(self):
+        with self.assertRaises(ValueError):
+            fetch_sgs_series(99999)
+
+    @patch("central.macro_intelligence.fetch_sgs_series")
+    def test_macro_snapshot_keeps_partial_data(self, mocked):
+        mocked.side_effect = [
+            [{"date":"20/12/2026","value":15.0},{"date":"21/12/2026","value":15.0}],
+            MacroDataError("offline"),
+        ]
+        result = fetch_brazil_macro_snapshot()
+        self.assertEqual(result["indicators"]["selic_meta"]["status"], "available")
+        self.assertEqual(result["indicators"]["usd_brl"]["status"], "unavailable")
+        self.assertIn("usd_brl", result["errors"])
+
+
+if __name__ == "__main__":
+    unittest.main()
