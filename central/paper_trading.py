@@ -1,69 +1,123 @@
-"""Virtual long-only spot trades; never connects to an exchange order endpoint."""
+"""Auditable virtual long-only trades; never connects to exchange order endpoints."""
 from __future__ import annotations
 
+from datetime import datetime
 from math import isfinite
 from typing import Any
 import re
 
 _SYMBOL = re.compile(r"^[A-Z0-9]{5,20}$")
+_INTERVAL = re.compile(r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w|1M)$")
+
+
+def _positive_number(value: Any, label: str) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} inválido.") from exc
+    if not isfinite(number) or number <= 0:
+        raise ValueError(f"{label} deve ser positivo e finito.")
+    return number
+
+
+def _timestamp(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} é obrigatório.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{label} deve ser uma data ISO 8601 válida.") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{label} deve conter fuso horário.")
+    return parsed.isoformat()
 
 
 def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
     symbol = str(data.get("symbol", "")).strip().upper()
+    entry_reference = _positive_number(data.get("entry_price"), "Preço de entrada")
+    quantity = _positive_number(data.get("quantity"), "Quantidade")
     try:
-        entry = float(data.get("entry_price"))
-        quantity = float(data.get("quantity"))
         fee_bps = float(data.get("fee_bps", 10))
+        slippage_bps = float(data.get("slippage_bps", 0))
     except (TypeError, ValueError) as exc:
-        raise ValueError("Preço, quantidade ou taxa inválidos.") from exc
+        raise ValueError("Taxa ou slippage inválidos.") from exc
     if not _SYMBOL.fullmatch(symbol):
         raise ValueError("Símbolo inválido.")
-    if not all(isfinite(x) for x in (entry, quantity, fee_bps)):
-        raise ValueError("Os valores devem ser finitos.")
-    if entry <= 0 or quantity <= 0 or not 0 <= fee_bps <= 100:
-        raise ValueError("Preço e quantidade devem ser positivos; taxa entre 0 e 100 bps.")
+    if not all(isfinite(x) for x in (fee_bps, slippage_bps)):
+        raise ValueError("Taxas devem ser finitas.")
+    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100:
+        raise ValueError("Taxa e slippage devem ficar entre 0 e 100 bps.")
+
+    stop = _positive_number(data["stop_price"], "Stop") if data.get("stop_price") is not None else None
+    target = _positive_number(data["target_price"], "Alvo") if data.get("target_price") is not None else None
+    if (stop is None) != (target is None):
+        raise ValueError("Stop e alvo devem ser informados em conjunto.")
+    if stop is not None and not (stop < entry_reference < target):
+        raise ValueError("Para posição long, o stop deve ficar abaixo da entrada e o alvo acima.")
+
+    source = str(data.get("source", "")).strip()
+    interval = str(data.get("interval", "")).strip()
+    thesis = str(data.get("thesis", "")).strip()
+    invalidation = str(data.get("invalidation", "")).strip()
+    observed_at = _timestamp(data["observed_at"], "Horário da cotação") if data.get("observed_at") else None
+    if interval and not _INTERVAL.fullmatch(interval):
+        raise ValueError("Timeframe inválido.")
+    if len(source) > 160 or len(thesis) > 2000 or len(invalidation) > 1000:
+        raise ValueError("Metadados excedem o tamanho permitido.")
+
+    entry = entry_reference * (1 + slippage_bps / 10000)
+    notional = entry * quantity
+    risk_per_unit = max(entry - stop, 0) if stop is not None else None
     return {
-        "kind": "paper_trade",
-        "symbol": symbol,
-        "side": "long",
-        "entry_price": entry,
-        "quantity": quantity,
-        "fee_bps": fee_bps,
-        "entry_notional": round(entry * quantity, 8),
-        "entry_fee": round(entry * quantity * fee_bps / 10000, 8),
-        "status": "open",
-        "exit_price": None,
-        "gross_pnl": None,
-        "net_pnl": None,
-        "return_pct": None,
+        "kind": "paper_trade", "symbol": symbol, "side": "long",
+        "entry_reference_price": entry_reference, "entry_price": entry,
+        "quantity": quantity, "fee_bps": fee_bps, "slippage_bps": slippage_bps,
+        "entry_notional": round(notional, 8),
+        "entry_fee": round(notional * fee_bps / 10000, 8),
+        "source": source or None, "observed_at": observed_at,
+        "interval": interval or None, "thesis": thesis or None,
+        "invalidation": invalidation or None, "stop_price": stop,
+        "target_price": target,
+        "risk_amount": round(risk_per_unit * quantity, 8) if risk_per_unit is not None else None,
+        "status": "open", "exit_reference_price": None, "exit_price": None,
+        "exit_source": None, "exit_observed_at": None,
+        "gross_pnl": None, "net_pnl": None, "return_pct": None, "r_multiple": None,
         "closed_at": None,
     }
 
 
-def close_paper_trade(trade: dict[str, Any], exit_price: float) -> dict[str, Any]:
+def close_paper_trade(
+    trade: dict[str, Any], exit_price: float,
+    exit_source: str | None = None, exit_observed_at: str | None = None,
+) -> dict[str, Any]:
     if trade.get("kind") != "paper_trade" or trade.get("status") != "open":
         raise ValueError("Operação simulada inexistente ou já encerrada.")
+    reference = _positive_number(exit_price, "Preço de encerramento")
     try:
-        price = float(exit_price)
-        entry = float(trade["entry_price"])
-        quantity = float(trade["quantity"])
+        entry = _positive_number(trade["entry_price"], "Preço efetivo de entrada")
+        quantity = _positive_number(trade["quantity"], "Quantidade")
         fee_bps = float(trade["fee_bps"])
+        slippage_bps = float(trade.get("slippage_bps", 0))
     except (TypeError, ValueError, KeyError) as exc:
-        raise ValueError("Preço de encerramento inválido.") from exc
-    if not isfinite(price) or price <= 0:
-        raise ValueError("Preço de encerramento deve ser positivo e finito.")
-    gross = (price - entry) * quantity
-    exit_fee = price * quantity * fee_bps / 10000
+        raise ValueError("Dados da operação inválidos.") from exc
+    if not all(isfinite(x) for x in (fee_bps, slippage_bps)):
+        raise ValueError("Custos devem ser finitos.")
+    exit_effective = reference * (1 - slippage_bps / 10000)
+    gross = (exit_effective - entry) * quantity
+    exit_fee = exit_effective * quantity * fee_bps / 10000
     entry_fee = entry * quantity * fee_bps / 10000
     net = gross - entry_fee - exit_fee
+    risk_amount = trade.get("risk_amount")
     updated = dict(trade)
     updated.update({
-        "status": "closed",
-        "exit_price": price,
-        "gross_pnl": round(gross, 8),
-        "exit_fee": round(exit_fee, 8),
+        "status": "closed", "exit_reference_price": reference,
+        "exit_price": exit_effective, "exit_source": (exit_source or "").strip() or None,
+        "exit_observed_at": _timestamp(exit_observed_at, "Horário de saída") if exit_observed_at else None,
+        "gross_pnl": round(gross, 8), "exit_fee": round(exit_fee, 8),
         "net_pnl": round(net, 8),
         "return_pct": round(net / (entry * quantity) * 100, 6),
+        "r_multiple": round(net / float(risk_amount), 6) if risk_amount and float(risk_amount) > 0 else None,
+        "closed_at": datetime.now().astimezone().isoformat(),
     })
     return updated
 
@@ -71,13 +125,24 @@ def close_paper_trade(trade: dict[str, Any], exit_price: float) -> dict[str, Any
 def summarize_paper_trades(trades: list[dict[str, Any]]) -> dict[str, Any]:
     valid = [x for x in trades if x.get("kind") == "paper_trade"]
     closed = [x for x in valid if x.get("status") == "closed"]
-    net = sum(float(x.get("net_pnl") or 0) for x in closed)
-    wins = sum(float(x.get("net_pnl") or 0) > 0 for x in closed)
+    pnls = [float(x.get("net_pnl") or 0) for x in closed]
+    net = sum(pnls)
+    wins = [x for x in pnls if x > 0]
+    losses = [x for x in pnls if x < 0]
+    gross_profit, gross_loss = sum(wins), abs(sum(losses))
+    equity = peak = max_drawdown = 0.0
+    for pnl in reversed(pnls):
+        equity += pnl
+        peak = max(peak, equity)
+        max_drawdown = max(max_drawdown, peak - equity)
+    r_values = [float(x["r_multiple"]) for x in closed if x.get("r_multiple") is not None]
     return {
-        "total": len(valid),
-        "open": sum(x.get("status") == "open" for x in valid),
-        "closed": len(closed),
-        "net_pnl": round(net, 8),
-        "win_rate_pct": round(wins / len(closed) * 100, 2) if closed else None,
-        "warning": "Resultados virtuais, dependentes dos preços informados; não representam execução real.",
+        "total": len(valid), "open": sum(x.get("status") == "open" for x in valid),
+        "closed": len(closed), "net_pnl": round(net, 8),
+        "win_rate_pct": round(len(wins) / len(closed) * 100, 2) if closed else None,
+        "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else (None if not wins else "infinite"),
+        "expectancy_per_trade": round(net / len(closed), 8) if closed else None,
+        "max_drawdown": round(max_drawdown, 8),
+        "average_r_multiple": round(sum(r_values) / len(r_values), 6) if r_values else None,
+        "warning": "Resultados virtuais; custos estimados e preços informados não garantem execução real.",
     }
