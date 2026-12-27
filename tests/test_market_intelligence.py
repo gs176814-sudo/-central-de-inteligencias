@@ -27,7 +27,10 @@ class MarketIntelligenceTests(unittest.TestCase):
             validate_request("BTCUSDT", "1h", 20)
 
     def test_analysis_returns_traceable_read_only_result(self):
-        closes = [100 + index for index in range(60)]
+        closes = [100.0]
+        changes = [1.0, 1.0, -1.0]
+        for index in range(59):
+            closes.append(closes[-1] + changes[index % len(changes)])
         result = analyze_klines("BTCUSDT", "1h", make_candles(closes))
         self.assertEqual(result["bias"], "altista")
         self.assertEqual(result["market"], "Binance Spot")
