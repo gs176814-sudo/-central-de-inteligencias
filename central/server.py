@@ -28,6 +28,7 @@ from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, summarize_paper_trades
 from central.agent_runtime import AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status
+from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -681,6 +682,19 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/exchange/binance/spot/status")
+def binance_spot_connection_status(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return account_connection_status()
+
+
+@app.get("/api/exchange/binance/spot/account")
+def binance_spot_readonly_account(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        return fetch_spot_account()
+    except BinanceAccountUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/agents/ai-status")
