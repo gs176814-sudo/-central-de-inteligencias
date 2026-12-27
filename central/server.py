@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book
 from central.analysis_workflow import build_integrated_report
+from central.learning_engine import create_observation, resolve_observation, summarize_observations
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -99,6 +100,21 @@ class RecordInput(BaseModel):
 class SnapshotInput(BaseModel):
     revision: int = Field(ge=0)
     data: dict[str, list[dict[str, Any]]]
+
+
+class LearningObservationInput(BaseModel):
+    symbol: str
+    interval: str
+    expected_direction: str
+    entry_price: float
+    thesis: str
+    invalidation: str
+    confidence: str = "not_assessed"
+    review_horizon: str = "manual"
+
+
+class LearningResolveInput(BaseModel):
+    realized_price: float
 
 
 class SnapshotConflictError(RuntimeError):
@@ -243,6 +259,18 @@ class CentralStore:
                 """)
             db.execute("INSERT INTO snapshot_meta(id, revision) VALUES (1, 0) "
                        "ON CONFLICT (id) DO NOTHING")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS learning_observations (
+                    id TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_learning_observations_created
+                ON learning_observations(created_at DESC)
+            """)
 
     @staticmethod
     def _resource(resource: str) -> None:
@@ -411,6 +439,47 @@ class CentralStore:
             )
         return {"counts": counts, "revision": expected_revision + 1}
 
+    def create_learning_observation(self, data: dict[str, Any]) -> dict[str, Any]:
+        self.initialize()
+        record_id, now = str(uuid.uuid4()), utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        with self.session() as db:
+            db.execute(
+                "INSERT INTO learning_observations(id, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?)", (record_id, encoded, now, now)
+            )
+        return {**data, "id": record_id, "created_at": now, "updated_at": now}
+
+    def list_learning_observations(self, limit: int = 500) -> list[dict[str, Any]]:
+        self.initialize()
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT id, data, created_at, updated_at FROM learning_observations "
+                "ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [{**json.loads(row["data"]), "id": row["id"],
+                 "created_at": row["created_at"], "updated_at": row["updated_at"]}
+                for row in rows]
+
+    def update_learning_observation(
+        self, record_id: str, data: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        self.initialize()
+        now = utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        with self.session() as db:
+            cursor = db.execute(
+                "UPDATE learning_observations SET data = ?, updated_at = ? WHERE id = ?",
+                (encoded, now, record_id)
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = db.execute(
+                "SELECT created_at FROM learning_observations WHERE id = ?", (record_id,)
+            ).fetchone()
+        return {**data, "id": record_id, "created_at": row["created_at"],
+                "updated_at": now}
+
     def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         self.initialize()
         with self.session() as db:
@@ -572,6 +641,53 @@ def write_snapshot(payload: SnapshotInput, _: str = Depends(require_ceo)) -> dic
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"status": "saved", **result}
+
+
+@app.post("/api/learning/observations", status_code=201)
+def create_learning_observation(
+    payload: LearningObservationInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Persist a directional hypothesis for later outcome review."""
+    try:
+        observation = create_observation(payload.dict())
+        observation.update({
+            "title": f"Hipótese {observation['symbol']} • {observation['interval']}",
+            "body": observation["thesis"],
+            "category": "Aprendizado • hipótese",
+        })
+        return configured_store().create_learning_observation(observation)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/learning/observations")
+def list_learning_observations(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    observations = configured_store().list_learning_observations(limit=500)
+    return {"items": observations}
+
+
+@app.get("/api/learning/summary")
+def learning_summary(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Summarize resolved hypotheses without treating them as future probabilities."""
+    observations = configured_store().list_learning_observations(limit=500)
+    return summarize_observations(observations)
+
+
+@app.post("/api/learning/observations/{record_id}/resolve")
+def resolve_learning_observation(
+    record_id: str, payload: LearningResolveInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Close a hypothesis with an explicitly supplied observed market price."""
+    store = configured_store()
+    records = store.list_learning_observations(limit=500)
+    current = next((item for item in records if item.get("id") == record_id), None)
+    if current is None:
+        raise HTTPException(status_code=404, detail="Hipótese não encontrada.")
+    try:
+        updated = resolve_observation(current, payload.realized_price)
+        return store.update_learning_observation(record_id, updated)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/audit/events")
