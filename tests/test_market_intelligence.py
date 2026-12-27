@@ -1,6 +1,10 @@
+import json
 import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
-from central.market_intelligence import analyze_klines, validate_request
+
+from central.market_intelligence import analyze_klines, fetch_klines, validate_request, MarketDataError
 
 
 def make_candles(closes):
@@ -38,6 +42,37 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertGreater(result["indicators"]["sma20"], result["indicators"]["sma50"])
         self.assertIn("limitations", result)
         self.assertNotIn("order", result)
+
+    @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
+    @patch("central.market_intelligence.urlopen")
+    def test_fetch_discards_open_candle_and_keeps_requested_closed_count(self, mocked_urlopen, _):
+        now_ms = 1_700_000_000_000
+        rows = []
+        for index in range(61):
+            close_time = now_ms - 1 if index < 60 else now_ms + 3_600_000
+            rows.append([index, "100", "101", "99", "100", "10", close_time])
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(rows).encode("utf-8")
+        mocked_urlopen.return_value = Response()
+        result = fetch_klines("BTCUSDT", "1h", 60)
+        self.assertEqual(len(result), 60)
+        self.assertTrue(all(int(row[6]) < now_ms for row in result))
+        request = mocked_urlopen.call_args.args[0]
+        self.assertEqual(parse_qs(urlparse(request.full_url).query)["limit"], ["61"])
+
+    @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
+    @patch("central.market_intelligence.urlopen")
+    def test_fetch_rejects_too_few_closed_candles(self, mocked_urlopen, _):
+        rows = [[i, "100", "101", "99", "100", "10", 1_700_000_000_001] for i in range(61)]
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(rows).encode("utf-8")
+        mocked_urlopen.return_value = Response()
+        with self.assertRaises(MarketDataError):
+            fetch_klines("BTCUSDT", "1h", 60)
 
     def test_rejects_insufficient_candles(self):
         with self.assertRaises(ValueError):
