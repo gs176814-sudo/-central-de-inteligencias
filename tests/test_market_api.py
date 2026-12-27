@@ -1,0 +1,174 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from central.server import app
+
+
+TOKEN = "test-token-that-is-long-enough-123456"
+
+
+def market_snapshot():
+    return {
+        "symbol": "BTCUSDT",
+        "market": "Binance Spot",
+        "interval": "1h",
+        "source": "Binance public market-data API",
+        "observed_at": "2026-12-27T12:00:00+00:00",
+        "price": 100.0,
+        "volume": 120.0,
+        "indicators": {
+            "sma20": 98.0,
+            "sma50": 95.0,
+            "rsi14": 62.0,
+            "volume_vs_avg20": 1.2,
+        },
+        "levels": {"support_20": 90.0, "resistance_20": 105.0},
+        "bias": "altista",
+        "rationale": "Snapshot sintético de teste.",
+        "limitations": ["Dados simulados no teste."],
+    }
+
+
+class MarketApiRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {
+            "CENTRAL_API_TOKEN": TOKEN,
+            "CENTRAL_DATABASE_PATH": str(Path(self.temp.name) / "market-api.sqlite3"),
+        }, clear=True)
+        self.env.start()
+        self.client = TestClient(app, base_url="https://example.test")
+        self.headers = {"Authorization": "Bearer " + TOKEN}
+
+    def tearDown(self):
+        self.client.close()
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_market_routes_require_ceo_authentication(self):
+        response = self.client.get("/api/market/analysis")
+        self.assertEqual(response.status_code, 401)
+
+    @patch("central.server.analyze_klines", return_value=market_snapshot())
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    def test_market_analysis_route_uses_public_candle_pipeline(self, fetch, analyze):
+        response = self.client.get(
+            "/api/market/analysis?symbol=BTCUSDT&interval=1h&limit=100",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["symbol"], "BTCUSDT")
+        fetch.assert_called_once_with("BTCUSDT", "1h", 100)
+        analyze.assert_called_once()
+
+    @patch("central.server.fetch_global_central_bank_news", return_value={
+        "available_sources": 2, "items": [], "sources": [], "limitations": []
+    })
+    @patch("central.server.fetch_brazil_macro_snapshot", return_value={
+        "indicators": {}, "limitations": []
+    })
+    @patch("central.server.analyze_order_book", return_value={
+        "spread_bps": 2.5, "depth_side_bias": "equilibrada",
+        "best_bid": 99.9, "best_ask": 100.1,
+        "bid_depth_quote_1pct": 1000, "ask_depth_quote_1pct": 1000,
+        "depth_imbalance": 0.0, "limitations": []
+    })
+    @patch("central.server.fetch_order_book", return_value={"bids": [], "asks": []})
+    @patch("central.server.analyze_klines", return_value=market_snapshot())
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    def test_integrated_report_route_consolidates_seven_roles(
+        self, fetch, analyze, order_book, analyze_book, macro, news
+    ):
+        response = self.client.get(
+            "/api/market/report?symbol=BTCUSDT&interval=1h&limit=100",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload["roles"]), 7)
+        self.assertEqual(payload["decision"]["stance"], "sem_sinal_operacional")
+        self.assertEqual(payload["decision"]["order_execution"], "disabled")
+        self.assertEqual(payload["mode"], "rules_based_read_only")
+        fetch.assert_called_once()
+        analyze.assert_called_once()
+        order_book.assert_called_once()
+        analyze_book.assert_called_once()
+        macro.assert_called_once()
+        news.assert_called_once()
+
+    @patch("central.server.run_sma_backtest", return_value={
+        "strategy": "SMA20/SMA50 regime long-only",
+        "net_return_pct": 0.0,
+        "max_drawdown_pct": 0.0,
+        "trades": 0,
+        "limitations": ["Simulação de teste."],
+    })
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    def test_backtest_route_validates_and_runs_without_order_execution(self, fetch, backtest):
+        response = self.client.post(
+            "/api/market/backtest",
+            headers=self.headers,
+            json={
+                "symbol": "BTCUSDT", "interval": "1h", "limit": 100,
+                "initial_capital": 1000, "fee_bps": 10, "slippage_bps": 5,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market"], "Binance Spot")
+        self.assertEqual(response.json()["trades"], 0)
+        fetch.assert_called_once()
+        backtest.assert_called_once()
+
+    @patch("central.server.generate_multi_agent_review", return_value={
+        "workflow": "independent_llm_multi_agent_review_v1",
+        "provider": "Groq", "model": "test-model",
+        "roles": [{"agent": "Teste", "status": "concluído", "finding": "Somente teste."}],
+        "completed": 1, "total": 1,
+        "decision": {"stance": "sem_sinal_operacional", "order_execution": "disabled"},
+        "limitations": [],
+    })
+    @patch("central.server.runtime_status", return_value={
+        "configured": True, "provider": "Groq", "model": "test-model"
+    })
+    @patch("central.server.fetch_global_central_bank_news", return_value={
+        "available_sources": 0, "items": [], "sources": [], "limitations": []
+    })
+    @patch("central.server.fetch_brazil_macro_snapshot", return_value={
+        "indicators": {}, "limitations": []
+    })
+    @patch("central.server.analyze_order_book", return_value={
+        "spread_bps": 2.5, "depth_side_bias": "equilibrada",
+        "best_bid": 99.9, "best_ask": 100.1,
+        "bid_depth_quote_1pct": 1000, "ask_depth_quote_1pct": 1000,
+        "depth_imbalance": 0.0, "limitations": []
+    })
+    @patch("central.server.fetch_order_book", return_value={"bids": [], "asks": []})
+    @patch("central.server.analyze_klines", return_value=market_snapshot())
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    def test_llm_agent_route_passes_public_context_and_keeps_execution_disabled(
+        self, fetch, analyze, order_book, analyze_book, macro, news, status, review
+    ):
+        response = self.client.get(
+            "/api/market/agents?symbol=BTCUSDT&interval=1h&limit=100",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["provider"], "Groq")
+        self.assertEqual(payload["decision"]["order_execution"], "disabled")
+        fetch.assert_called_once()
+        analyze.assert_called_once()
+        order_book.assert_called_once()
+        analyze_book.assert_called_once()
+        macro.assert_called_once()
+        news.assert_called_once()
+        review.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -20,6 +20,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p "test_central_*.py" -v
           python -m unittest discover -s tests -p "test_market_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_market_api.py" -v
           python -m unittest discover -s tests -p "test_analysis_workflow.py" -v
           python -m unittest discover -s tests -p "test_order_book.py" -v
           python -m unittest discover -s tests -p "test_learning_engine.py" -v
