@@ -22,6 +22,10 @@ class BacktestTests(unittest.TestCase):
         self.assertGreater(result["trades"], 0)
         self.assertGreater(result["net_return_pct"], 0)
         self.assertIn("abertura do candle seguinte", result["execution_model"])
+        # Strategy and benchmark must start at the same first executable candle.
+        expected_benchmark = (closes[-1] / closes[51] - 1) * 100
+        self.assertAlmostEqual(result["buy_hold_return_pct"], expected_benchmark, places=5)
+        self.assertEqual(result["benchmark_start_time_ms"], 51 * 60000)
 
     def test_rejects_invalid_costs_and_prices(self):
         with self.assertRaises(ValueError):

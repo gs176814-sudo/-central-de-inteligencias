@@ -97,7 +97,10 @@ def run_sma_backtest(
     wins = sum(t["return_pct"] > 0 for t in trades)
     gross_profit = sum(max(t["net_pnl"], 0) for t in trades)
     gross_loss = abs(sum(min(t["net_pnl"], 0) for t in trades))
-    buy_hold_entry = opens[1] * (1 + cost_rate)
+    # Compare both approaches over the same available simulation window.
+    # The first strategy decision is made at close[50] and can execute at open[51].
+    benchmark_start_index = 51
+    buy_hold_entry = opens[benchmark_start_index] * (1 + cost_rate)
     buy_hold_exit = closes[-1] * (1 - cost_rate)
     buy_hold_equity = initial_capital / buy_hold_entry * buy_hold_exit
     return {
@@ -109,6 +112,7 @@ def run_sma_backtest(
         "final_equity": round(final_equity, 8),
         "net_return_pct": round((final_equity / initial_capital - 1) * 100, 6),
         "buy_hold_return_pct": round((buy_hold_equity / initial_capital - 1) * 100, 6),
+        "benchmark_start_time_ms": times[benchmark_start_index],
         "max_drawdown_pct": round(max_drawdown * 100, 6),
         "trades": len(trades),
         "win_rate_pct": round(wins / len(trades) * 100, 2) if trades else None,
