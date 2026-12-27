@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from central.market_intelligence import MarketDataError, analyze_klines, fetch_klines
+from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book
 from central.analysis_workflow import build_integrated_report
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
@@ -500,6 +500,7 @@ def integrated_market_report(
     try:
         candles = fetch_klines(symbol, interval, limit)
         snapshot = analyze_klines(symbol.strip().upper(), interval, candles)
+        snapshot["liquidity"] = analyze_order_book(fetch_order_book(symbol))
         return build_integrated_report(snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
