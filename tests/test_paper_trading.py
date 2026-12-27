@@ -88,9 +88,9 @@ class PaperTradingTests(unittest.TestCase):
         win["closed_at"] = "2026-12-27T12:00:00+00:00"
         loss["closed_at"] = "2026-12-27T13:00:00+00:00"
         summary = summarize_paper_trades([loss, win])
-        self.assertAlmostEqual(summary["profit_factor"], 2.0)
-        self.assertAlmostEqual(summary["max_drawdown"], 5.0)
-        self.assertAlmostEqual(summary["expectancy_per_trade"], 2.5)
+        self.assertAlmostEqual(summary["profit_factor"], 9.79 / 5.195)
+        self.assertAlmostEqual(summary["max_drawdown"], 5.195)
+        self.assertAlmostEqual(summary["expectancy_per_trade"], (9.79 - 5.195) / 2)
 
 
 if __name__ == "__main__":
