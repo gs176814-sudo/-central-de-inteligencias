@@ -134,7 +134,7 @@ def summarize_paper_trades(trades: list[dict[str, Any]]) -> dict[str, Any]:
     losses = [x for x in pnls if x < 0]
     gross_profit, gross_loss = sum(wins), abs(sum(losses))
     equity = peak = max_drawdown = 0.0
-    for pnl in reversed(pnls):
+    for pnl in pnls:
         equity += pnl
         peak = max(peak, equity)
         max_drawdown = max(max_drawdown, peak - equity)
@@ -143,7 +143,8 @@ def summarize_paper_trades(trades: list[dict[str, Any]]) -> dict[str, Any]:
         "total": len(valid), "open": sum(x.get("status") == "open" for x in valid),
         "closed": len(closed), "net_pnl": round(net, 8),
         "win_rate_pct": round(len(wins) / len(closed) * 100, 2) if closed else None,
-        "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else (None if not wins else "infinite"),
+        "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else None,
+        "profit_factor_status": "calculated" if gross_loss else ("no_losses_yet" if wins else "not_available"),
         "expectancy_per_trade": round(net / len(closed), 8) if closed else None,
         "max_drawdown": round(max_drawdown, 8),
         "average_r_multiple": round(sum(r_values) / len(r_values), 6) if r_values else None,
