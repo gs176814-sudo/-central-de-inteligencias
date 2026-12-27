@@ -105,8 +105,10 @@ def evaluate_stop_target(
     target = trade.get("target_price")
     if stop is None or target is None:
         return {"status": "not_monitorable", "reason": "missing_stop_or_target"}
-    observed = _timestamp(trade.get("observed_at"), "Horário da cotação")
-    opened = datetime.fromisoformat(observed)
+    evidence_time = trade.get("observed_at") or created_at
+    if not evidence_time:
+        return {"status": "not_monitorable", "reason": "missing_entry_timestamp"}
+    opened = datetime.fromisoformat(_timestamp(evidence_time, "Horário da cotação"))
     if created_at:
         created = datetime.fromisoformat(_timestamp(created_at, "Criação da operação"))
         opened = max(opened, created)
@@ -127,6 +129,15 @@ def evaluate_stop_target(
         ]
     except (IndexError, TypeError, ValueError) as exc:
         raise ValueError("Candles inválidos para monitoramento.") from exc
+    if any(row["low"] > min(row["open"], row["close"])
+           or row["high"] < max(row["open"], row["close"])
+           or row["low"] > row["high"]
+           or row["close_time"] <= row["open_time"]
+           for row in parsed):
+        raise ValueError("Candles inconsistentes para monitoramento.")
+    if any(parsed[i]["open_time"] >= parsed[i + 1]["open_time"]
+           for i in range(len(parsed) - 1)):
+        raise ValueError("Candles fora de ordem cronológica.")
     if opened_ms < first_open_ms:
         return {"status": "data_gap", "reason": "entry_older_than_available_candles"}
     eligible = [row for row in parsed if row["close_time"] > opened_ms]
