@@ -565,6 +565,29 @@ class CentralStore:
             row = db.execute("SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)).fetchone()
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
+    def update_paper_trade_if_unchanged(
+        self, record_id: str, expected: dict[str, Any], data: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Optimistic update prevents concurrent monitors from closing twice."""
+        self.initialize()
+        metadata = {"id", "created_at", "updated_at"}
+        expected_payload = {k: v for k, v in expected.items() if k not in metadata}
+        new_payload = {k: v for k, v in data.items() if k not in metadata}
+        expected_json = json.dumps(expected_payload, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(new_payload, ensure_ascii=False, separators=(",", ":"))
+        now = utc_now()
+        with self.session() as db:
+            cursor = db.execute(
+                "UPDATE paper_trades SET data = ?, updated_at = ? WHERE id = ? AND data = ?",
+                (encoded, now, record_id, expected_json)
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = db.execute(
+                "SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)
+            ).fetchone()
+        return {**new_payload, "id": record_id, "created_at": row["created_at"], "updated_at": now}
+
     def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         self.initialize()
         with self.session() as db:
@@ -755,7 +778,7 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
                     outcome["exit_observed_at"], outcome["exit_reason"],
                     outcome["trigger_candle"],
                 )
-                saved = store.update_paper_trade(trade["id"], updated)
+                saved = store.update_paper_trade_if_unchanged(trade["id"], trade, updated)
                 if saved:
                     closed += 1
                     results.append({
