@@ -168,6 +168,18 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(first["status"], "closed")
         self.assertIsNone(second)
 
+    def test_monitor_ignores_entry_candle_that_started_before_position_was_saved(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T12:30:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "112", "94", "105", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        self.assertEqual(result["status"], "no_trigger")
+        self.assertEqual(result["checked_candles"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
