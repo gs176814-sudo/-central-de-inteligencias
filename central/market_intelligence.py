@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -37,8 +38,10 @@ def validate_request(symbol: str, interval: str, limit: int) -> tuple[str, str, 
 
 def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[list]:
     symbol, interval, limit = validate_request(symbol, interval, limit)
+    # Request one extra row so removing the still-forming candle does not
+    # reduce the requested number of completed candles.
     url = BINANCE_KLINES_URL + "?" + urlencode({
-        "symbol": symbol, "interval": interval, "limit": limit,
+        "symbol": symbol, "interval": interval, "limit": limit + 1,
     })
     request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
     try:
@@ -46,9 +49,16 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[li
             payload = json.loads(response.read().decode("utf-8"))
     except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
         raise MarketDataError("Não foi possível obter candles públicos da Binance.") from exc
-    if not isinstance(payload, list) or len(payload) < 50:
-        raise MarketDataError("A fonte retornou candles insuficientes para a análise.")
-    return payload
+    if not isinstance(payload, list):
+        raise MarketDataError("A fonte retornou candles em formato inválido.")
+    now_ms = int(time.time() * 1000)
+    try:
+        completed = [row for row in payload if int(row[6]) < now_ms]
+    except (IndexError, TypeError, ValueError) as exc:
+        raise MarketDataError("A fonte retornou candles com horário de fechamento inválido.") from exc
+    if len(completed) < limit:
+        raise MarketDataError("A fonte retornou candles fechados insuficientes para a análise.")
+    return completed[-limit:]
 
 
 def _sma(values: list[float], period: int) -> float:
