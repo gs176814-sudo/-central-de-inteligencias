@@ -43,6 +43,25 @@ class LearningEngineTests(unittest.TestCase):
         self.assertEqual(item["outcome"], "correct")
         self.assertAlmostEqual(item["realized_return_pct"], 5.0)
 
+    def test_equal_price_is_neutral_not_incorrect(self):
+        item = resolve_observation(self.observation(), 100)
+        self.assertEqual(item["outcome"], "neutral")
+        summary = summarize_observations([item])
+        self.assertEqual(summary["resolved"], 1)
+        self.assertEqual(summary["neutral"], 1)
+        self.assertEqual(summary["directional_resolved"], 0)
+        self.assertIsNone(summary["directional_accuracy_pct"])
+
+    def test_neutral_observations_do_not_distort_directional_accuracy(self):
+        correct = resolve_observation(self.observation(), 105)
+        neutral = resolve_observation(self.observation(), 100)
+        summary = summarize_observations([correct, neutral])
+        self.assertEqual(summary["resolved"], 2)
+        self.assertEqual(summary["directional_resolved"], 1)
+        self.assertEqual(summary["correct"], 1)
+        self.assertEqual(summary["incorrect"], 0)
+        self.assertEqual(summary["directional_accuracy_pct"], 100.0)
+
     def test_resolved_observation_cannot_be_resolved_twice(self):
         item = resolve_observation(self.observation(), 105)
         with self.assertRaises(ValueError):
