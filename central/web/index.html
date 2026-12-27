@@ -243,7 +243,7 @@ const reportPanel=document.getElementById('integratedReport');
 if(!reportPanel)return;
 const learning=document.createElement('section');
 learning.id='learningPanel';learning.className='panel';
-learning.innerHTML='<h3>Aprendizado com resultados</h3><p class="muted small">A Central registra hipóteses, acompanha o resultado informado e mede o histórico. Não altera estratégias automaticamente nem transforma acertos passados em garantia futura.</p><div class="row"><button type="button" class="primary" id="saveHypothesis">Registrar hipótese deste relatório</button><button type="button" id="refreshLearning">Atualizar aprendizado</button></div><div id="learningSummary" class="notice" style="margin-top:12px">Conecte o backend e atualize para consultar o histórico.</div><h4>Hipóteses em aberto</h4><div id="learningOpen" class="list"><div class="empty">Nenhuma hipótese carregada.</div></div>';
+learning.innerHTML='<h3>Aprendizado com resultados</h3><p class="muted small">A Central registra hipóteses, acompanha o resultado informado e mede o histórico. Não altera estratégias automaticamente nem transforma acertos passados em garantia futura.</p><label for="learningHorizon">Quando revisar o resultado</label><select id="learningHorizon"><option>1 candle</option><option>4 candles</option><option>24 hours</option><option>7 days</option><option selected>manual</option></select><div class="row"><button type="button" class="primary" id="saveHypothesis">Registrar hipótese deste relatório</button><button type="button" id="refreshLearning">Atualizar aprendizado</button></div><div id="learningSummary" class="notice" style="margin-top:12px">Conecte o backend e atualize para consultar o histórico.</div><h4>Hipóteses em aberto</h4><div id="learningOpen" class="list"><div class="empty">Nenhuma hipótese carregada.</div></div>';
 reportPanel.insertAdjacentElement('afterend',learning);
 const $=s=>learning.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -264,7 +264,7 @@ $('#saveHypothesis').addEventListener('click',async()=>{
  const technical=(d.roles||[]).find(x=>x.agent==='Analista Técnico')?.finding||'';
  const risk=(d.roles||[]).find(x=>x.agent==='Revisor Cético')?.finding||'';
  try{
-  await api('/api/learning/observations',{method:'POST',body:JSON.stringify({symbol:d.symbol,interval:d.interval,expected_direction:d.snapshot.bias==='altista'?'up':'down',entry_price:d.snapshot.price,thesis:technical+' | '+risk,invalidation:'A hipótese deve ser revista se a estrutura técnica descrita no relatório deixar de existir; confirme níveis e contexto antes de encerrar.',confidence:'not_assessed'})});
+  await api('/api/learning/observations',{method:'POST',body:JSON.stringify({symbol:d.symbol,interval:d.interval,expected_direction:d.snapshot.bias==='altista'?'up':'down',entry_price:d.snapshot.price,thesis:technical+' | '+risk,invalidation:'A hipótese deve ser revista se a estrutura técnica descrita no relatório deixar de existir; confirme níveis e contexto antes de encerrar.',confidence:'not_assessed',review_horizon:$('#learningHorizon').value})});
   $('#learningSummary').textContent='Hipótese registrada no banco. Volte após o horizonte que deseja avaliar e informe o preço observado.';
   await refresh();
  }catch(e){$('#learningSummary').textContent=e.message;}
