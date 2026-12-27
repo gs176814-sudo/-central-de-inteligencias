@@ -91,9 +91,86 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def evaluate_stop_target(
+    trade: dict[str, Any], candles: list[list], created_at: str | None = None,
+) -> dict[str, Any]:
+    """Find the first closed candle after entry that touched a long stop/target.
+
+    Only candles that started after the position was persisted are eligible;
+    the entry candle is ignored because its OHLC may include pre-entry movement.
+    If both levels are touched in one candle, assume the stop filled first.
+    """
+    if trade.get("status") != "open" or trade.get("side", "long") != "long":
+        return {"status": "not_monitorable", "reason": "unsupported_position"}
+    stop = trade.get("stop_price")
+    target = trade.get("target_price")
+    if stop is None or target is None:
+        return {"status": "not_monitorable", "reason": "missing_stop_or_target"}
+    evidence_time = trade.get("observed_at") or created_at
+    if not evidence_time:
+        return {"status": "not_monitorable", "reason": "missing_entry_timestamp"}
+    opened = datetime.fromisoformat(_timestamp(evidence_time, "Horário da cotação"))
+    if created_at:
+        created = datetime.fromisoformat(_timestamp(created_at, "Criação da operação"))
+        opened = max(opened, created)
+    opened_ms = int(opened.timestamp() * 1000)
+    if not candles:
+        return {"status": "no_new_candle"}
+    try:
+        first_open_ms = int(candles[0][0])
+        parsed = [
+            {
+                "open_time": int(row[0]), "open": _positive_number(row[1], "Abertura"),
+                "high": _positive_number(row[2], "Máxima"),
+                "low": _positive_number(row[3], "Mínima"),
+                "close": _positive_number(row[4], "Fechamento"),
+                "close_time": int(row[6]),
+            }
+            for row in candles
+        ]
+    except (IndexError, TypeError, ValueError) as exc:
+        raise ValueError("Candles inválidos para monitoramento.") from exc
+    if any(row["low"] > min(row["open"], row["close"])
+           or row["high"] < max(row["open"], row["close"])
+           or row["low"] > row["high"]
+           or row["close_time"] <= row["open_time"]
+           for row in parsed):
+        raise ValueError("Candles inconsistentes para monitoramento.")
+    if any(parsed[i]["open_time"] >= parsed[i + 1]["open_time"]
+           for i in range(len(parsed) - 1)):
+        raise ValueError("Candles fora de ordem cronológica.")
+    if opened_ms < first_open_ms:
+        return {"status": "data_gap", "reason": "entry_older_than_available_candles"}
+    eligible = [row for row in parsed if row["open_time"] >= opened_ms and row["close_time"] > opened_ms]
+    for candle in eligible:
+        stop_hit = candle["low"] <= float(stop)
+        target_hit = candle["high"] >= float(target)
+        if not stop_hit and not target_hit:
+            continue
+        if stop_hit:
+            # A gap below the stop is filled at the candle open, not at the
+            # more favorable stop level. If both levels hit, stop wins.
+            reference = min(float(stop), candle["open"])
+            reason = "stop_loss"
+        else:
+            # Do not assume price improvement on a favorable gap.
+            reference = float(target)
+            reason = "take_profit"
+        close_time = datetime.fromtimestamp(
+            candle["close_time"] / 1000, timezone.utc
+        ).isoformat()
+        return {
+            "status": "triggered", "exit_price": reference,
+            "exit_reason": reason, "trigger_price": float(stop if stop_hit else target),
+            "trigger_candle": candle, "exit_observed_at": close_time,
+        }
+    return {"status": "no_trigger", "checked_candles": len(eligible)}
+
+
 def close_paper_trade(
     trade: dict[str, Any], exit_price: float,
     exit_source: str | None = None, exit_observed_at: str | None = None,
+    exit_reason: str | None = None, trigger_candle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if trade.get("kind") != "paper_trade" or trade.get("status") != "open":
         raise ValueError("Operação simulada inexistente ou já encerrada.")
@@ -119,6 +196,7 @@ def close_paper_trade(
         "exit_price": exit_effective, "exit_source": (exit_source or "").strip() or None,
         "exit_observed_at": _timestamp(exit_observed_at, "Horário de saída") if exit_observed_at else None,
         "gross_pnl": round(gross, 8), "exit_fee": round(exit_fee, 8),
+        "exit_reason": exit_reason, "trigger_candle": trigger_candle,
         "net_pnl": round(net, 8),
         "return_pct": round(net / (entry * quantity) * 100, 6),
         "r_multiple": round(net / float(risk_amount), 6) if risk_amount and float(risk_amount) > 0 else None,

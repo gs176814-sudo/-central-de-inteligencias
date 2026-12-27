@@ -1,6 +1,7 @@
 import unittest
+from datetime import datetime, timezone
 
-from central.paper_trading import open_paper_trade, close_paper_trade, summarize_paper_trades
+from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
 from central.server import CentralStore
 
 
@@ -91,6 +92,93 @@ class PaperTradingTests(unittest.TestCase):
         self.assertAlmostEqual(summary["profit_factor"], 9.79 / 5.195, places=5)
         self.assertAlmostEqual(summary["max_drawdown"], 5.195)
         self.assertAlmostEqual(summary["expectancy_per_trade"], (9.79 - 5.195) / 2)
+
+    def test_monitor_triggers_stop_on_closed_candle(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T12:00:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "104", "94", "98", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        self.assertEqual(result["status"], "triggered")
+        self.assertEqual(result["exit_reason"], "stop_loss")
+        self.assertEqual(result["exit_price"], 95)
+
+    def test_monitor_triggers_target_and_records_reason(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T12:00:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "112", "99", "111", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        closed = close_paper_trade(
+            opened, result["exit_price"], "Binance Spot", result["exit_observed_at"],
+            result["exit_reason"], result["trigger_candle"],
+        )
+        self.assertEqual(closed["exit_reason"], "take_profit")
+        self.assertEqual(closed["exit_price"], 110)
+        self.assertEqual(closed["trigger_candle"]["high"], 112)
+
+    def test_monitor_assumes_stop_first_when_both_levels_hit_same_candle(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T12:00:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "112", "94", "105", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        self.assertEqual(result["exit_reason"], "stop_loss")
+
+    def test_monitor_ignores_candles_that_closed_before_entry(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T13:00:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "112", "94", "105", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        self.assertEqual(result["status"], "no_trigger")
+        self.assertEqual(result["checked_candles"], 0)
+
+    def test_monitor_flags_entry_older_than_available_history(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T10:00:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "104", "99", "101", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        self.assertEqual(result["status"], "data_gap")
+
+    def test_monitor_close_update_is_idempotent_against_stale_snapshot(self):
+        store = CentralStore(":memory:")
+        opened = open_paper_trade({"symbol": "BTCUSDT", "entry_price": 100, "quantity": 1})
+        saved = store.create_paper_trade(opened)
+        stale = store.list_paper_trades()[0]
+        closed = close_paper_trade(stale, 105, "Binance Spot", "2026-12-27T13:00:00Z", "take_profit")
+        first = store.update_paper_trade_if_unchanged(saved["id"], stale, closed)
+        second = store.update_paper_trade_if_unchanged(saved["id"], stale, closed)
+        self.assertEqual(first["status"], "closed")
+        self.assertIsNone(second)
+
+    def test_monitor_ignores_entry_candle_that_started_before_position_was_saved(self):
+        opened = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "observed_at": "2026-12-27T12:30:00Z", "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        start = int(datetime(2026, 12, 27, 12, tzinfo=timezone.utc).timestamp() * 1000)
+        candle = [start, "100", "112", "94", "105", "10", start + 3_599_999]
+        result = evaluate_stop_target(opened, [candle])
+        self.assertEqual(result["status"], "no_trigger")
+        self.assertEqual(result["checked_candles"], 0)
 
 
 if __name__ == "__main__":

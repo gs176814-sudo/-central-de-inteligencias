@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -294,6 +295,43 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(closed.status_code, 200)
         self.assertEqual(closed.json()["status"], "closed")
         self.assertIsNotNone(closed.json()["r_multiple"])
+
+    def test_authenticated_monitor_closes_virtual_trade_when_closed_candle_hits_target(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        now = datetime.now(timezone.utc)
+        payload = {
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 10, "slippage_bps": 5,
+            "source": "Binance Spot", "observed_at": (now.replace(microsecond=0)).isoformat(),
+            "interval": "1h",
+            "thesis": "Tendência, volume e estrutura sustentam a hipótese.",
+            "invalidation": "Fechamento abaixo do suporte definido.",
+            "stop_price": 95, "target_price": 110,
+        }
+        opened = self.client.post("/api/paper/trades", json=payload, headers=headers)
+        self.assertEqual(opened.status_code, 201)
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        first_open = now_ms - 60 * 3_600_000
+        candles = [
+            [first_open + i * 3_600_000, "100", "104", "99", "101", "10",
+             first_open + (i + 1) * 3_600_000 - 1]
+            for i in range(59)
+        ]
+        final_open = now_ms + 10_000
+        candles.append([final_open, "100", "112", "99", "111", "10",
+                        final_open + 3_599_999])
+        with patch("central.server.fetch_klines", return_value=candles):
+            monitored = self.client.post("/api/paper/trades/monitor", headers=headers)
+        self.assertEqual(monitored.status_code, 200)
+        self.assertEqual(monitored.json()["closed"], 1)
+        self.assertEqual(monitored.json()["results"][0]["reason"], "take_profit")
+        stored = self.client.get("/api/paper/trades", headers=headers).json()["items"][0]
+        self.assertEqual(stored["status"], "closed")
+        self.assertEqual(stored["exit_reason"], "take_profit")
+
+    def test_monitor_requires_ceo_authentication(self):
+        response = self.client.post("/api/paper/trades/monitor")
+        self.assertEqual(response.status_code, 401)
 
 
 if __name__ == "__main__":

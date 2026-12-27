@@ -44,6 +44,15 @@ class WebMvpTests(unittest.TestCase):
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
         self.assertNotIn('<link rel="stylesheet" href="http', self.html)
+    def test_paper_monitor_runs_every_minute_only_when_page_visible(self):
+        self.assertIn("/api/paper/trades/monitor", self.html)
+        self.assertIn("window.setInterval(monitor,60000)", self.html)
+        self.assertIn("document.visibilityState==='hidden'", self.html)
+        self.assertIn("document.addEventListener('visibilitychange'", self.html)
+        self.assertIn("a cada 60 segundos", self.html)
+        self.assertIn("Não é vigilância 24/7", self.html)
+        self.assertIn("vela que já estava em formação", self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
