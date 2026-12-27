@@ -27,6 +27,7 @@ from central.learning_engine import create_observation, resolve_observation, sum
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, summarize_paper_trades
+from central.agent_runtime import AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -676,6 +677,43 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
         )
         result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
         return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/agents/ai-status")
+def ai_agent_status(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return runtime_status()
+
+
+@app.get("/api/market/agents")
+def run_multi_agent_market_review(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=60, le=500),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Run seven read-only LLM agent reviews using public market context."""
+    if not runtime_status()["configured"]:
+        raise HTTPException(status_code=503, detail="Configure GROQ_API_KEY no ambiente do Render para ativar os agentes.")
+    try:
+        symbol, interval, limit = validate_request(symbol, interval, limit)
+        candles = fetch_klines(symbol, interval, limit)
+        snapshot = analyze_klines(symbol, interval, candles)
+        try:
+            snapshot["liquidity"] = analyze_order_book(fetch_order_book(symbol))
+        except (MarketDataError, ValueError):
+            snapshot["liquidity"] = None
+        try:
+            snapshot["macro"] = fetch_brazil_macro_snapshot()
+        except MacroDataError:
+            snapshot["macro"] = None
+        snapshot["official_news"] = fetch_global_central_bank_news()
+        return generate_multi_agent_review(snapshot)
+    except AgentRuntimeUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
