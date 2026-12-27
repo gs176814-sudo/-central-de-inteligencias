@@ -160,9 +160,6 @@ def close_paper_trade(
     exit_source: str | None = None, exit_observed_at: str | None = None,
     exit_reason: str | None = None, trigger_candle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    trade: dict[str, Any], exit_price: float,
-    exit_source: str | None = None, exit_observed_at: str | None = None,
-) -> dict[str, Any]:
     if trade.get("kind") != "paper_trade" or trade.get("status") != "open":
         raise ValueError("Operação simulada inexistente ou já encerrada.")
     reference = _positive_number(exit_price, "Preço de encerramento")
