@@ -500,7 +500,12 @@ def integrated_market_report(
     try:
         candles = fetch_klines(symbol, interval, limit)
         snapshot = analyze_klines(symbol.strip().upper(), interval, candles)
-        snapshot["liquidity"] = analyze_order_book(fetch_order_book(symbol))
+        try:
+            snapshot["liquidity"] = analyze_order_book(fetch_order_book(symbol))
+        except (MarketDataError, ValueError):
+            # Keep the technical report available when the separate depth endpoint is unavailable.
+            snapshot["liquidity"] = None
+            snapshot["liquidity_status"] = "unavailable"
         return build_integrated_report(snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
