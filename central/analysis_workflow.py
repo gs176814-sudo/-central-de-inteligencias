@@ -85,7 +85,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
                         f"Profundidade nocional até 1%: compra {liquidity['bid_depth_quote_1pct']:.8g}; venda {liquidity['ask_depth_quote_1pct']:.8g}.",
                         f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
                         *liquidity.get("limitations", []),
-                    ] if liquidity else ["Livro de ofertas, spread e profundidade não foram consultados."]
+                    ] if liquidity else ["Livro de ofertas, spread e profundidade indisponíveis ou inválidos nesta consulta."]
                 ),
             ],
         },
