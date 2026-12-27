@@ -110,14 +110,24 @@ class SnapshotInput(BaseModel):
 
 
 class PaperTradeInput(BaseModel):
-    symbol: str
+    symbol: str = Field(min_length=5, max_length=20)
     entry_price: float = Field(gt=0)
     quantity: float = Field(gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
+    slippage_bps: float = Field(default=5.0, ge=0, le=100)
+    source: str = Field(min_length=3, max_length=160)
+    observed_at: str = Field(min_length=10, max_length=64)
+    interval: str = Field(min_length=2, max_length=3)
+    thesis: str = Field(min_length=20, max_length=2000)
+    invalidation: str = Field(min_length=5, max_length=1000)
+    stop_price: float = Field(gt=0)
+    target_price: float = Field(gt=0)
 
 
 class PaperTradeCloseInput(BaseModel):
     exit_price: float = Field(gt=0)
+    exit_source: str = Field(min_length=3, max_length=160)
+    exit_observed_at: str = Field(min_length=10, max_length=64)
 
 
 class BacktestInput(BaseModel):
@@ -734,7 +744,9 @@ def close_paper_trade_endpoint(
     if trade is None:
         raise HTTPException(status_code=404, detail="Operação simulada não encontrada.")
     try:
-        updated = close_paper_trade(trade, payload.exit_price)
+        updated = close_paper_trade(
+            trade, payload.exit_price, payload.exit_source, payload.exit_observed_at
+        )
         result = store.update_paper_trade(trade_id, updated)
         if result is None:
             raise HTTPException(status_code=404, detail="Operação simulada não encontrada.")

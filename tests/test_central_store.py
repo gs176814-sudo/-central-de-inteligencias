@@ -255,6 +255,42 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertNotIn("central_session=", response.headers.get("set-cookie", ""))
 
+    def test_paper_trade_api_requires_evidence_and_risk_then_persists_close(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        incomplete = self.client.post(
+            "/api/paper/trades",
+            json={"symbol": "BTCUSDT", "entry_price": 100, "quantity": 1},
+            headers=headers,
+        )
+        self.assertEqual(incomplete.status_code, 422)
+
+        payload = {
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 10, "slippage_bps": 5,
+            "source": "Binance Spot", "observed_at": "2026-12-27T12:00:00Z",
+            "interval": "1h",
+            "thesis": "Tendência, volume e estrutura sustentam a hipótese.",
+            "invalidation": "Fechamento abaixo do suporte definido.",
+            "stop_price": 95, "target_price": 110,
+        }
+        opened = self.client.post("/api/paper/trades", json=payload, headers=headers)
+        self.assertEqual(opened.status_code, 201)
+        trade = opened.json()
+        self.assertEqual(trade["source"], "Binance Spot")
+        self.assertGreater(trade["risk_amount"], 0)
+
+        closed = self.client.post(
+            f"/api/paper/trades/{trade['id']}/close",
+            json={
+                "exit_price": 105, "exit_source": "Binance Spot",
+                "exit_observed_at": "2026-12-27T13:00:00Z",
+            },
+            headers=headers,
+        )
+        self.assertEqual(closed.status_code, 200)
+        self.assertEqual(closed.json()["status"], "closed")
+        self.assertIsNotNone(closed.json()["r_multiple"])
+
 
 if __name__ == "__main__":
     unittest.main()
