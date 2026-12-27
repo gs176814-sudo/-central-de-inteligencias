@@ -31,6 +31,20 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertEqual(report["roles"][1]["status"], "dados insuficientes")
         self.assertEqual(report["roles"][3]["status"], "dados insuficientes")
 
+    def test_reports_official_macro_values_when_available(self):
+        snapshot = dict(self.snapshot)
+        snapshot["macro"] = {
+            "indicators": {
+                "selic_meta": {"status": "available", "latest": {"value": 15.0, "date": "21/12/2026"}, "unit": "% ao ano"},
+                "usd_brl": {"status": "available", "latest": {"value": 5.2, "date": "21/12/2026"}, "unit": "BRL por USD"},
+            },
+            "limitations": ["Dados diários, não intradiários."],
+        }
+        role = build_integrated_report(snapshot)["roles"][1]
+        self.assertEqual(role["status"], "parcial")
+        self.assertIn("15.0", role["finding"] + " ".join(role["evidence"]))
+        self.assertIn("5.2", " ".join(role["evidence"]))
+
     def test_reports_order_book_spread_and_depth_when_available(self):
         snapshot = dict(self.snapshot)
         snapshot["liquidity"] = {

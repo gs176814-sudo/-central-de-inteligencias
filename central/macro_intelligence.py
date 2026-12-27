@@ -1,0 +1,79 @@
+"""Official Brazilian macro context from Banco Central do Brasil SGS public data."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+BASE_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs"
+
+
+class MacroDataError(RuntimeError):
+    pass
+
+
+SERIES = {
+    "selic_meta": {"code": 432, "name": "Meta Selic definida pelo Copom", "unit": "% ao ano", "frequency": "diária"},
+    "usd_brl": {"code": 1, "name": "Dólar americano — taxa de venda", "unit": "BRL por USD", "frequency": "diária"},
+}
+
+
+def fetch_sgs_series(code: int, limit: int = 5) -> list[dict]:
+    if code not in {432, 1} or limit < 2 or limit > 20:
+        raise ValueError("Série ou quantidade inválida.")
+    url = f"{BASE_URL}.{code}/dados/ultimos/{limit}?formato=json"
+    request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
+    try:
+        with urlopen(request, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise MacroDataError(f"Falha ao consultar a série SGS {code}.") from exc
+    if not isinstance(payload, list) or not payload:
+        raise MacroDataError(f"A série SGS {code} não retornou observações.")
+    result = []
+    try:
+        for row in payload:
+            value = float(row["valor"])
+            date = str(row["data"])
+            datetime.strptime(date, "%d/%m/%Y")
+            result.append({"date": date, "value": value})
+    except (KeyError, TypeError, ValueError) as exc:
+        raise MacroDataError(f"Formato inválido na série SGS {code}.") from exc
+    return result
+
+
+def fetch_brazil_macro_snapshot() -> dict:
+    observed_at = datetime.now(timezone.utc).isoformat()
+    indicators = {}
+    errors = {}
+    for key, metadata in SERIES.items():
+        try:
+            values = fetch_sgs_series(metadata["code"])
+            latest = values[-1]
+            previous = values[-2] if len(values) > 1 else None
+            indicators[key] = {
+                **metadata,
+                "latest": latest,
+                "previous": previous,
+                "change": round(latest["value"] - previous["value"], 6) if previous else None,
+                "observations": values,
+                "status": "available",
+            }
+        except (MacroDataError, ValueError) as exc:
+            errors[key] = str(exc)
+            indicators[key] = {**metadata, "status": "unavailable", "error": str(exc)}
+    return {
+        "region": "Brasil",
+        "source": "Banco Central do Brasil — Sistema Gerenciador de Séries Temporais (SGS)",
+        "source_url": "https://dadosabertos.bcb.gov.br/",
+        "observed_at": observed_at,
+        "indicators": indicators,
+        "errors": errors,
+        "limitations": [
+            "Indicadores oficiais com periodicidade diária; não representam cotação intradiária.",
+            "A meta Selic é decisão de política monetária, não previsão de direção de ativos.",
+            "A cotação do dólar é referência oficial diária e pode diferir do preço negociado agora.",
+            "Contexto inicial restrito ao Brasil; ainda não inclui Fed, BCE, China ou calendário global.",
+        ],
+    }
