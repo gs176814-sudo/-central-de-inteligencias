@@ -64,6 +64,9 @@ let state;
 let apiToken=''; window.centralGetApiToken=()=>apiToken;
 let snapshotRevision=null;
 let syncQueue=Promise.resolve();
+// Authentication and initial snapshot synchronization are separate concerns.
+// A user may authenticate while explicitly keeping local records off the server.
+let syncPaused=false;
 try{state=JSON.parse(localStorage.getItem(KEY))||initial()}catch(e){state=initial()}
 function ensureBaseStructure(){
  const before=JSON.stringify(state);
@@ -91,7 +94,7 @@ async function pushSnapshot(){
 }
 function save(){
  localStorage.setItem(KEY,JSON.stringify(state));render();
- if(apiToken){
+ if(apiToken&&!syncPaused){
   syncQueue=syncQueue.then(async()=>{
    await pushSnapshot();
    $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
@@ -139,6 +142,14 @@ $('#exportBtn').onclick=exportData;$('#exportBtn2').onclick=exportData;$('#impor
 $('#importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());const d=parsed.data;if(!d||!Array.isArray(d.tasks)||!Array.isArray(d.agents)||!Array.isArray(d.approvals)||!Array.isArray(d.memory)||!Array.isArray(d.projects))throw Error('Formato não reconhecido');if(confirm('Antes de importar, a Central guardará uma cópia de segurança local. Substituir os dados locais pelos dados deste arquivo?')){localStorage.setItem(KEY+'.safety-backup',JSON.stringify({savedAt:new Date().toISOString(),data:state}));state=d;ensureBaseStructure();log('Dados importados de arquivo JSON');save();alert('Importação concluída. Cópia anterior preservada neste navegador.')}}catch(err){alert('Não foi possível importar: '+err.message)}e.target.value=''});
 $('#clearBtn').onclick=()=>{const scope=apiToken?'ATENÇÃO: isso apagará os dados deste aparelho E substituirá o banco compartilhado por um conjunto vazio.':'Isso apagará os dados locais deste navegador.';if(confirm(scope+' Continuar?')){state=initial();log('Dados reinicializados');save()}};
 
+function preserveLocalSession(token,revision){
+ apiToken=token;
+ snapshotRevision=revision;
+ syncPaused=true;
+ $('#connectionStatus').textContent='BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA';
+ log('Backend autenticado; dados locais preservados; sincronização inicial adiada');
+ localStorage.setItem(KEY,JSON.stringify(state));
+}
 async function connectBackend(){
  const token=prompt('Cole o token de acesso do backend. Ele ficará apenas na memória desta aba e não será salvo no navegador:');
  if(!token)return;
@@ -152,17 +163,18 @@ async function connectBackend(){
   const backupLocal=()=>localStorage.setItem(KEY+'.safety-backup',JSON.stringify({savedAt:new Date().toISOString(),data:state}));
   if(remoteCount>0&&localCount>0){
    const choice=confirm('O banco contém '+remoteCount+' registros e este aparelho contém '+localCount+'. OK = fazer cópia de segurança local e carregar o banco neste aparelho. Cancelar = manter os dados deste aparelho e NÃO sincronizar agora.');
-   if(!choice){$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS PRESERVADOS';return;}
-   backupLocal();state={...state,...remote};snapshotRevision=payload.revision;localStorage.setItem(KEY,JSON.stringify(state));render();
+   if(!choice){preserveLocalSession(token,payload.revision);return;}
+   syncPaused=false;backupLocal();state={...state,...remote};snapshotRevision=payload.revision;localStorage.setItem(KEY,JSON.stringify(state));render();
   }else if(remoteCount>0){
    backupLocal();state={...state,...remote};snapshotRevision=payload.revision;localStorage.setItem(KEY,JSON.stringify(state));render();
   }else if(localCount>0){
    const choice=confirm('O banco está vazio e este aparelho tem '+localCount+' registros. OK = guardar cópia local e enviar estes dados ao banco. Cancelar = manter tudo neste aparelho e NÃO alterar o banco.');
-   if(!choice){$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS PRESERVADOS';return;}
-   apiToken=token;snapshotRevision=payload.revision;await pushSnapshot();
+   if(!choice){preserveLocalSession(token,payload.revision);return;}
+   syncPaused=false;apiToken=token;snapshotRevision=payload.revision;await pushSnapshot();
   }else{
-   snapshotRevision=payload.revision;
+   syncPaused=false;snapshotRevision=payload.revision;
   }
+  syncPaused=false;
   apiToken=token;
   $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
   log('Conexão com banco persistente estabelecida');localStorage.setItem(KEY,JSON.stringify(state));render();
