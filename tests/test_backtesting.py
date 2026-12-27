@@ -1,0 +1,42 @@
+import unittest
+
+from central.backtesting import run_sma_backtest
+
+
+def make_candles(closes):
+    rows = []
+    for i, close in enumerate(closes):
+        rows.append([i * 60000, close, close * 1.01, close * 0.99, close, 10, i * 60000 + 59999])
+    return rows
+
+
+class BacktestTests(unittest.TestCase):
+    def test_flat_series_has_no_trades_and_no_return(self):
+        result = run_sma_backtest(make_candles([100.0] * 80))
+        self.assertEqual(result["trades"], 0)
+        self.assertAlmostEqual(result["net_return_pct"], 0.0)
+
+    def test_rising_market_enters_without_lookahead(self):
+        closes = [100 + i for i in range(100)]
+        result = run_sma_backtest(make_candles(closes), fee_bps=0, slippage_bps=0)
+        self.assertGreater(result["trades"], 0)
+        self.assertGreater(result["net_return_pct"], 0)
+        self.assertIn("abertura do candle seguinte", result["execution_model"])
+
+    def test_rejects_invalid_costs_and_prices(self):
+        with self.assertRaises(ValueError):
+            run_sma_backtest(make_candles([100.0] * 80), fee_bps=200)
+        candles = make_candles([100.0] * 80)
+        candles[10][4] = -1
+        with self.assertRaises(ValueError):
+            run_sma_backtest(candles)
+
+    def test_rejects_unsorted_candles(self):
+        candles = make_candles([100.0] * 80)
+        candles[20], candles[21] = candles[21], candles[20]
+        with self.assertRaises(ValueError):
+            run_sma_backtest(candles)
+
+
+if __name__ == "__main__":
+    unittest.main()

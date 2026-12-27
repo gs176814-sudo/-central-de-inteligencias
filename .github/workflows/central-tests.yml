@@ -24,3 +24,4 @@ jobs:
           python -m unittest discover -s tests -p "test_order_book.py" -v
           python -m unittest discover -s tests -p "test_learning_engine.py" -v
           python -m unittest discover -s tests -p "test_macro_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_backtesting.py" -v

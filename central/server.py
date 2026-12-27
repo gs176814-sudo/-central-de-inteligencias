@@ -20,10 +20,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book
+from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book, validate_request
 from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations
+from central.backtesting import run_sma_backtest
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -101,6 +102,15 @@ class RecordInput(BaseModel):
 class SnapshotInput(BaseModel):
     revision: int = Field(ge=0)
     data: dict[str, list[dict[str, Any]]]
+
+
+class BacktestInput(BaseModel):
+    symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
+    interval: str = "1h"
+    limit: int = Field(default=500, ge=60, le=500)
+    initial_capital: float = Field(default=1000.0, gt=0)
+    fee_bps: float = Field(default=10.0, ge=0, le=100)
+    slippage_bps: float = Field(default=5.0, ge=0, le=100)
 
 
 class LearningObservationInput(BaseModel):
@@ -553,6 +563,24 @@ def market_analysis(
     try:
         candles = fetch_klines(symbol, interval, limit)
         return analyze_klines(symbol.strip().upper(), interval, candles)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/market/backtest")
+def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Run a historical simulation using public Binance Spot candles only."""
+    try:
+        symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
+        candles = fetch_klines(symbol, interval, limit)
+        result = run_sma_backtest(
+            candles, initial_capital=payload.initial_capital,
+            fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
+        )
+        result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
