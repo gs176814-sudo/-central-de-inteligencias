@@ -595,7 +595,7 @@ def create_learning_observation(
 ) -> dict[str, Any]:
     """Persist a directional hypothesis for later outcome review."""
     try:
-        observation = create_observation(payload.model_dump())
+        observation = create_observation(payload.dict())
         observation.update({
             "title": f"Hipótese {observation['symbol']} • {observation['interval']}",
             "body": observation["thesis"],
