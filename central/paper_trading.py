@@ -124,7 +124,10 @@ def close_paper_trade(
 
 def summarize_paper_trades(trades: list[dict[str, Any]]) -> dict[str, Any]:
     valid = [x for x in trades if x.get("kind") == "paper_trade"]
-    closed = sorted(\n        [x for x in valid if x.get("status") == "closed"],\n        key=lambda x: x.get("closed_at") or x.get("created_at") or "",\n    )
+    closed = sorted(
+        [x for x in valid if x.get("status") == "closed"],
+        key=lambda x: x.get("closed_at") or x.get("created_at") or "",
+    )
     pnls = [float(x.get("net_pnl") or 0) for x in closed]
     net = sum(pnls)
     wins = [x for x in pnls if x > 0]
