@@ -1,0 +1,123 @@
+"""Deterministic seven-role review of a Binance Spot technical snapshot.
+
+This is a transparent rules-based workflow, not seven autonomous LLMs. It does
+not estimate calibrated probabilities, recommend trades, or place orders.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+
+def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
+    indicators = snapshot.get("indicators") or {}
+    levels = snapshot.get("levels") or {}
+    price = float(snapshot["price"])
+    sma20 = float(indicators["sma20"])
+    sma50 = float(indicators["sma50"])
+    rsi = float(indicators["rsi14"])
+    volume_ratio = indicators.get("volume_vs_avg20")
+    support = float(levels["support_20"])
+    resistance = float(levels["resistance_20"])
+
+    if price > sma20 > sma50:
+        trend = "alinhamento altista: preço > SMA20 > SMA50"
+    elif price < sma20 < sma50:
+        trend = "alinhamento baixista: preço < SMA20 < SMA50"
+    else:
+        trend = "médias/preço sem alinhamento direcional completo"
+
+    if rsi >= 70:
+        momentum = "RSI em faixa tradicionalmente sobrecomprada (>=70); risco de extensão"
+    elif rsi <= 30:
+        momentum = "RSI em faixa tradicionalmente sobrevendida (<=30); isso não confirma reversão"
+    else:
+        momentum = "RSI entre 30 e 70; sem extremo clássico pelo RSI"
+
+    if volume_ratio is None:
+        volume_note = "volume relativo indisponível"
+    elif volume_ratio >= 1.5:
+        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; atividade acima da referência"
+    elif volume_ratio <= 0.5:
+        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; atividade abaixo da referência"
+    else:
+        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; próximo da referência"
+
+    roles = [
+        {
+            "agent": "Orquestrador",
+            "status": "concluído",
+            "finding": f"Revisão estruturada de {snapshot['symbol']} na Binance Spot ({snapshot['interval']}); fonte: {snapshot['source']}.",
+            "evidence": ["Dados públicos de candles; consulta somente leitura."],
+        },
+        {
+            "agent": "Macro e Notícias",
+            "status": "dados insuficientes",
+            "finding": "Nenhuma fonte macroeconômica ou de notícias está conectada neste ciclo. Não é possível afirmar se há evento relevante.",
+            "evidence": ["Calendário econômico, notícias e contexto macro não consultados."],
+        },
+        {
+            "agent": "Analista Técnico",
+            "status": "concluído",
+            "finding": f"{trend}. {momentum}. Viés descritivo informado pela análise-base: {snapshot.get('bias', 'indisponível')}.",
+            "evidence": [
+                f"Preço: {price:.8g}; SMA20: {sma20:.8g}; SMA50: {sma50:.8g}; RSI14: {rsi:.2f}.",
+                f"Faixa observada nos últimos 20 candles: suporte {support:.8g}; resistência {resistance:.8g}.",
+            ],
+        },
+        {
+            "agent": "Volume e Liquidez",
+            "status": "parcial",
+            "finding": volume_note + ". Volume não equivale a liquidez executável.",
+            "evidence": [
+                "Volume do candle comparado à média dos últimos 20 candles.",
+                "Livro de ofertas, spread e profundidade não foram consultados.",
+            ],
+        },
+        {
+            "agent": "Gestão de Risco",
+            "status": "concluído",
+            "finding": "Sem saldo, tamanho de posição, preço de entrada e tolerância a perda, não há cálculo responsável de exposição ou risco-retorno. Nenhuma operação é proposta.",
+            "evidence": [
+                f"Níveis técnicos observados: {support:.8g} a {resistance:.8g}. São referências históricas recentes, não stops.",
+                "Custos, slippage, volatilidade intraperíodo e perfil do operador não avaliados.",
+            ],
+        },
+        {
+            "agent": "Revisor Cético",
+            "status": "concluído",
+            "finding": "A hipótese direcional pode falhar em lateralização, rompimento falso ou mudança abrupta de contexto. RSI e médias são derivados do preço e podem atrasar.",
+            "evidence": [
+                "A leitura não inclui fluxo de ordens nem confirmação por notícias.",
+                "Máxima/mínima de 20 candles não garantem suporte/resistência futuros.",
+            ],
+        },
+        {
+            "agent": "Síntese e Relatórios",
+            "status": "concluído",
+            "finding": f"Resultado descritivo: viés {snapshot.get('bias', 'indisponível')}; confiança probabilística não calculada. A evidência disponível é incompleta para decisão operacional.",
+            "evidence": [
+                "Próxima validação necessária: contexto macro/notícias, livro de ofertas e histórico de desempenho da regra.",
+                "Este relatório não é recomendação de investimento.",
+            ],
+        },
+    ]
+
+    return {
+        "workflow": "binance_spot_seven_role_review_v1",
+        "mode": "rules_based_read_only",
+        "symbol": snapshot["symbol"],
+        "market": snapshot["market"],
+        "interval": snapshot["interval"],
+        "observed_at": snapshot["observed_at"],
+        "source": snapshot["source"],
+        "snapshot": snapshot,
+        "roles": roles,
+        "decision": {
+            "stance": "sem_sinal_operacional",
+            "probability": None,
+            "confidence": "não calculada",
+            "reason": "A revisão é descritiva e faltam dados macro, livro de ofertas e parâmetros individuais de risco.",
+            "order_execution": "disabled",
+        },
+        "disclaimer": "Ciclo determinístico de sete papéis; não são sete modelos de IA autônomos. Dados públicos Spot, somente leitura. Nenhuma ordem é criada ou enviada.",
+    }

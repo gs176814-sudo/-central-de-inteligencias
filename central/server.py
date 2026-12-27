@@ -21,6 +21,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from central.market_intelligence import MarketDataError, analyze_klines, fetch_klines
+from central.analysis_workflow import build_integrated_report
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -482,6 +483,24 @@ def market_analysis(
     try:
         candles = fetch_klines(symbol, interval, limit)
         return analyze_klines(symbol.strip().upper(), interval, candles)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/market/report")
+def integrated_market_report(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=60, le=500),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Run a deterministic seven-role review of public Binance Spot data."""
+    try:
+        candles = fetch_klines(symbol, interval, limit)
+        snapshot = analyze_klines(symbol.strip().upper(), interval, candles)
+        return build_integrated_report(snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:

@@ -202,4 +202,38 @@ form.addEventListener('submit',async e=>{
 });
 })();
 </script>
+
+<script>
+(()=>{'use strict';
+const form=document.getElementById('marketForm');
+const result=document.getElementById('marketResult');
+if(!form||!result)return;
+const button=document.createElement('button');
+button.type='button';button.className='primary';button.textContent='Gerar relatório integrado (7 papéis)';
+button.style.marginTop='10px';
+form.parentElement.appendChild(button);
+const panel=document.createElement('section');
+panel.id='integratedReport';panel.className='panel';
+panel.innerHTML='<div class="empty">O relatório integrado aparecerá aqui após a consulta.</div>';
+result.insertAdjacentElement('afterend',panel);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+button.addEventListener('click',async()=>{
+ const token=window.centralGetApiToken?.();
+ if(!token){panel.innerHTML='<div class="notice">Conecte o banco pelo botão no topo antes de gerar o relatório.</div>';return;}
+ const symbol=document.getElementById('marketSymbol').value.trim().toUpperCase();
+ const interval=document.getElementById('marketInterval').value;
+ button.disabled=true;button.textContent='Executando revisão...';
+ panel.innerHTML='<div class="empty">Consultando dados públicos da Binance e executando as sete revisões estruturadas...</div>';
+ try{
+  const url='/api/market/report?'+new URLSearchParams({symbol,interval,limit:'100'});
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+token}});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Não foi possível gerar o relatório.');
+  panel.innerHTML='<div class="market-head"><div><h3>Relatório integrado • '+esc(data.symbol)+'</h3><p class="muted small">'+esc(data.market)+' • '+esc(data.interval)+' • '+esc(new Date(data.observed_at).toLocaleString('pt-BR'))+'</p></div><span class="tag yellow">Somente leitura</span></div><div class="notice">'+esc(data.decision.reason)+'</div>'+data.roles.map((role,index)=>'<article class="item"><div class="item-head"><strong>'+(index+1)+'. '+esc(role.agent)+'</strong><span class="tag '+(role.status==='concluído'?'green':'yellow')+'">'+esc(role.status)+'</span></div><p>'+esc(role.finding)+'</p><ul>'+(role.evidence||[]).map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul></article>').join('')+'<div class="notice" style="margin-top:12px">'+esc(data.disclaimer)+'</div>';
+ }catch(error){panel.innerHTML='<div class="notice">'+esc(error.message)+'</div>';}
+ finally{button.disabled=false;button.textContent='Gerar relatório integrado (7 papéis)';}
+});
+})();
+</script>
+
 </body></html>
