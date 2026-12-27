@@ -311,8 +311,16 @@ class CentralApiTests(unittest.TestCase):
         opened = self.client.post("/api/paper/trades", json=payload, headers=headers)
         self.assertEqual(opened.status_code, 201)
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-        candle = [now_ms - 1000, "100", "112", "99", "111", "10", now_ms + 60_000]
-        with patch("central.server.fetch_klines", return_value=[candle]):
+        first_open = now_ms - 60 * 3_600_000
+        candles = [
+            [first_open + i * 3_600_000, "100", "104", "99", "101", "10",
+             first_open + (i + 1) * 3_600_000 - 1]
+            for i in range(59)
+        ]
+        final_open = now_ms + 10_000
+        candles.append([final_open, "100", "112", "99", "111", "10",
+                        final_open + 3_599_999])
+        with patch("central.server.fetch_klines", return_value=candles):
             monitored = self.client.post("/api/paper/trades/monitor", headers=headers)
         self.assertEqual(monitored.status_code, 200)
         self.assertEqual(monitored.json()["closed"], 1)
