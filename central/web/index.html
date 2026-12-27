@@ -46,12 +46,31 @@ const KEY='central-inteligencias-local-v1';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const initial=()=>({tasks:[],agents:[{id:'chatgpt',name:'ChatGPT',role:'Gerente-geral / coordenação',mode:'manual',status:'Assistido/manual'},{id:'gemini',name:'Gemini',role:'Pesquisa e segunda opinião',mode:'manual',status:'Não conectado'},{id:'claude',name:'Claude',role:'Raciocínio e revisão',mode:'manual',status:'Não conectado'}],approvals:[],memory:[],projects:[{id:'central',name:'Central de Inteligências',goal:'Construir uma plataforma multiagente segura, expansível e com custo de R$ 0,00.'}],activity:[]});
+const initial=()=>({tasks:[],agents:[
+{id:'orchestrator',name:'Orquestrador',role:'Coordenação geral, distribuição de tarefas e consolidação',mode:'manual',status:'Estrutura inicial • sem API externa'},
+{id:'macro',name:'Macro e Notícias',role:'Contexto macroeconômico, calendário e notícias relevantes',mode:'manual',status:'Estrutura inicial • sem API externa'},
+{id:'technical',name:'Analista Técnico',role:'Tendência, estrutura de preço, suportes, resistências e indicadores',mode:'manual',status:'Estrutura inicial • sem API externa'},
+{id:'volume',name:'Volume e Liquidez',role:'Volume, liquidez, volatilidade e zonas de interesse',mode:'manual',status:'Estrutura inicial • sem API externa'},
+{id:'risk',name:'Gestão de Risco',role:'Exposição, dimensionamento, risco-retorno e invalidação',mode:'manual',status:'Estrutura inicial • sem API externa'},
+{id:'skeptic',name:'Revisor Cético',role:'Contraponto, vieses, evidências contrárias e hipóteses alternativas',mode:'manual',status:'Estrutura inicial • sem API externa'},
+{id:'synthesis',name:'Síntese e Relatórios',role:'Relatório final com evidências, confiança, riscos e condições',mode:'manual',status:'Estrutura inicial • sem API externa'}
+],approvals:[],memory:[],projects:[{id:'central',name:'Central de Inteligências',goal:'Plataforma multiagente especializada em inteligência de mercado e trading, com controle do CEO e orçamento de R$ 0,00.'},{id:'binance-spot',name:'Integração inicial • Binance Spot',goal:'Análise pública somente leitura, sem envio de ordens. Validar dados, indicadores, risco e relatórios antes de ampliar integrações.'}],activity:[]});
 let state;
 let apiToken=''; window.centralGetApiToken=()=>apiToken;
 let snapshotRevision=null;
 let syncQueue=Promise.resolve();
 try{state=JSON.parse(localStorage.getItem(KEY))||initial()}catch(e){state=initial()}
+function ensureBaseStructure(){
+ const defaults=initial();
+ if(!Array.isArray(state.agents))state.agents=[];
+ const ids=new Set(state.agents.map(a=>a.id));
+ defaults.agents.forEach(agent=>{if(!ids.has(agent.id))state.agents.push(agent)});
+ if(!Array.isArray(state.projects))state.projects=[];
+ const projectIds=new Set(state.projects.map(p=>p.id));
+ defaults.projects.forEach(project=>{if(!projectIds.has(project.id))state.projects.push(project)});
+ for(const key of ['tasks','approvals','memory','activity'])if(!Array.isArray(state[key]))state[key]=[];
+}
+ensureBaseStructure();
 function sharedData(){return {tasks:state.tasks,agents:state.agents,projects:state.projects,approvals:state.approvals,memory:state.memory}}
 function setSharedData(data){state={...state,...data,activity:state.activity||[]}}
 async function pushSnapshot(){
@@ -107,7 +126,7 @@ document.addEventListener('click',e=>{
 });
 function exportData(){const blob=new Blob([JSON.stringify({format:'central-inteligencias-export-v1',exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='central-inteligencias-backup.json';a.click();URL.revokeObjectURL(a.href)}
 $('#exportBtn').onclick=exportData;$('#exportBtn2').onclick=exportData;$('#importBtn').onclick=()=>$('#importFile').click();
-$('#importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());const d=parsed.data;if(!d||!Array.isArray(d.tasks)||!Array.isArray(d.agents)||!Array.isArray(d.approvals)||!Array.isArray(d.memory)||!Array.isArray(d.projects))throw Error('Formato não reconhecido');if(confirm('Substituir os dados locais pelos dados deste arquivo?')){state=d;log('Dados importados de arquivo JSON');save();alert('Importação concluída.')}}catch(err){alert('Não foi possível importar: '+err.message)}e.target.value=''});
+$('#importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());const d=parsed.data;if(!d||!Array.isArray(d.tasks)||!Array.isArray(d.agents)||!Array.isArray(d.approvals)||!Array.isArray(d.memory)||!Array.isArray(d.projects))throw Error('Formato não reconhecido');if(confirm('Antes de importar, a Central guardará uma cópia de segurança local. Substituir os dados locais pelos dados deste arquivo?')){localStorage.setItem(KEY+'.safety-backup',JSON.stringify({savedAt:new Date().toISOString(),data:state}));state=d;ensureBaseStructure();log('Dados importados de arquivo JSON');save();alert('Importação concluída. Cópia anterior preservada neste navegador.')}}catch(err){alert('Não foi possível importar: '+err.message)}e.target.value=''});
 $('#clearBtn').onclick=()=>{const scope=apiToken?'ATENÇÃO: isso apagará os dados deste aparelho E substituirá o banco compartilhado por um conjunto vazio.':'Isso apagará os dados locais deste navegador.';if(confirm(scope+' Continuar?')){state=initial();log('Dados reinicializados');save()}};
 
 async function connectBackend(){
@@ -117,21 +136,24 @@ async function connectBackend(){
  try{
   const response=await fetch('/api/snapshot',{headers:{'Authorization':'Bearer '+token}});
   if(!response.ok)throw Error(response.status===401?'Token inválido.':response.status===503?'Backend ainda não configurado no servidor.':'Não foi possível acessar o banco ('+response.status+').');
-  const payload=await response.json();const remote=payload.data;snapshotRevision=payload.revision;
+  const payload=await response.json();const remote=payload.data;
   const remoteCount=Object.values(remote).reduce((n,a)=>n+a.length,0);
   const localCount=Object.values(sharedData()).reduce((n,a)=>n+a.length,0);
-  apiToken=token;
-  if(remoteCount>0){
-   if(localCount===0||confirm('O banco já possui '+remoteCount+' registros. OK = carregar os dados do banco neste aparelho. Cancelar = manter os dados locais e enviá-los ao banco.')){
-    setSharedData(remote);log('Dados carregados do banco compartilhado');localStorage.setItem(KEY,JSON.stringify(state));render();
-   }else{
-    await pushSnapshot();
-   }
+  const backupLocal=()=>localStorage.setItem(KEY+'.safety-backup',JSON.stringify({savedAt:new Date().toISOString(),data:state}));
+  if(remoteCount>0&&localCount>0){
+   const choice=confirm('O banco contém '+remoteCount+' registros e este aparelho contém '+localCount+'. OK = fazer cópia de segurança local e carregar o banco neste aparelho. Cancelar = manter os dados deste aparelho e NÃO sincronizar agora.');
+   if(!choice){$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS PRESERVADOS';return;}
+   backupLocal();state={...state,...remote};snapshotRevision=payload.revision;localStorage.setItem(KEY,JSON.stringify(state));render();
+  }else if(remoteCount>0){
+   backupLocal();state={...state,...remote};snapshotRevision=payload.revision;localStorage.setItem(KEY,JSON.stringify(state));render();
   }else if(localCount>0){
-   if(confirm('O banco está vazio e este aparelho tem '+localCount+' registros. OK = enviar os dados locais ao banco. Cancelar = carregar o banco vazio e substituir a tela atual.')){
-    await pushSnapshot();
-   }else{setSharedData(remote);localStorage.setItem(KEY,JSON.stringify(state));render()}
-  }else{setSharedData(remote);render()}
+   const choice=confirm('O banco está vazio e este aparelho tem '+localCount+' registros. OK = guardar cópia local e enviar estes dados ao banco. Cancelar = manter tudo neste aparelho e NÃO alterar o banco.');
+   if(!choice){$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS PRESERVADOS';return;}
+   apiToken=token;snapshotRevision=payload.revision;await pushSnapshot();
+  }else{
+   snapshotRevision=payload.revision;
+  }
+  apiToken=token;
   $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
   log('Conexão com banco persistente estabelecida');localStorage.setItem(KEY,JSON.stringify(state));render();
  }catch(err){apiToken='';snapshotRevision=null;alert('Conexão não concluída: '+err.message);$('#connectionStatus').textContent='DESCONECTADO • DADOS LOCAIS'}
