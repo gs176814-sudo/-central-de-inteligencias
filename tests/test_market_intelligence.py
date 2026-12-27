@@ -90,6 +90,27 @@ class MarketIntelligenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     analyze_klines("BTCUSDT", "1h", candles)
 
+
+    def test_rejects_inconsistent_ohlc_ranges(self):
+        candles = make_candles([100.0] * 60)
+        candles[-1][2] = "99"
+        with self.assertRaisesRegex(ValueError, "OHLC inconsistente"):
+            analyze_klines("BTCUSDT", "1h", candles)
+
+    def test_rejects_non_chronological_or_duplicate_candles(self):
+        for left, right in ((10, 9), (10, 10)):
+            with self.subTest(left=left, right=right):
+                candles = make_candles([100.0] * 60)
+                candles[20][0] = candles[19][0] + (right - left) * 3_600_000
+                with self.assertRaisesRegex(ValueError, "ordem cronológica"):
+                    analyze_klines("BTCUSDT", "1h", candles)
+
+    def test_rejects_invalid_candle_time_range(self):
+        candles = make_candles([100.0] * 60)
+        candles[-1][6] = candles[-1][0]
+        with self.assertRaisesRegex(ValueError, "horários"):
+            analyze_klines("BTCUSDT", "1h", candles)
+
     def test_rejects_insufficient_candles(self):
         with self.assertRaises(ValueError):
             analyze_klines("BTCUSDT", "1h", make_candles([100] * 20))
