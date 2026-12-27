@@ -17,6 +17,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     rsi = float(indicators["rsi14"])
     volume_ratio = indicators.get("volume_vs_avg20")
     liquidity = snapshot.get("liquidity") or {}
+    macro = snapshot.get("macro") or {}
+    macro_indicators = macro.get("indicators") or {}
     support = float(levels["support_20"])
     resistance = float(levels["resistance_20"])
 
@@ -43,6 +45,18 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     else:
         volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; próximo da referência"
 
+    macro_evidence = []
+    for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda")):
+        item = macro_indicators.get(key) or {}
+        if item.get("status") == "available":
+            latest = item.get("latest") or {}
+            macro_evidence.append(
+                f"{label}: {latest.get('value')} {item.get('unit', '')} (referência {latest.get('date')})."
+            )
+        else:
+            macro_evidence.append(f"{label}: indisponível nesta consulta.")
+    macro_available = sum(item.get("status") == "available" for item in macro_indicators.values())
+
     roles = [
         {
             "agent": "Orquestrador",
@@ -52,9 +66,18 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Macro e Notícias",
-            "status": "dados insuficientes",
-            "finding": "Nenhuma fonte macroeconômica ou de notícias está conectada neste ciclo. Não é possível afirmar se há evento relevante.",
-            "evidence": ["Calendário econômico, notícias e contexto macro não consultados."],
+            "status": "parcial" if macro_available else "dados insuficientes",
+            "finding": (
+                "Contexto macro inicial do Brasil obtido em séries oficiais do Banco Central. "
+                "Os dados são referências diárias, não sinal intradiário; notícias, calendário global e outros bancos centrais ainda não estão conectados."
+                if macro_available else
+                "Fontes macroeconômicas não retornaram dados válidos nesta consulta. Nenhuma conclusão macro deve ser presumida."
+            ),
+            "evidence": [
+                *macro_evidence,
+                "Fonte: Banco Central do Brasil — SGS; conferir data de referência e periodicidade.",
+                *(macro.get("limitations", []) if macro else ["Contexto macro não consultado."]),
+            ],
         },
         {
             "agent": "Analista Técnico",
