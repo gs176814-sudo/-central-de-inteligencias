@@ -33,6 +33,14 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("if(apiToken&&!syncPaused)", self.html)
         self.assertIn("BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA", self.html)
 
+    def test_paper_trading_uses_restored_http_only_session_without_token(self):
+        start = self.html.index("const panel=document.getElementById('paperTradingPanel')")
+        end = self.html.index("</script>", start)
+        paper_script = self.html[start:end]
+        self.assertIn("credentials:'same-origin'", paper_script)
+        self.assertIn("if(token)headers.Authorization='Bearer '+token", paper_script)
+        self.assertNotIn("if(!token)throw Error", paper_script)
+
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
         self.assertNotIn('<link rel="stylesheet" href="http', self.html)

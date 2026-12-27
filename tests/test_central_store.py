@@ -247,6 +247,10 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(snapshot.status_code, 200)
         self.assertEqual(snapshot.json()["revision"], 0)
 
+        paper = self.client.get("/api/paper/trades")
+        self.assertEqual(paper.status_code, 200)
+        self.assertEqual(paper.json()["items"], [])
+
     def test_login_rejects_invalid_token_without_session_cookie(self):
         response = self.client.post(
             "/api/session/login",
