@@ -1,0 +1,51 @@
+import unittest
+
+from central.risk_engine import calculate_long_spot_size
+
+
+class QuantitativeRiskTests(unittest.TestCase):
+    def valid_input(self):
+        return {
+            "equity": 1000, "risk_pct": 1, "entry_price": 100,
+            "stop_price": 95, "target_price": 110,
+            "fee_bps": 10, "slippage_bps": 5,
+            "current_exposure": 0, "max_exposure_pct": 50,
+            "daily_loss_used": 0, "max_daily_loss_pct": 3,
+        }
+
+    def test_sizes_position_under_risk_and_exposure_caps(self):
+        result = calculate_long_spot_size(self.valid_input())
+        self.assertGreater(result["quantity"], 0)
+        self.assertLessEqual(result["estimated_loss_at_stop"], 10)
+        self.assertLessEqual(result["estimated_notional"], 500)
+        self.assertTrue(result["within_limits"])
+        self.assertEqual(result["order_execution"], "disabled")
+
+    def test_daily_loss_limit_blocks_new_risk(self):
+        data = self.valid_input()
+        data["daily_loss_used"] = 30
+        result = calculate_long_spot_size(data)
+        self.assertEqual(result["quantity"], 0)
+        self.assertEqual(result["limiting_factor"], "daily_loss_limit")
+
+    def test_existing_exposure_limits_size(self):
+        data = self.valid_input()
+        data["current_exposure"] = 490
+        result = calculate_long_spot_size(data)
+        self.assertLessEqual(result["estimated_notional"], 10)
+
+    def test_rejects_wrong_long_price_order(self):
+        data = self.valid_input()
+        data["stop_price"] = 101
+        with self.assertRaises(ValueError):
+            calculate_long_spot_size(data)
+
+    def test_rejects_non_finite_inputs(self):
+        data = self.valid_input()
+        data["equity"] = float("nan")
+        with self.assertRaises(ValueError):
+            calculate_long_spot_size(data)
+
+
+if __name__ == "__main__":
+    unittest.main()
