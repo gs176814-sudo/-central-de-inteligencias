@@ -1,0 +1,131 @@
+"""Read-only market intelligence using Binance public spot candles.
+
+This module never places orders. It reports descriptive indicators, not calibrated
+probabilities or investment recommendations.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+SUPPORTED_INTERVALS = frozenset({
+    "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h",
+    "8h", "12h", "1d", "3d", "1w", "1M",
+})
+SYMBOL_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
+BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
+
+
+class MarketDataError(RuntimeError):
+    """Market data could not be fetched or validated."""
+
+
+def validate_request(symbol: str, interval: str, limit: int) -> tuple[str, str, int]:
+    symbol = symbol.strip().upper()
+    if not SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
+    if interval not in SUPPORTED_INTERVALS:
+        raise ValueError("Intervalo não suportado.")
+    if not 60 <= limit <= 500:
+        raise ValueError("A quantidade de candles deve ficar entre 60 e 500.")
+    return symbol, interval, limit
+
+
+def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[list]:
+    symbol, interval, limit = validate_request(symbol, interval, limit)
+    url = BINANCE_KLINES_URL + "?" + urlencode({
+        "symbol": symbol, "interval": interval, "limit": limit,
+    })
+    request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
+    try:
+        with urlopen(request, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise MarketDataError("Não foi possível obter candles públicos da Binance.") from exc
+    if not isinstance(payload, list) or len(payload) < 50:
+        raise MarketDataError("A fonte retornou candles insuficientes para a análise.")
+    return payload
+
+
+def _sma(values: list[float], period: int) -> float:
+    return sum(values[-period:]) / period
+
+
+def _rsi(values: list[float], period: int = 14) -> float:
+    changes = [values[i] - values[i - 1] for i in range(1, len(values))]
+    window = changes[-period:]
+    gains = sum(max(change, 0.0) for change in window) / period
+    losses = sum(max(-change, 0.0) for change in window) / period
+    if losses == 0:
+        return 100.0 if gains > 0 else 50.0
+    relative_strength = gains / losses
+    return 100.0 - (100.0 / (1.0 + relative_strength))
+
+
+def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
+    if len(candles) < 50:
+        raise ValueError("São necessários pelo menos 50 candles.")
+    try:
+        closes = [float(row[4]) for row in candles]
+        highs = [float(row[2]) for row in candles]
+        lows = [float(row[3]) for row in candles]
+        volumes = [float(row[5]) for row in candles]
+        opened_at = int(candles[-1][0])
+        closed_at = int(candles[-1][6])
+    except (IndexError, TypeError, ValueError) as exc:
+        raise ValueError("Formato de candles inválido.") from exc
+    if any(value <= 0 for value in closes + highs + lows) or any(value < 0 for value in volumes):
+        raise ValueError("A fonte retornou valores de mercado inválidos.")
+
+    price = closes[-1]
+    sma20 = _sma(closes, 20)
+    sma50 = _sma(closes, 50)
+    rsi14 = _rsi(closes)
+    recent_high = max(highs[-20:])
+    recent_low = min(lows[-20:])
+    average_volume20 = _sma(volumes, 20)
+    volume_ratio = volumes[-1] / average_volume20 if average_volume20 else None
+
+    if price > sma20 > sma50 and 50 <= rsi14 < 70:
+        bias = "altista"
+        rationale = "Preço acima das médias de 20 e 50 períodos, com RSI em faixa positiva."
+    elif price < sma20 < sma50 and 30 < rsi14 <= 50:
+        bias = "baixista"
+        rationale = "Preço abaixo das médias de 20 e 50 períodos, com RSI em faixa negativa."
+    else:
+        bias = "neutro"
+        rationale = "Os critérios simples de tendência não estão alinhados; aguardar confirmação."
+
+    return {
+        "symbol": symbol,
+        "market": "Binance Spot",
+        "interval": interval,
+        "source": "Binance public market-data API",
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "last_candle_open_time": datetime.fromtimestamp(opened_at / 1000, timezone.utc).isoformat(),
+        "last_candle_close_time": datetime.fromtimestamp(closed_at / 1000, timezone.utc).isoformat(),
+        "price": price,
+        "volume": volumes[-1],
+        "indicators": {
+            "sma20": round(sma20, 8),
+            "sma50": round(sma50, 8),
+            "rsi14": round(rsi14, 2),
+            "volume_vs_avg20": round(volume_ratio, 2) if volume_ratio is not None else None,
+        },
+        "levels": {
+            "resistance_20": recent_high,
+            "support_20": recent_low,
+        },
+        "bias": bias,
+        "rationale": rationale,
+        "limitations": [
+            "Análise técnica descritiva; não é recomendação nem probabilidade calibrada.",
+            "Suportes e resistências são máximas e mínimas observadas nos últimos 20 candles.",
+            "Não considera notícias, macroeconomia, taxas, slippage ou perfil de risco.",
+            "Somente dados públicos Spot; nenhuma ordem é enviada.",
+        ],
+    }

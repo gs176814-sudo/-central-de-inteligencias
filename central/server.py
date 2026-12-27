@@ -20,6 +20,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from central.market_intelligence import MarketDataError, analyze_klines, fetch_klines
+
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
 bearer = HTTPBearer(auto_error=False)
@@ -466,6 +468,23 @@ def health() -> dict[str, str]:
     token_ready = len(os.getenv("CENTRAL_API_TOKEN", "")) >= 32
     return {"status": "ok", "authentication": "configured" if token_ready else "not_configured",
             "execution": "disabled"}
+
+
+@app.get("/api/market/analysis")
+def market_analysis(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=60, le=500),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Return a read-only technical snapshot from Binance public Spot candles."""
+    try:
+        candles = fetch_klines(symbol, interval, limit)
+        return analyze_klines(symbol.strip().upper(), interval, candles)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/snapshot")
