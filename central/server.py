@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book
 from central.analysis_workflow import build_integrated_report
+from central.learning_engine import create_observation, resolve_observation, summarize_observations
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -99,6 +100,20 @@ class RecordInput(BaseModel):
 class SnapshotInput(BaseModel):
     revision: int = Field(ge=0)
     data: dict[str, list[dict[str, Any]]]
+
+
+class LearningObservationInput(BaseModel):
+    symbol: str
+    interval: str
+    expected_direction: str
+    entry_price: float
+    thesis: str
+    invalidation: str
+    confidence: str = "not_assessed"
+
+
+class LearningResolveInput(BaseModel):
+    realized_price: float
 
 
 class SnapshotConflictError(RuntimeError):
@@ -572,6 +587,50 @@ def write_snapshot(payload: SnapshotInput, _: str = Depends(require_ceo)) -> dic
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"status": "saved", **result}
+
+
+@app.post("/api/learning/observations", status_code=201)
+def create_learning_observation(
+    payload: LearningObservationInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Persist a directional hypothesis for later outcome review."""
+    try:
+        observation = create_observation(payload.model_dump())
+        observation.update({
+            "title": f"Hipótese {observation['symbol']} • {observation['interval']}",
+            "body": observation["thesis"],
+            "category": "Aprendizado • hipótese",
+        })
+        return configured_store().create_record("memory", observation)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/learning/summary")
+def learning_summary(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    """Summarize resolved hypotheses without treating them as future probabilities."""
+    records = configured_store().list_records("memory", limit=500)
+    observations = [item for item in records if item.get("kind") == "learning_observation"]
+    return summarize_observations(observations)
+
+
+@app.post("/api/learning/observations/{record_id}/resolve")
+def resolve_learning_observation(
+    record_id: str, payload: LearningResolveInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Close a hypothesis with an explicitly supplied observed market price."""
+    store = configured_store()
+    records = store.list_records("memory", limit=500)
+    current = next((item for item in records
+                    if item.get("id") == record_id
+                    and item.get("kind") == "learning_observation"), None)
+    if current is None:
+        raise HTTPException(status_code=404, detail="Hipótese não encontrada.")
+    try:
+        updated = resolve_observation(current, payload.realized_price)
+        return store.update_record("memory", record_id, updated)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/audit/events")
