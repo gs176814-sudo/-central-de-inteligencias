@@ -118,11 +118,12 @@ class DatabaseConnection:
         return self.raw.execute(self._query(sql), params)
 
     def executemany(self, sql: str, params):
-        if self.postgres:
-            cursor = self.raw.cursor()
-            cursor.executemany(self._query(sql), params)
-            return cursor
-        return self.raw.executemany(self._query(sql), params)
+        # Both SQLite and psycopg support executemany on a cursor. Using the
+        # cursor consistently avoids relying on a connection-level method
+        # that is not available on every supported driver.
+        cursor = self.raw.cursor()
+        cursor.executemany(self._query(sql), params)
+        return cursor
 
     def executescript(self, script: str):
         if self.postgres:
