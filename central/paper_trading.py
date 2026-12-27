@@ -96,8 +96,9 @@ def evaluate_stop_target(
 ) -> dict[str, Any]:
     """Find the first closed candle after entry that touched a long stop/target.
 
+    Only candles that started after the position was persisted are eligible;
+    the entry candle is ignored because its OHLC may include pre-entry movement.
     If both levels are touched in one candle, assume the stop filled first.
-    This conservative rule avoids optimistic intrabar path assumptions.
     """
     if trade.get("status") != "open" or trade.get("side", "long") != "long":
         return {"status": "not_monitorable", "reason": "unsupported_position"}
