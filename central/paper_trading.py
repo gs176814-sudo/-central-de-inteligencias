@@ -140,7 +140,7 @@ def evaluate_stop_target(
         raise ValueError("Candles fora de ordem cronológica.")
     if opened_ms < first_open_ms:
         return {"status": "data_gap", "reason": "entry_older_than_available_candles"}
-    eligible = [row for row in parsed if row["close_time"] > opened_ms]
+    eligible = [row for row in parsed if row["open_time"] >= opened_ms and row["close_time"] > opened_ms]
     for candle in eligible:
         stop_hit = candle["low"] <= float(stop)
         target_hit = candle["high"] >= float(target)
