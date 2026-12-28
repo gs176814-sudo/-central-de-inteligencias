@@ -43,7 +43,7 @@ def _unfold_ics(text: str) -> list[str]:
 def _parse_ics_datetime(value: str, params: dict[str, str]) -> tuple[datetime, bool]:
     value = value.strip()
     if params.get("VALUE", "").upper() == "DATE" or re.fullmatch(r"\d{8}", value):
-        parsed = datetime.combine(date.strptime(value, "%Y%m%d"), time.min, tzinfo=timezone.utc)
+        parsed = datetime.strptime(value, "%Y%m%d").replace(tzinfo=timezone.utc)
         return parsed, True
     if value.endswith("Z"):
         return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc), False
