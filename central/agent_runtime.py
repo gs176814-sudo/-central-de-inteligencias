@@ -624,7 +624,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {
         "workflow": "central_hierarchical_multi_agent_review_v2",
         "mode": "two_groups_plus_general_manager_read_only",
-        "provider": status["provider"],
+        "provider": status.get("provider", "Provedor configurado"),
         "model": status["model"],
         "providers": status.get("providers", []),
         "groups": [
