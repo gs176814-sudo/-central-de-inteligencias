@@ -1517,7 +1517,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             review["manager"] = manager
             original_report = str(review.get("manager_report") or manager.get("finding") or "")
             review["manager_report"] = (
-                original_report + "\\n\\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
+                original_report + "\n\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
             ).strip()
             review["trade_plan"] = blocked_plan
             review["binary_options_policy"] = {
