@@ -417,6 +417,21 @@ class CentralApiTests(unittest.TestCase):
                 "rates": [{"time": 900}],
             })
 
+    def test_manual_market_snapshot_rejects_older_candles_even_if_uploaded_later(self):
+        store = CentralStore(Path(self.temp.name) / "manual-market-candle-order.sqlite3")
+        data = {
+            "source": "Manual CSV: Quotex", "venue": "Quotex",
+            "symbol": "EURUSD_OTC", "timeframe": "1h",
+            "collected_at": "2026-12-28T18:10:00+00:00",
+            "rates": [{"time": 2000, "close": 1.1}],
+        }
+        store.save_manual_market_snapshot(data)
+        with self.assertRaisesRegex(ValueError, "atrasada"):
+            store.save_manual_market_snapshot({
+                **data, "collected_at": "2026-12-28T18:11:00+00:00",
+                "rates": [{"time": 1900, "close": 1.09}],
+            })
+
     def test_paper_trade_api_requires_evidence_and_risk_then_persists_close(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
         incomplete = self.client.post(
