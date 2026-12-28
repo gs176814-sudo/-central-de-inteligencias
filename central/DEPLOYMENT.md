@@ -20,6 +20,8 @@ Obrigatórias para a operação conectada:
 Alternativa local:
 - `CENTRAL_DATABASE_PATH`: caminho SQLite; padrão do container `/data/central.sqlite3`. Em hospedagem sem disco persistente, não usar SQLite como armazenamento de produção.
 
+`MT5_BRIDGE_TOKEN` — segredo separado de pelo menos 32 caracteres, necessário somente se o CEO ativar a ponte local somente leitura do MetaTrader 5. Não reutilizar o token de CEO.
+
 Provedores de IA opcionais:
 - `GROQ_API_KEY`
 - `GEMINI_API_KEY`
@@ -28,8 +30,8 @@ Provedores de IA opcionais:
 - Cloudflare Workers AI exige `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
 
 Integração privada Binance opcional:
-- `BINANCE_API_KEY`
-- `BINANCE_API_SECRET`
+- `BINANCE_API_KEY` — leitura privada Spot (quando elegível); também é usada como cabeçalho `MARKET_DATA` no contexto Cross Margin.
+- `BINANCE_API_SECRET` — somente para a consulta assinada de saldos Spot; nunca é usado no módulo Margin.
 
 Use para Binance apenas uma chave com permissão de leitura. Não habilite saque ou negociação. A presença das chaves não significa que a conectividade foi testada. Não compartilhar os valores com o GitHub, painel público, código-fonte, logs ou chat.
 
@@ -78,6 +80,6 @@ Não declare a Central operacional apenas porque o build terminou ou `/health` r
 
 O fluxo multiagente contém dois grupos de três especialistas e um Gerente-Geral obrigatório. A decisão é apresentada ao CEO; propostas são apenas informativas e podem alimentar paper trading. Nenhuma ordem é enviada.
 
-A versão atual contempla dados públicos Binance Spot e leitura privada de conta quando configurada. Não considerar implementadas integrações com IQ Option, Quotex, MetaTrader, opções ou execução real. Não habilitar tais funções sem integração oficial, testes, gestão de risco, aprovação específica e revisão de segurança.
+A versão atual oferece dados públicos Binance Spot, contexto público USD-M Futures, contexto público Binance Options e contexto Cross Margin somente leitura (este último depende de API key com permissão MARKET_DATA). A consulta privada de saldo Spot está implementada em modo somente leitura, mas foi bloqueada por HTTP 451 na última verificação; não contornar restrições regionais. A ponte local MetaTrader 5 recebe candles fechados e bid/ask, sem conta/ordens, mas depende de instalação Windows e `MT5_BRIDGE_TOKEN` configurado pelo CEO. IQ Option e Quotex possuem somente importação manual de CSV exportado pelo usuário; não há login, scraping ou API direta. Consulte `docs/PLATFORM_INTEGRATION_MATRIX.md` para o estado exato de cada conector. Nenhuma dessas integrações envia ordens.
 
 A Central não se conecta à API do ChatGPT/OpenAI nem Claude nesta implementação. O ChatGPT desta conversa atua como coordenador externo, não como uma chamada de modelo dentro da aplicação.
