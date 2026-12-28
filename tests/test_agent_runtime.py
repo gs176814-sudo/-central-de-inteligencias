@@ -29,7 +29,8 @@ class AgentRuntimeTests(unittest.TestCase):
                 return json.dumps({"choices":[{"message":{"content":"Conclusão: dados insuficientes."}}]}).encode()
         mocked.return_value = Response()
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
         self.assertEqual(result["status"], "concluído")
         self.assertNotIn("test-secret", json.dumps(result))
 
@@ -58,8 +59,9 @@ class AgentRuntimeTests(unittest.TestCase):
             "limitations": ["L" * 10000 for _ in range(20)],
         }
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Avalie.", huge_snapshot,
-                                 [{"agent":"A", "finding":"F" * 10000}] * 7)
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Avalie.", huge_snapshot,
+                                     [{"agent":"A", "finding":"F" * 10000}] * 7)
         self.assertEqual(result["status"], "concluído")
         request = mocked.call_args.args[0]
         self.assertLessEqual(len(request.data), MAX_REQUEST_BYTES)
@@ -78,7 +80,8 @@ class AgentRuntimeTests(unittest.TestCase):
     def test_http_413_has_specific_provider_message(self, mocked):
         mocked.side_effect = HTTPError("https://api.groq.com", 413, "Payload Too Large", {}, None)
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
         self.assertEqual(result["status"], "indisponível")
         self.assertIn("HTTP 413", result["finding"])
         self.assertNotIn("test-secret", result["finding"])
@@ -176,7 +179,8 @@ class AgentRuntimeTests(unittest.TestCase):
             },
         }
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Audite.", snapshot)
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Audite.", snapshot)
         self.assertEqual(result["status"], "concluído")
         payload = json.loads(mocked.call_args.args[0].data)
         user = json.loads(payload["messages"][1]["content"])
