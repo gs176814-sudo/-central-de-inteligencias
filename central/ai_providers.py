@@ -157,7 +157,7 @@ def _response_text(data: Any) -> str:
             if isinstance(text, str) and part.get("type", "text") in {"text", "output_text"}:
                 if text.strip():
                     parts.append(text.strip())
-        result = "\\n".join(parts).strip()
+        result = " ".join(parts).strip()
     else:
         result = ""
     # Some compatible gateways populate the legacy completion field on a
