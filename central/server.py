@@ -865,7 +865,7 @@ class CentralStore:
 
     def decide_trade_proposal(self, record_id: str, changes: dict[str, Any]) -> dict[str, Any] | None:
         """Atomically consume a pending proposal into one terminal CEO decision."""
-        allowed = {"approved_pending_simulation_sizing", "rejected", "expired", "invalidated"}
+        allowed = {"approved_pending_simulation_sizing", "approved_pending_adapter", "rejected", "expired", "invalidated"}
         status_value = changes.get("status")
         if status_value not in allowed:
             raise ValueError("Estado final de proposta inválido.")
@@ -1848,7 +1848,7 @@ def decide_market_proposal(
             "decided_at": now.isoformat(), "decision_reason": freshness_error,
         })
         raise HTTPException(status_code=409, detail="Dados desatualizados; solicite nova análise.")
-    if data_source != proposal.get("market_data_source"):
+    if data_source != proposal.get("market_data_source") or current_snapshot.get("source") != proposal.get("source"):
         store.decide_trade_proposal(proposal_id, {
             "status": "invalidated", "decided_by": "system",
             "decided_at": now.isoformat(), "decision_reason": "A fonte de mercado mudou desde a proposta.",
@@ -1860,7 +1860,8 @@ def decide_market_proposal(
         try:
             live_book = analyze_order_book(fetch_order_book(symbol))
             quote_time = datetime.fromisoformat(str(live_book["observed_at"]).replace("Z", "+00:00"))
-            if quote_time.tzinfo is None or (now - quote_time.astimezone(timezone.utc)).total_seconds() > 30:
+            quote_age = (now - quote_time.astimezone(timezone.utc)).total_seconds() if quote_time.tzinfo else float("inf")
+            if quote_time.tzinfo is None or quote_age < -5 or quote_age > 30:
                 raise ValueError("Cotação do livro de ofertas não é recente.")
             current_price = float(live_book["mid_price"])
         except (MarketDataError, ValueError, KeyError, TypeError) as exc:
@@ -1901,16 +1902,33 @@ def decide_market_proposal(
         })
         raise HTTPException(status_code=409, detail="Preço mudou além do limite de revalidação. Solicite nova análise.")
 
+    simulation_compatible = (
+        str(proposal.get("trade_plan", {}).get("direction", "")).lower() == "long"
+        and data_source == "Binance Spot"
+    )
+    approved_status = (
+        "approved_pending_simulation_sizing"
+        if simulation_compatible else "approved_pending_adapter"
+    )
     decided = store.decide_trade_proposal(proposal_id, {
-        "status": "approved_pending_simulation_sizing", "decided_by": "CEO",
+        "status": approved_status, "decided_by": "CEO",
         "decided_at": now.isoformat(), "decision_reason": "Aprovada pelo CEO após revalidação.",
         "price_at_approval": current_price, "price_drift_pct": round(drift_pct, 6),
-        "execution": "paper_only_pending_explicit_position_sizing",
+        "execution": "paper_only_pending_explicit_position_sizing" if simulation_compatible else "disabled_pending_platform_adapter",
     })
     if decided is None:
         raise HTTPException(status_code=409, detail="A proposta já foi decidida em outra solicitação.")
+    dashboard_status = (
+        "Aprovada • aguardando dimensionamento da simulação"
+        if simulation_compatible else "Aprovada • aguardando adaptador de simulação compatível"
+    )
+    note = (
+        "A aprovação cria um registro persistente no painel. Não abre posição simulada até o CEO informar patrimônio, risco e quantidade."
+        if simulation_compatible else
+        "A aprovação cria um registro persistente no painel. A modalidade/fonte ainda não possui adaptador compatível com o paper trading atual; nenhuma posição será aberta."
+    )
     return {
-        "status": "approved_pending_simulation_sizing",
+        "status": approved_status,
         "proposal": decided,
         "dashboard": {
             "symbol": decided["symbol"], "interval": decided["interval"],
@@ -1923,11 +1941,11 @@ def decide_market_proposal(
             "reference_price": decided["reference_price"],
             "price_at_approval": current_price,
             "price_drift_pct": round(drift_pct, 6),
-            "status": "Aprovada • aguardando dimensionamento da simulação",
+            "status": dashboard_status,
             "execution": "disabled",
         },
         "execution": "disabled",
-        "note": "A aprovação cria um registro persistente no painel. Não abre posição simulada até o CEO informar patrimônio, risco e quantidade.",
+        "note": note,
     }
 
 
