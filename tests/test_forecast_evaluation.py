@@ -57,6 +57,16 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertAlmostEqual(result["evaluation"]["1h"]["directional_return_pct"], 3.0)
         self.assertTrue(result["evaluation"]["1h"]["direction_correct"])
 
+    def test_flat_price_is_neutral_not_a_directional_miss(self):
+        record = forecast("long")
+        observed = datetime.fromisoformat(record["observed_at"])
+        target = observed + timedelta(hours=1)
+        close_ms = int((target + timedelta(minutes=5)).timestamp() * 1000)
+        now = target + timedelta(minutes=6, seconds=30)
+        result = apply_forecast_evaluation(record, [candle(close_ms, 100.0)], now)
+        self.assertAlmostEqual(result["evaluation"]["1h"]["return_pct"], 0.0)
+        self.assertIsNone(result["evaluation"]["1h"]["direction_correct"])
+
     def test_no_entry_records_market_return_without_directional_hit(self):
         record = forecast(None)
         observed = datetime.fromisoformat(record["observed_at"])
