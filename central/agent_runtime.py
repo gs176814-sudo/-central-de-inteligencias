@@ -29,37 +29,55 @@ _PROVIDER_RATE_LOCK = Lock()
 _LAST_PROVIDER_REQUEST_AT = 0.0
 _PROVIDER_TOKENS_REMAINING: float | None = None
 _PROVIDER_TOKENS_RESET_AT: float | None = None
+_PROVIDER_REQUESTS_REMAINING: int | None = None
+_PROVIDER_REQUESTS_RESET_AT: float | None = None
 
 
 def _duration_seconds(value: Any) -> float | None:
     if value is None:
         return None
-    parts = re.findall(r"(\d+(?:\.\d+)?)(ms|s|m|h)", str(value).strip())
+    parts = re.findall(r"(\d+(?:\.\d+)?)(ms|s|m|h|d)", str(value).strip())
     if not parts:
         return None
-    factors = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
+    factors = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}
     return sum(float(amount) * factors[unit] for amount, unit in parts)
 
 
 def _update_provider_quota(headers: Any) -> None:
     global _PROVIDER_TOKENS_REMAINING, _PROVIDER_TOKENS_RESET_AT
+    global _PROVIDER_REQUESTS_REMAINING, _PROVIDER_REQUESTS_RESET_AT
     limits = _provider_rate_limit_headers(headers)
     try:
         remaining = float(limits["x-ratelimit-remaining-tokens"])
     except (KeyError, TypeError, ValueError):
         remaining = None
     reset = _duration_seconds(limits.get("x-ratelimit-reset-tokens"))
+    try:
+        requests_remaining = int(limits["x-ratelimit-remaining-requests"])
+    except (KeyError, TypeError, ValueError):
+        requests_remaining = None
+    requests_reset = _duration_seconds(limits.get("x-ratelimit-reset-requests"))
     with _PROVIDER_RATE_LOCK:
         if remaining is not None and reset is not None:
             _PROVIDER_TOKENS_REMAINING = max(0.0, remaining)
             _PROVIDER_TOKENS_RESET_AT = time.monotonic() + max(0.0, reset)
+        if requests_remaining is not None:
+            _PROVIDER_REQUESTS_REMAINING = max(0, requests_remaining)
+        if requests_reset is not None:
+            _PROVIDER_REQUESTS_RESET_AT = time.monotonic() + max(0.0, requests_reset)
 
 
-def _wait_for_provider_slot(estimated_tokens: int = 0) -> None:
+def _wait_for_provider_slot(estimated_tokens: int = 0) -> bool:
     global _LAST_PROVIDER_REQUEST_AT, _PROVIDER_TOKENS_REMAINING, _PROVIDER_TOKENS_RESET_AT
+    global _PROVIDER_REQUESTS_REMAINING, _PROVIDER_REQUESTS_RESET_AT
     with _PROVIDER_RATE_LOCK:
         while True:
             now = time.monotonic()
+            if _PROVIDER_REQUESTS_RESET_AT is not None and now >= _PROVIDER_REQUESTS_RESET_AT:
+                _PROVIDER_REQUESTS_REMAINING = None
+                _PROVIDER_REQUESTS_RESET_AT = None
+            if _PROVIDER_REQUESTS_REMAINING is not None and _PROVIDER_REQUESTS_REMAINING <= 0:
+                return False
             if _PROVIDER_TOKENS_RESET_AT is not None and now >= _PROVIDER_TOKENS_RESET_AT:
                 _PROVIDER_TOKENS_REMAINING = None
                 _PROVIDER_TOKENS_RESET_AT = None
@@ -78,6 +96,9 @@ def _wait_for_provider_slot(estimated_tokens: int = 0) -> None:
         _LAST_PROVIDER_REQUEST_AT = time.monotonic()
         if _PROVIDER_TOKENS_REMAINING is not None:
             _PROVIDER_TOKENS_REMAINING = max(0.0, _PROVIDER_TOKENS_REMAINING - estimated_tokens)
+        if _PROVIDER_REQUESTS_REMAINING is not None:
+            _PROVIDER_REQUESTS_REMAINING = max(0, _PROVIDER_REQUESTS_REMAINING - 1)
+        return True
 
 
 def _estimate_request_tokens(payload: bytes) -> int:
@@ -363,7 +384,9 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
     for attempt in range(3):
         try:
             with PROVIDER_CALL_LIMIT:
-                _wait_for_provider_slot(_estimate_request_tokens(payload))
+                if not _wait_for_provider_slot(_estimate_request_tokens(payload)):
+                    return {"agent": role, "status": "indisponível", "model": model,
+                            "finding": "Cota diária de requisições do provedor esgotada; análise interrompida sem proposta."}
                 with urlopen(request, timeout=25) as response:
                     response_headers = getattr(response, "headers", None)
                     rate_limits = _provider_rate_limit_headers(response_headers)
