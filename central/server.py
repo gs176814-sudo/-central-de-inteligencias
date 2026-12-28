@@ -26,7 +26,7 @@ from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback
 from central.forecast_journal import build_market_forecast
-from central.forecast_evaluation import evaluate_market_forecast
+from central.forecast_evaluation import evaluate_market_forecast, matured_pending_horizons
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
@@ -1159,13 +1159,22 @@ def evaluate_market_forecasts(
 ) -> dict[str, Any]:
     """Evaluate only matured forecast horizons against public Binance Spot data."""
     store = configured_store()
-    items = store.list_market_forecasts(limit)
+    # Scan a bounded journal window, then prioritize records with matured horizons.
+    # This prevents the newest, still-immature forecasts from starving older records.
+    items = store.list_market_forecasts(500)
     updated_count = 0
     checked_count = 0
     errors = []
+    eligible = []
     for item in items:
         if item.get("evaluation_status") != "pending":
             continue
+        try:
+            if matured_pending_horizons(item):
+                eligible.append(item)
+        except (ValueError, TypeError) as exc:
+            errors.append({"symbol": str(item.get("symbol", ""))[:20], "detail": str(exc)[:200]})
+    for item in eligible[:limit]:
         try:
             evaluated = evaluate_market_forecast(item)
             checked_count += 1
@@ -1182,7 +1191,7 @@ def evaluate_market_forecasts(
                 "detail": str(exc)[:200],
             })
     remaining = sum(
-        item.get("evaluation_status") == "pending" for item in store.list_market_forecasts(limit)
+        item.get("evaluation_status") == "pending" for item in store.list_market_forecasts(500)
     )
     return {
         "checked": checked_count,
