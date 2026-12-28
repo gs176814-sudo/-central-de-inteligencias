@@ -18,6 +18,7 @@ Funcionalidades já implementadas no código:
 - Relatório determinístico com sete papéis de análise, incluindo revisão cética.
 - Contexto macroeconômico brasileiro via séries públicas do Banco Central do Brasil e notícias de bancos centrais (Federal Reserve e BCE).
 - Calendário econômico oficial: reuniões e decisões do Copom e FOMC, além das divulgações do BLS via ICS; horários com fuso de origem e conversão para Brasília, com impacto heurístico explicitamente identificado.
+- Importação manual de candles por CSV para IQ Option, Quotex e outras fontes, com validação de OHLCV, timestamps, timeframe e frescor; sem login, scraping ou execução. Para IQ Option/Quotex, a Central fornece contexto direcional e bloqueia propostas CALL/PUT até modelar payout, expiração e liquidação. Consulte [instruções](docs/MANUAL_MARKET_DATA_IMPORT.md).
 - Equipe opcional de sete papéis com chamadas LLM via Groq, se GROQ_API_KEY estiver configurada. Os papéis usam o mesmo provedor/modelo configurado; não são sete modelos independentes.
 - Backtest histórico SMA20/SMA50 long-only, com taxas, slippage, curva de patrimônio, drawdown e comparação buy-and-hold.
 - Paper trading Spot long-only persistente, sem envio de ordens à corretora.
