@@ -107,7 +107,7 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
                 "candle_count", "sma20_close_values", "sma50_close_values",
                 "rsi14_close_values", "rsi14_changes", "rsi14_gains",
                 "rsi14_losses", "rsi14_average_gain", "rsi14_average_loss",
-                "rsi14_relative_strength", "levels_20_high_values",
+                "rsi14_relative_strength", "rsi14_formula", "levels_20_high_values",
                 "levels_20_low_values", "volume_20_values", "method",
             )
             if isinstance(snapshot.get("calculation_audit"), dict)
