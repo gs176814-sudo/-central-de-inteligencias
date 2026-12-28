@@ -17,11 +17,15 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from typing import Any
 
+from central.ai_providers import (
+    call_compatible, provider_model, provider_status, resolve_provider,
+)
+
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 MAX_USER_CONTENT_BYTES = 8_000
 MAX_REQUEST_BYTES = 16_000
-MAX_AGENT_CONCURRENCY = 1
+MAX_AGENT_CONCURRENCY = 3
 PROVIDER_CALL_LIMIT = BoundedSemaphore(MAX_AGENT_CONCURRENCY)
 # Conservative ceiling of roughly 9.8 request starts/minute; actual quotas are account-specific.
 MIN_PROVIDER_REQUEST_INTERVAL_SECONDS = 6.1
@@ -141,13 +145,17 @@ class AgentRuntimeUnavailable(RuntimeError):
 
 
 def runtime_status() -> dict[str, Any]:
+    registry = provider_status()
+    providers = registry["providers"]
     return {
-        "provider": "Groq",
-        "configured": bool(os.getenv("GROQ_API_KEY", "").strip()),
-        "model": os.getenv("CENTRAL_AI_MODEL", DEFAULT_MODEL),
-        "mode": "independent_llm_agents" if os.getenv("GROQ_API_KEY", "").strip() else "not_configured",
+        "provider": providers[0]["name"] if len(providers) == 1 else ("Multi-provider" if providers else "Nenhum provedor"),
+        "configured": bool(providers),
+        "model": ", ".join("{}:{}".format(item["id"], item["model"]) for item in providers) or "não configurado",
+        "providers": providers,
+        "missing_requirements": registry["missing_requirements"],
+        "mode": "independent_llm_agents" if providers else "not_configured",
         "order_execution": "disabled",
-        "note": "A chave fica somente no ambiente do servidor; nunca a envie pelo navegador ou em mensagens.",
+        "note": "As credenciais permanecem somente no ambiente do servidor; cada provedor tem controle de concorrência isolado.",
     }
 
 
@@ -343,10 +351,12 @@ def _extract_response_text(data: Any) -> str:
 
 
 def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict] | None = None) -> dict:
+    provider = resolve_provider(role)
+    if provider is None:
+        return {"agent": role, "status": "indisponível", "model": "não configurado",
+                "finding": "Nenhum provedor de IA está configurado para esta função."}
+    model = provider_model(provider)
     api_key = os.getenv("GROQ_API_KEY", "").strip()
-    if not api_key:
-        raise AgentRuntimeUnavailable("GROQ_API_KEY não configurada no Render.")
-    model = os.getenv("CENTRAL_AI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     system = (
         "Você é um analista especializado de uma equipe de inteligência de mercado. "
         "Use somente os dados fornecidos. Não invente preços, notícias, indicadores, datas ou fontes. "
@@ -371,6 +381,11 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
     except ValueError as exc:
         return {"agent": role, "status": "indisponível", "model": model,
                 "finding": str(exc)}
+    if provider != "groq":
+        return call_compatible(provider, payload, role, model)
+    if not api_key:
+        return {"agent": role, "status": "indisponível", "model": model,
+                "finding": "GROQ_API_KEY não configurada no servidor."}
     request = Request(
         GROQ_CHAT_URL,
         data=payload,
@@ -545,7 +560,7 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any]) -> dict[str, Any]:
 def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     status = runtime_status()
     if not status["configured"]:
-        raise AgentRuntimeUnavailable("Configure uma chave gratuita Groq no Render para ativar os agentes de IA.")
+        raise AgentRuntimeUnavailable("Configure ao menos um provedor de IA gratuito no Render para ativar os agentes.")
     started_total = time.monotonic()
 
     group1_tasks = [
@@ -607,7 +622,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {
         "workflow": "central_hierarchical_multi_agent_review_v2",
         "mode": "two_groups_plus_general_manager_read_only",
-        "provider": "Groq",
+        "provider": status["provider"],
         "model": status["model"],
         "groups": [
             {"id": "market_intelligence", "name": "Grupo 1 • Inteligência de mercado",
@@ -637,9 +652,9 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
             "reason": "O Gerente-Geral consolida as seis análises; a aprovação humana continua obrigatória e nenhuma probabilidade é inventada.",
         },
         "limitations": [
-            "Os seis especialistas e o Gerente-Geral são chamadas com papéis diferentes ao mesmo modelo/provedor Groq; não são sete modelos independentes.",
+            "Cada papel pode ser roteado para um provedor/modelo distinto; a independência real depende das credenciais gratuitas configuradas e da disponibilidade de cada serviço.",
             "O Grupo 1 e o Grupo 2 têm três especialistas cada; o Gerente-Geral é a sétima chamada e a única camada de entrega executiva.",
-            "A concorrência efetiva permanece limitada globalmente a duas chamadas para reduzir pressão sobre a cota gratuita; cada grupo possui três integrantes, mas não necessariamente três chamadas simultâneas.",
+            "Cada grupo pode disparar até três chamadas em paralelo; cada provedor mantém seu próprio limitador para evitar que uma cota afete os demais.",
             "O histórico de paper trades é retrospectivo e dependente de amostra; não atualiza pesos do modelo nem comprova vantagem estatística.",
             "A disponibilidade e a cota gratuita dependem do provedor e podem mudar.",
             "Nenhum agente possui ferramentas para enviar ordens ou alterar configurações.",
