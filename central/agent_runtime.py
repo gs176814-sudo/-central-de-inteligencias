@@ -667,15 +667,16 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     elif unavailable_specialists:
         manager_plan["status"] = "sem_entrada"
         manager_plan["reason"] = "Proposta bloqueada: nem todos os seis especialistas concluíram a análise (" + ", ".join(unavailable_specialists) + ")."
-    if independent_validation.get("status") != "passed":
-        manager_plan["status"] = "sem_entrada"
-        manager_plan["reason"] = "Proposta bloqueada pela validação independente: " + independent_validation.get("status", "indisponível") + "."
-    elif reviewer_gate.get("status") != "clear":
-        manager_plan["status"] = "sem_entrada"
-        manager_plan["reason"] = reviewer_gate.get("reason", "Revisor Cético não liberou a proposta.")
-    elif synthesis_gate.get("status") != "clear":
-        manager_plan["status"] = "sem_entrada"
-        manager_plan["reason"] = synthesis_gate.get("reason", "Síntese contém divergência não resolvida.")
+    if manager.get("status") == "concluído" and not unavailable_specialists:
+        if independent_validation.get("status") != "passed":
+            manager_plan["status"] = "sem_entrada"
+            manager_plan["reason"] = "Proposta bloqueada pela validação independente: " + independent_validation.get("status", "indisponível") + "."
+        elif reviewer_gate.get("status") != "clear":
+            manager_plan["status"] = "sem_entrada"
+            manager_plan["reason"] = reviewer_gate.get("reason", "Revisor Cético não liberou a proposta.")
+        elif synthesis_gate.get("status") != "clear":
+            manager_plan["status"] = "sem_entrada"
+            manager_plan["reason"] = synthesis_gate.get("reason", "Síntese contém divergência não resolvida.")
     manager["trade_plan"] = manager_plan
 
     roles = group1 + group2 + [manager]
