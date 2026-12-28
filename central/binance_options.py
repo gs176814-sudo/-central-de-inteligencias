@@ -102,7 +102,8 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
         try:
             expiry_ms = int(item.get("expiryDate"))
             strike = _number(item.get("strikePrice"), "strikePrice", positive=True)
-        except (TypeError, ValueError, OptionsDataError):
+            expiry_at = datetime.fromtimestamp(expiry_ms / 1000, timezone.utc).isoformat()
+        except (TypeError, ValueError, OptionsDataError, OverflowError, OSError):
             continue
         if expiry_ms <= now_ms or item.get("side") not in {"CALL", "PUT"}:
             continue
@@ -111,7 +112,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             "side": item["side"],
             "strike_price": strike,
             "expiry_ms": expiry_ms,
-            "expiry_at": datetime.fromtimestamp(expiry_ms / 1000, timezone.utc).isoformat(),
+            "expiry_at": expiry_at,
             "underlying": underlying,
             "unit": item.get("unit"),
             "contract_type": item.get("contractType"),
