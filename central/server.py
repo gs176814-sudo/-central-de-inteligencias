@@ -1102,7 +1102,7 @@ def system_diagnostics(_: str = Depends(require_ceo)) -> dict[str, str]:
 
 @app.get("/api/market/analysis")
 def market_analysis(
-    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
     _: str = Depends(require_ceo),
