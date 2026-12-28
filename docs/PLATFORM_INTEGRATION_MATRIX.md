@@ -11,6 +11,7 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 |---|---|---|
 | Binance Spot — dados públicos | Implementado | Cotações e candles públicos; validar frescor e consistência |
 | Binance USD-M Futures — mark price, funding e open interest | Implementado em modo somente leitura | Snapshot público de mark/index basis, funding e open interest; não equivale a liquidez Spot nem revela exposição de conta |
+| Binance Options — cadeia, mark price, IV e Greeks | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; não calcula payoff nem envia ordens |
 | Binance Spot — conta privada | Bloqueado por HTTP 451 | Não contornar; confirmar elegibilidade com suporte oficial |
 | MetaTrader 5 | API oficial documentada; integração ainda não implementada | Ponte local Windows, somente leitura, conectada ao terminal MT5 |
 | IQ Option | API pública oficial para desenvolvedores não localizada nesta revisão | Sinais externos para execução manual; solicitar confirmação escrita ao suporte |
