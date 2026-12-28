@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book, validate_request
 from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
-from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback
+from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback, summarize_forecast_feedback
 from central.forecast_journal import build_market_forecast
 from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons
 from central.binance_futures import FuturesDataError, fetch_futures_context
@@ -1347,6 +1347,17 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             snapshot["paper_trade_feedback"] = {
                 "status": "unavailable", "symbol": symbol, "interval": interval,
                 "sample_size": 0, "warning": "Histórico de operações simuladas indisponível nesta consulta.",
+            }
+        try:
+            snapshot["historical_forecast_feedback"] = summarize_forecast_feedback(
+                configured_store().list_market_forecasts(limit=500),
+                symbol, interval, snapshot.get("source")
+            )
+        except (RuntimeError, ValueError, TypeError):
+            snapshot["historical_forecast_feedback"] = {
+                "status": "unavailable", "symbol": symbol, "interval": interval,
+                "forecast_count": 0,
+                "warning": "Memória histórica de previsões indisponível nesta consulta.",
             }
         review = generate_multi_agent_review(snapshot)
         review["market_data_source"] = data_source

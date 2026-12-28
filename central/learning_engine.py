@@ -187,3 +187,95 @@ def summarize_trade_feedback(
         "recent_examples": examples,
     }
 
+
+
+def summarize_forecast_feedback(
+    forecasts: list[dict[str, Any]],
+    symbol: str | None = None,
+    interval: str | None = None,
+    source: str | None = None,
+) -> dict[str, Any]:
+    """Summarize evaluated forecast outcomes as descriptive, non-probabilistic memory."""
+    normalized_symbol = str(symbol).strip().upper() if symbol else None
+    normalized_interval = str(interval).strip() if interval else None
+    normalized_source = str(source).strip() if source else None
+    matched = []
+    for item in forecasts:
+        if item.get("kind") != "market_forecast":
+            continue
+        if normalized_symbol and str(item.get("symbol", "")).upper() != normalized_symbol:
+            continue
+        if normalized_interval and str(item.get("interval", "")) != normalized_interval:
+            continue
+        if normalized_source and str(item.get("source", "")) != normalized_source:
+            continue
+        matched.append(item)
+    matched.sort(key=lambda item: str(item.get("created_at") or item.get("observed_at") or ""))
+
+    by_horizon: dict[str, dict[str, Any]] = {}
+    all_examples = []
+    any_evaluated = False
+    for horizon in ("1h", "4h", "12h", "24h"):
+        outcomes = []
+        for forecast in matched:
+            evaluation = (forecast.get("evaluation") or {}).get(horizon) or {}
+            if evaluation.get("status") != "evaluated":
+                continue
+            correct = evaluation.get("direction_correct")
+            if not isinstance(correct, bool):
+                continue
+            outcomes.append((forecast, evaluation, correct))
+        count = len(outcomes)
+        correct_count = sum(1 for _, _, correct in outcomes if correct)
+        any_evaluated = any_evaluated or bool(count)
+        directional_returns = [
+            float(evaluation["directional_return_pct"])
+            for _, evaluation, _ in outcomes
+            if isinstance(evaluation.get("directional_return_pct"), (int, float))
+            and math.isfinite(float(evaluation["directional_return_pct"]))
+        ]
+        by_horizon[horizon] = {
+            "evaluated": count,
+            "correct": correct_count,
+            "incorrect": count - correct_count,
+            "directional_accuracy_pct": round(correct_count / count * 100, 2) if count else None,
+            "average_directional_return_pct": (
+                round(sum(directional_returns) / len(directional_returns), 6)
+                if directional_returns else None
+            ),
+            "sample_quality": "insufficient" if count < 30 else "descriptive_only",
+            "warning": (
+                "Amostra insuficiente; não inferir vantagem estatística nem probabilidade futura."
+                if count < 30 else
+                "Precisão histórica descritiva; não é probabilidade calibrada nem prova de vantagem futura."
+            ),
+        }
+        for forecast, evaluation, correct in outcomes[-5:]:
+            all_examples.append({
+                "created_at": str(forecast.get("created_at") or forecast.get("observed_at") or "")[:32],
+                "symbol": forecast.get("symbol"),
+                "interval": forecast.get("interval"),
+                "source": forecast.get("source"),
+                "horizon": horizon,
+                "direction": (forecast.get("decision") or {}).get("direction"),
+                "reference_price": forecast.get("reference_price"),
+                "observed_price": evaluation.get("observed_price"),
+                "direction_correct": correct,
+                "directional_return_pct": evaluation.get("directional_return_pct"),
+            })
+
+    all_examples.sort(key=lambda item: item.get("created_at", ""))
+    return {
+        "status": "available" if any_evaluated else "no_matching_evaluated_forecasts",
+        "symbol": normalized_symbol,
+        "interval": normalized_interval,
+        "source": normalized_source,
+        "forecast_count": len(matched),
+        "evaluated_outcomes": sum(item["evaluated"] for item in by_horizon.values()),
+        "by_horizon": by_horizon,
+        "recent_examples": all_examples[-8:],
+        "warning": (
+            "Memória retrospectiva descritiva. Amostras pequenas não demonstram vantagem estatística; "
+            "não converter acurácia histórica em probabilidade de acerto futura."
+        ),
+    }

@@ -196,6 +196,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertIn("tick_volume", snapshot["volume_source"])
         self.assertEqual(snapshot["liquidity_status"], "partial")
         self.assertEqual(snapshot["mt5_context"]["status"], "available")
+        self.assertEqual(snapshot["historical_forecast_feedback"]["status"], "no_matching_evaluated_forecasts")
         self.assertEqual(snapshot["futures_context"]["status"], "unavailable")
         self.assertEqual(review["market_data_source"], "MetaTrader5")
 
