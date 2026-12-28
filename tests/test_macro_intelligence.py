@@ -18,6 +18,16 @@ class MacroIntelligenceTests(unittest.TestCase):
         result = fetch_sgs_series(432)
         self.assertEqual(result[-1]["value"], 15.0)
 
+    @patch("central.macro_intelligence.urlopen")
+    def test_rejects_future_sgs_observation(self, mocked):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return b'[{"data":"31/12/2099","valor":"15.00"},{"data":"01/01/2100","valor":"15.00"}]'
+        mocked.return_value = Response()
+        with self.assertRaises(MacroDataError):
+            fetch_sgs_series(432)
+
     def test_rejects_unknown_series(self):
         with self.assertRaises(ValueError):
             fetch_sgs_series(99999)
