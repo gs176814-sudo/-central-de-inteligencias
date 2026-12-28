@@ -15,6 +15,18 @@ Em 28/12/2026, o CEO executou uma análise autenticada de BTCUSDT no intervalo 1
 
 Esta etapa não precisa ser repetida para provar a correção do Gerente-Geral. O teste comprova a execução do fluxo, não acurácia preditiva ou rentabilidade.
 
+## Chat do Gerente-Geral — PR #98 integrada; deploy em validação
+
+A PR #98 adicionou o chat persistente ao painel inicial. Após o deploy ficar ativo:
+- O CEO acessa o painel e autentica com a sessão já existente.
+- O chat aparece na primeira tela, acima dos indicadores executivos.
+- As conversas ficam persistidas em tabela própria e são identificadas por conversa.
+- O provedor/modelo efetivo aparece na interface.
+- O chat usa a API configurada no servidor (papel Gerente-Geral, atualmente roteado conforme a política de provedores); não utiliza automaticamente a assinatura ChatGPT do CEO.
+- A versão inicial é conversacional e não possui ferramentas para alterar GitHub, Render, Neon ou corretoras. Não executa ordens.
+
+**Validação manual final do CEO:** após o deploy, abrir o painel, conectar a sessão e enviar uma mensagem simples. Essa etapa depende da sessão autenticada do CEO; o desenvolvimento e os testes automatizados não dependem dela.
+
 ## Ações reservadas para a etapa final
 
 | Módulo | Ação necessária do CEO | Quando será necessário |
