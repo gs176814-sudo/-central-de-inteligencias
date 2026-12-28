@@ -76,7 +76,7 @@ Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, m
 O serviço web usa Dockerfile.central e requirements-central.txt. Os testes automatizados são executados pelo GitHub Actions com Python 3.12:
 
 ```bash
-python -m pip install -r requirements-central.txt "httpx>=0.27.0" "python-telegram-bot>=21.0" "pymysql>=1.1.0" "ccxt>=4.4.0"
+python -m pip install -r requirements.txt -r requirements-central.txt "httpx>=0.27.0"
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
