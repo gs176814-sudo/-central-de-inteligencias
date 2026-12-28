@@ -40,12 +40,12 @@ def _fetch_json(url: str) -> Any:
         ) from exc
 
 
-def _finite_number(value: Any, label: str, *, positive: bool = False) -> float:
+def _finite_number(value: Any, label: str, *, positive: bool = False, nonnegative: bool = False) -> float:
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
         raise FuturesDataError(f"Campo inválido na fonte de futuros: {label}.") from exc
-    if not math.isfinite(number) or (positive and number <= 0):
+    if not math.isfinite(number) or (positive and number <= 0) or (nonnegative and number < 0):
         raise FuturesDataError(f"Valor fora do intervalo válido na fonte de futuros: {label}.")
     return number
 
@@ -90,22 +90,46 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
     open_interest = notional = None
     funding_bias = None
 
+    if mark_data is not None and not isinstance(mark_data, dict):
+        errors.append("Resposta inválida do endpoint mark/funding.")
+        mark_data = None
+    if oi_data is not None and not isinstance(oi_data, dict):
+        errors.append("Resposta inválida do endpoint open interest.")
+        oi_data = None
+
     if isinstance(mark_data, dict):
-        mark_price = _finite_number(mark_data.get("markPrice"), "markPrice", positive=True)
-        index_price = _finite_number(mark_data.get("indexPrice"), "indexPrice", positive=True)
-        funding_rate = _finite_number(mark_data.get("lastFundingRate"), "lastFundingRate")
-        next_funding_at = _iso_ms(mark_data.get("nextFundingTime"), "nextFundingTime")
-        mark_data_at = _iso_ms(mark_data.get("time"), "time")
-        if funding_rate > 1e-8:
-            funding_bias = "longs_pay_shorts"
-        elif funding_rate < -1e-8:
-            funding_bias = "shorts_pay_longs"
-        else:
-            funding_bias = "near_zero"
+        try:
+            if mark_data.get("symbol") != symbol:
+                raise FuturesDataError("Símbolo divergente na resposta mark/funding.")
+            mark_price = _finite_number(mark_data.get("markPrice"), "markPrice", positive=True)
+            index_price = _finite_number(mark_data.get("indexPrice"), "indexPrice", positive=True)
+            funding_rate = _finite_number(mark_data.get("lastFundingRate"), "lastFundingRate")
+            next_funding_at = _iso_ms(mark_data.get("nextFundingTime"), "nextFundingTime")
+            mark_data_at = _iso_ms(mark_data.get("time"), "time")
+            if funding_rate > 1e-8:
+                funding_bias = "longs_pay_shorts"
+            elif funding_rate < -1e-8:
+                funding_bias = "shorts_pay_longs"
+            else:
+                funding_bias = "near_zero"
+        except FuturesDataError as exc:
+            errors.append(str(exc))
+            mark_data = None
+            mark_price = index_price = funding_rate = None
+            next_funding_at = mark_data_at = funding_bias = None
 
     if isinstance(oi_data, dict):
-        open_interest = _finite_number(oi_data.get("openInterest"), "openInterest")
-        oi_data_at = _iso_ms(oi_data.get("time"), "time")
+        try:
+            if oi_data.get("symbol") != symbol:
+                raise FuturesDataError("Símbolo divergente na resposta open interest.")
+            open_interest = _finite_number(
+                oi_data.get("openInterest"), "openInterest", nonnegative=True
+            )
+            oi_data_at = _iso_ms(oi_data.get("time"), "time")
+        except FuturesDataError as exc:
+            errors.append(str(exc))
+            oi_data = None
+            open_interest = oi_data_at = None
 
     basis_pct = (
         (mark_price / index_price - 1.0) * 100.0
