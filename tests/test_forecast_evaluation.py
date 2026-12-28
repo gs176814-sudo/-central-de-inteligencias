@@ -87,6 +87,12 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(result["evaluation"]["4h"]["status"], "unavailable")
         self.assertEqual(result["evaluation_status"], "partial")
 
+    def test_missing_horizon_state_is_treated_as_pending(self):
+        record = forecast()
+        record["evaluation"].pop("1h")
+        now = datetime(2026, 12, 27, 13, 6, 30, tzinfo=timezone.utc)
+        self.assertEqual(matured_pending_horizons(record, now), ["1h"])
+
     def test_evaluator_does_not_fetch_before_any_horizon_matures(self):
         record = forecast()
         now = datetime.fromisoformat(record["observed_at"]) + timedelta(minutes=30)
