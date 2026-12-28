@@ -1975,6 +1975,63 @@ def receive_mt5_snapshot(payload: dict[str, Any], request: Request) -> dict[str,
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/api/market/import/csv")
+def import_manual_market_csv(
+    payload: dict[str, Any], _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Import broker-exported candles; never authenticates to or controls the broker."""
+    try:
+        clean = parse_manual_market_csv(payload)
+        if not _manual_snapshot_fresh(clean):
+            raise ValueError("CSV histórico ou desatualizado: atualize os candles mais recentes antes de importar.")
+        saved = configured_store().save_manual_market_snapshot(clean)
+        duration = MT5_TIMEFRAME_SECONDS[saved["timeframe"]]
+        latest_close = int(saved["rates"][-1]["time"]) + duration
+        return {
+            "status": "imported", "venue": saved["venue"],
+            "source": saved["source"], "symbol": saved["symbol"],
+            "timeframe": saved["timeframe"], "bars": len(saved["rates"]),
+            "latest_bar_close_time": datetime.fromtimestamp(
+                latest_close, timezone.utc
+            ).isoformat(),
+            "fresh_for_analysis": _manual_snapshot_fresh(saved),
+            "execution": "disabled",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/market/manual/snapshots")
+def list_manual_market_snapshots(
+    symbol: str | None = Query(default=None, max_length=32),
+    timeframe: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    if symbol and not MT5_SYMBOL_PATTERN.fullmatch(symbol.strip().upper()):
+        raise HTTPException(status_code=422, detail="Símbolo inválido.")
+    timeframe = timeframe.strip().lower() if timeframe else None
+    if timeframe and timeframe not in MT5_TIMEFRAME_SECONDS:
+        raise HTTPException(status_code=422, detail="Timeframe não suportado.")
+    store = configured_store()
+    items = store.list_manual_market_snapshots(
+        symbol.strip().upper() if symbol else None, timeframe, limit
+    )
+    for item in items:
+        data = store.get_manual_market_snapshot(
+            item["venue"], item["symbol"], item["timeframe"]
+        )
+        item["fresh_for_analysis"] = bool(data and _manual_snapshot_fresh(data))
+        item["latest_bar_close_time"] = (
+            datetime.fromtimestamp(
+                int(data["rates"][-1]["time"]) + MT5_TIMEFRAME_SECONDS[data["timeframe"]],
+                timezone.utc,
+            ).isoformat()
+            if data and data.get("rates") else None
+        )
+    return {"items": items, "execution": "disabled"}
+
+
 @app.get("/api/market/mt5/latest")
 def latest_mt5_snapshot(
     symbol: str = Query(min_length=1, max_length=32),
