@@ -127,6 +127,12 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch.assert_called_once()
         backtest.assert_called_once()
 
+    @patch("central.server.fetch_futures_context", return_value={
+        "status": "available", "symbol": "BTCUSDT",
+        "market": "Binance USD-M Futures", "mark_price": 100.2,
+        "index_price": 100.0, "last_funding_rate": 0.0001,
+        "open_interest_contracts": 10.0, "limitations": [],
+    })
     @patch("central.server.generate_multi_agent_review", return_value={
         "workflow": "independent_llm_multi_agent_review_v1",
         "provider": "Groq", "model": "test-model",
@@ -155,7 +161,7 @@ class MarketApiRouteTests(unittest.TestCase):
     @patch("central.server.analyze_klines", return_value=market_snapshot())
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     def test_llm_agent_route_passes_public_context_and_keeps_execution_disabled(
-        self, fetch, analyze, order_book, analyze_book, macro, news, status, review
+        self, fetch, analyze, order_book, analyze_book, macro, news, status, review, futures
     ):
         response = self.client.get(
             "/api/market/agents?symbol=BTCUSDT&interval=1h&limit=100",
@@ -166,6 +172,8 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(payload["provider"], "Groq")
         self.assertEqual(payload["decision"]["order_execution"], "disabled")
         self.assertIn("reference_time_gap_seconds", review.call_args.args[0]["liquidity"])
+        self.assertEqual(review.call_args.args[0]["futures_context"]["market"], "Binance USD-M Futures")
+        futures.assert_called_once_with("BTCUSDT")
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
@@ -261,6 +269,18 @@ class MarketApiRouteTests(unittest.TestCase):
     def test_forecast_evaluation_route_requires_ceo_authentication(self):
         response = self.client.post("/api/market/forecasts/evaluate")
         self.assertEqual(response.status_code, 401)
+
+    @patch("central.server.fetch_futures_context", return_value={
+        "status": "available", "symbol": "BTCUSDT", "market": "Binance USD-M Futures",
+        "mark_price": 100.2, "index_price": 100.0, "last_funding_rate": 0.0001,
+        "open_interest_contracts": 10.0, "limitations": [], "execution": "disabled",
+    })
+    def test_futures_context_route_is_public_data_only_and_authenticated(self, fetch):
+        response = self.client.get("/api/market/futures?symbol=BTCUSDT", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market"], "Binance USD-M Futures")
+        self.assertEqual(response.json()["execution"], "disabled")
+        fetch.assert_called_once_with("BTCUSDT")
 
     def test_market_forecast_history_requires_ceo_authentication(self):
         response = self.client.get("/api/market/forecasts")
