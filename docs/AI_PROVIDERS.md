@@ -28,7 +28,6 @@ Os limites podem mudar e alguns dependem do projeto, conta, modelo e região. A 
 | Groq | `GROQ_API_KEY` | Já integrado. Limites por modelo/organização; consultar console. |
 | Gemini API | `GEMINI_API_KEY` | RPM, TPM e RPD variam por modelo e projeto; conferir AI Studio. |
 | SambaNova Cloud | `SAMBANOVA_API_KEY` | Plano Free observado: 20 RPM, 20 RPD e 200.000 TPD para modelos elegíveis; modelos em Preview podem mudar ou ser retirados. |
-| 
 | OpenRouter | `OPENROUTER_API_KEY` | Fallback apenas. Variantes gratuitas: limite observado de 20 RPM e 50 RPD em contas sem compras elegíveis; tentativas com falha podem contar. Usar somente modelos/rotas gratuitas. |
 
 ### Painéis oficiais
