@@ -297,6 +297,15 @@ class AgentRuntimeTests(unittest.TestCase):
                     self.assertEqual(result["provider"], "OpenRouter (fallback)")
                     fallback.assert_called_once()
 
+    @patch("central.ai_providers.urlopen")
+    def test_sambanova_payment_required_is_openrouter_fallback_eligible(self, mocked):
+        from central.ai_providers import call_compatible
+        mocked.side_effect = HTTPError("https://api.sambanova.ai/v1/chat/completions", 402, "Payment Required", {}, None)
+        with patch.dict(os.environ, {"SAMBANOVA_API_KEY": "test-sambanova"}):
+            result = call_compatible("sambanova", json.dumps({"messages": [{"role": "user", "content": "OK"}]}).encode(), "Gestão de Risco", "Meta-Llama-3.3-70B-Instruct")
+        self.assertEqual(result["status"], "indisponível")
+        self.assertTrue(result["fallback_eligible"])
+
     def test_gemini_default_uses_current_flash_lite_model(self):
         from central.ai_providers import PROVIDERS
         self.assertEqual(PROVIDERS["gemini"]["default_model"], "gemini-3.5-flash-lite")
