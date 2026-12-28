@@ -1238,6 +1238,8 @@ def market_analysis(
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
+        elif str(data_source).startswith("Manual CSV:"):
+            _attach_manual_context(snapshot, mt5_data)
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
@@ -1432,7 +1434,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["futures_context"] = fetch_futures_context(symbol)
             else:
-                raise FuturesDataError("Contexto Futures Binance não se aplica à fonte MT5.")
+                raise FuturesDataError("Contexto Futures Binance não se aplica a esta fonte de mercado.")
         except (FuturesDataError, ValueError) as exc:
             snapshot["futures_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1443,7 +1445,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["options_context"] = fetch_options_context(symbol)
             else:
-                raise OptionsDataError("Contexto Options Binance não se aplica à fonte MT5.")
+                raise OptionsDataError("Contexto Options Binance não se aplica a esta fonte de mercado.")
         except (OptionsDataError, ValueError) as exc:
             snapshot["options_context"] = {
                 "status": "unavailable", "underlying": symbol,
@@ -1454,7 +1456,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["margin_context"] = fetch_margin_context(symbol)
             else:
-                raise MarginDataError("Contexto Margin Binance não se aplica à fonte MT5.")
+                raise MarginDataError("Contexto Margin Binance não se aplica a esta fonte de mercado.")
         except (MarginDataError, ValueError) as exc:
             snapshot["margin_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1482,6 +1484,30 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "warning": "Memória histórica de previsões indisponível nesta consulta.",
             }
         review = generate_multi_agent_review(snapshot)
+        if data_source.startswith("Manual CSV:") and mt5_data.get("venue") in {"IQ Option", "Quotex"}:
+            policy_reason = (
+                "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
+                "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+            )
+            blocked_plan = {
+                "status": "sem_entrada", "direction": None, "entry": None,
+                "stop_loss": None, "take_profit": None, "risk_reward": None,
+                "reason": policy_reason,
+                "invalidation": "Habilitar somente após modelar payout, expiração, liquidação e validação do feed da plataforma.",
+            }
+            manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+            manager["trade_plan"] = blocked_plan
+            manager["policy_note"] = policy_reason
+            review["manager"] = manager
+            original_report = str(review.get("manager_report") or manager.get("finding") or "")
+            review["manager_report"] = (
+                original_report + "\\n\\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
+            ).strip()
+            review["trade_plan"] = blocked_plan
+            review["binary_options_policy"] = {
+                "mode": "directional_context_only", "trade_proposal_allowed": False,
+                "reason": policy_reason,
+            }
         review["market_data_source"] = data_source
         return snapshot, review
     except AgentRuntimeUnavailable as exc:
@@ -1579,6 +1605,21 @@ def evaluate_market_forecasts(
                 candles = _mt5_rates_to_klines(mt5_data)
                 evaluated = apply_forecast_evaluation(
                     item, candles, source_label="MetaTrader 5 closed candle"
+                )
+            elif str(item.get("source", "")).startswith("Manual CSV:"):
+                venue = str(item.get("source", "")).split(":", 1)[1].strip()
+                manual_data = store.get_manual_market_snapshot(
+                    venue, item.get("symbol", ""), item.get("interval", "")
+                )
+                if not manual_data:
+                    errors.append({
+                        "symbol": str(item.get("symbol", ""))[:20],
+                        "detail": "Snapshot CSV histórico não está disponível para avaliar este horizonte.",
+                    })
+                    continue
+                candles = _mt5_rates_to_klines(manual_data)
+                evaluated = apply_forecast_evaluation(
+                    item, candles, source_label="Manual CSV closed candle (" + venue + ")"
                 )
             else:
                 evaluated = evaluate_market_forecast(item)
