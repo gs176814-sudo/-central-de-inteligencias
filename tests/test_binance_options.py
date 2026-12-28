@@ -74,6 +74,7 @@ class BinanceOptionsContextTests(unittest.TestCase):
         self.assertTrue(all(item["mark_status"] == "available" for item in result["contracts"]))
         self.assertAlmostEqual(result["contracts"][0]["mark_iv_pct"], 50.0)
         self.assertAlmostEqual(result["contracts"][0]["bid_iv_pct"], 45.0)
+        self.assertAlmostEqual(result["contracts"][0]["ask_iv_pct"], 55.0)
         self.assertIn("delta", result["contracts"][0])
         self.assertEqual(result["execution"], "disabled")
 
