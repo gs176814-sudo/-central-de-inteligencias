@@ -76,6 +76,17 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
         self.assertEqual(result["evaluation_status"], "pending")
 
+    def test_mixed_evaluated_and_unavailable_horizons_are_partial(self):
+        record = forecast()
+        observed = datetime.fromisoformat(record["observed_at"])
+        target = observed + timedelta(hours=1)
+        close_ms = int((target + timedelta(minutes=5)).timestamp() * 1000)
+        now = observed + timedelta(hours=25)
+        result = apply_forecast_evaluation(record, [candle(close_ms, 103.0)], now)
+        self.assertEqual(result["evaluation"]["1h"]["status"], "evaluated")
+        self.assertEqual(result["evaluation"]["4h"]["status"], "unavailable")
+        self.assertEqual(result["evaluation_status"], "partial")
+
     def test_evaluator_does_not_fetch_before_any_horizon_matures(self):
         record = forecast()
         now = datetime.fromisoformat(record["observed_at"]) + timedelta(minutes=30)
