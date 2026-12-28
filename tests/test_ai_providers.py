@@ -97,7 +97,7 @@ class AIProviderRegistryTests(unittest.TestCase):
         self.assertEqual(_response_text({"choices":[{"message":{"content":"  conclusão  "}}]}), "conclusão")
         self.assertEqual(_response_text({"choices":[{"message":{"content":[
             {"type":"text","text":"Parte 1"},{"type":"output_text","text":"Parte 2"}
-        ]}}]}), "Parte 1 Parte 2)
+        ]}}]}), "Parte 1 Parte 2")
 
     def test_response_text_ignores_reasoning_without_final_answer(self):
         payload = {"choices":[{"message":{"content":None,"reasoning":"conteúdo interno"},"finish_reason":"length"}]}
