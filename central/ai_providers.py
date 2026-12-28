@@ -141,6 +141,9 @@ def _response_text(data: Any) -> str:
     choice = choices[0]
     message = choice.get("message")
     if not isinstance(message, dict):
+        legacy_text = choice.get("text")
+        if isinstance(legacy_text, str) and legacy_text.strip():
+            return legacy_text.strip()
         raise ValueError("resposta sem message válida")
     content = message.get("content")
     if isinstance(content, str):
