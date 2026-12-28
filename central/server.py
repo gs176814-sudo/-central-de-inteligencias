@@ -1850,6 +1850,7 @@ def parse_manual_market_csv(payload: dict[str, Any]) -> dict[str, Any]:
 
     rates = []
     previous_time = 0
+    duration = MT5_TIMEFRAME_SECONDS[timeframe]
     for row in reader:
         if not row or not any(str(value or "").strip() for value in row.values()):
             continue
@@ -1876,7 +1877,9 @@ def parse_manual_market_csv(payload: dict[str, Any]) -> dict[str, Any]:
             )
             volume = numeric["volume"]
             values = (opened, high, low, close, volume, real_volume)
-            if (candle_time <= previous_time or not all(math.isfinite(value) for value in values)
+            interval_gap = candle_time - previous_time if previous_time else duration
+            if (candle_time <= previous_time or interval_gap < duration or interval_gap % duration != 0
+                    or not all(math.isfinite(value) for value in values)
                     or min(opened, high, low, close) <= 0
                     or high < max(opened, close, low) or low > min(opened, close, high)
                     or volume < 0 or spread < 0 or real_volume < 0):
