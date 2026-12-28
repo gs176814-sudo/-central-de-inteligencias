@@ -62,7 +62,7 @@ class ManualMarketDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timestamps fora de ordem"):
             parse_manual_market_csv({
                 "venue": "Other", "symbol": "EURUSD",
-                "timeframe": "1h", "csv_text": "\\n".join(lines),
+                "timeframe": "1h", "csv_text": "\n".join(lines),
             })
 
     def test_rejects_too_few_rows_and_invalid_timestamp_timezone(self):
