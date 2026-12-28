@@ -135,6 +135,7 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             "available_sources": news.get("available_sources", 0) if isinstance(news, dict) else 0,
             "items": compact_news,
         },
+        "paper_trade_feedback": snapshot.get("paper_trade_feedback") or {"status": "not_provided"},
         "limitations": [_short(x, 180) for x in (snapshot.get("limitations") or [])[:4]],
     }
 
