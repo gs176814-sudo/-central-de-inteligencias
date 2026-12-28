@@ -14,6 +14,12 @@ def snapshot():
         "levels": {"support_20": 95.0, "resistance_20": 105.0},
         "liquidity_status": "available",
         "liquidity": {"spread_bps": 1.2},
+        "calculation_audit": {
+            "method": "RSI14 Wilder",
+            "rsi14_close_values": [98.0, 99.0, 100.0],
+            "rsi14_gains": [1.0, 1.0],
+            "rsi14_losses": [0.0, 0.0],
+        },
     }
 
 
@@ -50,6 +56,7 @@ class ForecastJournalTests(unittest.TestCase):
         self.assertEqual(record["decision"]["direction"], "long")
         self.assertEqual(record["decision"]["risk_reward"], 2.0)
         self.assertEqual(record["reference_price"], 100.0)
+        self.assertIn("Wilder", record["calculation_audit"]["method"])
         self.assertEqual(record["specialists_total"], 6)
         self.assertEqual(record["specialists_completed"], 6)
         self.assertEqual(record["evaluation_status"], "pending")
