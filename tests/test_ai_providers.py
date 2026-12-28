@@ -5,7 +5,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from central.ai_providers import (
-    call_compatible, configured_provider_names, provider_status, resolve_provider, provider_model,
+    call_compatible, configured_provider_names, provider_status, resolve_provider, provider_model, _response_text,
 )
 
 
@@ -93,6 +93,24 @@ class AIProviderRegistryTests(unittest.TestCase):
         self.assertNotIn("include_reasoning", sent)
         self.assertEqual(result["rate_limits"]["x-ratelimit-remaining-requests"], "7")
 
+    def test_response_text_accepts_plain_string_and_text_parts(self):
+        self.assertEqual(_response_text({"choices":[{"message":{"content":"  conclusão  "}}]}), "conclusão")
+        self.assertEqual(_response_text({"choices":[{"message":{"content":[
+            {"type":"text","text":"Parte 1"},{"type":"output_text","text":"Parte 2"}
+        ]}}]}), "Parte 1\\nParte 2")
+
+    def test_response_text_ignores_reasoning_without_final_answer(self):
+        payload = {"choices":[{"message":{"content":None,"reasoning":"conteúdo interno"},"finish_reason":"length"}]}
+        with self.assertRaisesRegex(ValueError, "texto final ausente"):
+            _response_text(payload)
+
+    def test_response_text_rejects_non_text_content_parts(self):
+        payload = {"choices":[{"message":{"content":[{"type":"image","text":"não usar"}]}}]}
+        with self.assertRaisesRegex(ValueError, "texto final ausente"):
+            _response_text(payload)
+
+    def test_response_text_accepts_legacy_choice_text(self):
+        self.assertEqual(_response_text({"choices":[{"text":"resposta legada"}]}), "resposta legada")
 
 if __name__ == "__main__":
     unittest.main()
