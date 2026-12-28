@@ -65,6 +65,9 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Requisições restantes:", self.html)
         self.assertIn("Tokens restantes:", self.html)
         self.assertIn("Os pareceres individuais permanecem internos", self.html)
+        self.assertIn("fallback_from", self.html)
+        self.assertIn("fallback_attempt", self.html)
+        self.assertIn("fallback_reason", self.html)
 
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
