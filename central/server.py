@@ -832,7 +832,7 @@ class CentralStore:
         with self.session() as db:
             existing = db.execute(
                 "SELECT data, created_at, updated_at FROM mt5_market_snapshots "
-                "WHERE symbol = ? AND timeframe = ?", (symbol, timeframe)
+                "WHERE UPPER(symbol) = UPPER(?) AND timeframe = ?", (symbol, timeframe)
             ).fetchone()
             created_at = existing["created_at"] if existing else now
             should_audit = existing is None
