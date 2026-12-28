@@ -28,7 +28,7 @@ from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback
 from central.forecast_journal import build_market_forecast
-from central.forecast_evaluation import evaluate_market_forecast, matured_pending_horizons
+from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
 from central.binance_margin import MarginDataError, fetch_margin_context
@@ -1448,7 +1448,20 @@ def evaluate_market_forecasts(
             errors.append({"symbol": str(item.get("symbol", ""))[:20], "detail": str(exc)[:200]})
     for item in eligible[:limit]:
         try:
-            evaluated = evaluate_market_forecast(item)
+            if item.get("source") == "MetaTrader5 local bridge":
+                mt5_data = store.get_mt5_snapshot(item.get("symbol", ""), item.get("interval", ""))
+                if not mt5_data:
+                    errors.append({
+                        "symbol": str(item.get("symbol", ""))[:20],
+                        "detail": "Snapshot histórico MT5 ainda não está disponível para avaliar este horizonte.",
+                    })
+                    continue
+                candles = _mt5_rates_to_klines(mt5_data)
+                evaluated = apply_forecast_evaluation(
+                    item, candles, source_label="MetaTrader 5 closed candle"
+                )
+            else:
+                evaluated = evaluate_market_forecast(item)
             checked_count += 1
             if evaluated != item:
                 payload = {
@@ -1540,7 +1553,8 @@ def _mt5_rates_to_klines(snapshot: dict[str, Any]) -> list[list]:
 def _mt5_snapshot_fresh(snapshot: dict[str, Any], max_age_seconds: int = 300) -> bool:
     try:
         collected = datetime.fromisoformat(snapshot["collected_at"].replace("Z", "+00:00"))
-        return (datetime.now(timezone.utc) - collected).total_seconds() <= max_age_seconds
+        age = (datetime.now(timezone.utc) - collected).total_seconds()
+        return -300 <= age <= max_age_seconds
     except (KeyError, TypeError, ValueError):
         return False
 
