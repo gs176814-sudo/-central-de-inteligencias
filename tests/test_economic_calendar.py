@@ -42,6 +42,14 @@ class EconomicCalendarTests(unittest.TestCase):
         self.assertEqual(classify_bls_impact("Productivity and Costs"), "medium")
         self.assertEqual(classify_bls_impact("Regional wage data"), "low")
 
+    def test_policy_meetings_are_all_day_and_each_fomc_has_a_decision(self):
+        events = official_policy_events()
+        meetings = [x for x in events if x["id"].endswith("-meeting")]
+        fed_decisions = [x for x in events if x["id"].startswith("fed-fomc-") and x["id"].endswith("-decision")]
+        self.assertTrue(all(x["all_day"] for x in meetings))
+        self.assertEqual(len(fed_decisions), 8)
+        self.assertTrue(all(not x["all_day"] for x in fed_decisions))
+
     def test_policy_events_have_sources_and_ids(self):
         events = official_policy_events()
         self.assertTrue(events)
