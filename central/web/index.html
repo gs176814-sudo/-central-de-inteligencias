@@ -826,6 +826,8 @@ async function review(){
    ? 'PROPOSTA ANALÍTICA — '+String(plan.direction||'').toUpperCase()+' • Entrada '+plan.entry+' • Stop '+plan.stop_loss+' • Alvo '+plan.take_profit+' • R:R '+plan.risk_reward+'. Ainda não foi aprovada nem aberta como paper trade.'
    : 'SEM ENTRADA — '+(plan.reason||'As condições não passaram pelos gates de validação.');
   results.append(card('Decisão do Gerente-Geral',summary));
+  const objective=$('guidedObjective').selectedOptions[0]?.textContent||'Análise completa';
+  results.append(card('Objetivo solicitado',objective+' • Toda proposta permanece sujeita à revisão do CEO; nenhuma ordem real é enviada.'));
   results.append(card('Relatório consolidado',data.manager_report||'Relatório não retornado.'));
   const roles=Array.isArray(data.roles)?data.roles:[];
   roles.forEach(agent=>results.append(card((agent.agent||'Agente')+' • '+(agent.status||'sem estado'),agent.finding||'Sem parecer disponível.')));
@@ -846,7 +848,7 @@ async function review(){
      }else results.append(card('Proposta rejeitada','Decisão registrada pelo CEO. Nenhuma operação foi criada.'));
      status.textContent=decision.note||'Decisão registrada. Execução externa permanece desativada.';
      await loadProposalDashboard();
-    }catch(e){status.textContent='Decisão não aplicada: '+e.message+' A proposta não foi aprovada.';yes.disabled=false;no.disabled=false;}
+    }catch(e){status.textContent='Decisão não aplicada: '+e.message+' A proposta não foi aprovada.';yes.disabled=false;no.disabled=false;await loadProposalDashboard();}
    };
    yes.addEventListener('click',()=>decide(true));no.addEventListener('click',()=>decide(false));
    actions.append(yes,no);results.append(actions);
