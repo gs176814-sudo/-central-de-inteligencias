@@ -8,9 +8,11 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from typing import Any
@@ -21,6 +23,51 @@ MAX_USER_CONTENT_BYTES = 8_000
 MAX_REQUEST_BYTES = 16_000
 MAX_AGENT_CONCURRENCY = 2
 PROVIDER_CALL_LIMIT = BoundedSemaphore(MAX_AGENT_CONCURRENCY)
+# Groq's published Free-plan limit for this model is 10 requests/minute.
+# A single shared pacer prevents overlapping agent runs from bursting above it.
+MIN_PROVIDER_REQUEST_INTERVAL_SECONDS = 6.1
+_PROVIDER_RATE_LOCK = Lock()
+_LAST_PROVIDER_REQUEST_AT = 0.0
+
+
+def _wait_for_provider_slot() -> None:
+    global _LAST_PROVIDER_REQUEST_AT
+    with _PROVIDER_RATE_LOCK:
+        now = time.monotonic()
+        delay = MIN_PROVIDER_REQUEST_INTERVAL_SECONDS - (now - _LAST_PROVIDER_REQUEST_AT)
+        if delay > 0:
+            time.sleep(delay)
+        _LAST_PROVIDER_REQUEST_AT = time.monotonic()
+
+
+def _retry_after_seconds(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        try:
+            retry_at = parsedate_to_datetime(str(value))
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            return (retry_at - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+
+def _provider_rate_limit_headers(headers: Any) -> dict[str, str]:
+    """Expose only documented quota metadata; never response/request secrets."""
+    names = (
+        "x-ratelimit-limit-requests", "x-ratelimit-remaining-requests",
+        "x-ratelimit-limit-tokens", "x-ratelimit-remaining-tokens",
+        "x-ratelimit-reset-requests", "x-ratelimit-reset-tokens",
+    )
+    result = {}
+    for name in names:
+        value = headers.get(name) if headers is not None else None
+        if value is not None:
+            result[name] = str(value)[:40]
+    return result
 
 
 class AgentRuntimeUnavailable(RuntimeError):
@@ -271,23 +318,24 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
     for attempt in range(3):
         try:
             with PROVIDER_CALL_LIMIT:
+                _wait_for_provider_slot()
                 with urlopen(request, timeout=25) as response:
+                    rate_limits = _provider_rate_limit_headers(getattr(response, "headers", None))
                     data = json.loads(response.read().decode("utf-8"))
             finding = _extract_response_text(data)
-            return {"agent": role, "status": "concluído", "model": model, "finding": finding}
+            return {"agent": role, "status": "concluído", "model": model,
+                    "finding": finding, "rate_limits": rate_limits}
         except HTTPError as exc:
             if exc.code == 413:
                 detail = "A Groq recusou o tamanho da requisição (HTTP 413), mesmo após compactação. A análise não foi concluída."
             elif exc.code == 429:
-                retry_after = None
-                try:
-                    retry_after = float(exc.headers.get("Retry-After", ""))
-                except (TypeError, ValueError, AttributeError):
-                    pass
+                retry_after = _retry_after_seconds(
+                    exc.headers.get("Retry-After") if exc.headers is not None else None
+                )
                 if retry_after is not None and 0 < retry_after <= 30 and attempt < 2:
                     time.sleep(retry_after)
                     continue
-                detail = "Limite do provedor atingido. A Central respeitou o Retry-After quando informado; sem janela segura de repetição, a chamada foi encerrada."
+                detail = "Limite do provedor atingido. A Central respeitou o Retry-After quando a janela era curta e segura; sem janela segura de repetição, a chamada foi encerrada."
             else:
                 detail = f"Provedor retornou HTTP {exc.code}."
             return {"agent": role, "status": "indisponível", "model": model, "finding": detail}
