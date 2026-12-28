@@ -9,7 +9,7 @@ from unittest.mock import patch
 from central.agent_runtime import (
     AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status, _call_agent,
     MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES, _extract_response_text,
-    _validated_trade_plan, _duration_seconds, _wait_for_provider_slot,
+    _validated_trade_plan, _duration_seconds, _wait_for_provider_slot, _update_provider_quota,
 )
 
 
@@ -108,6 +108,20 @@ class AgentRuntimeTests(unittest.TestCase):
             result = check_provider_connection()
         self.assertFalse(result["connected"])
         self.assertEqual(result["status"], "not_configured")
+
+
+    @patch("central.agent_runtime.time.monotonic", return_value=100.0)
+    def test_provider_quota_headers_update_token_budget(self, _clock):
+        import central.agent_runtime as runtime
+        headers = {
+            "x-ratelimit-remaining-tokens": "4200",
+            "x-ratelimit-reset-tokens": "7.66s",
+        }
+        with patch.object(runtime, "_PROVIDER_TOKENS_REMAINING", None):
+            with patch.object(runtime, "_PROVIDER_TOKENS_RESET_AT", None):
+                _update_provider_quota(headers)
+                self.assertEqual(runtime._PROVIDER_TOKENS_REMAINING, 4200.0)
+                self.assertAlmostEqual(runtime._PROVIDER_TOKENS_RESET_AT, 107.66)
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
