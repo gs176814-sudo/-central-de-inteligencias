@@ -135,6 +135,37 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
 
+    def test_trade_proposals_persist_and_accept_only_one_terminal_decision(self):
+        proposal = self.store.create_trade_proposal({
+            "kind": "trade_proposal", "symbol": "BTCUSDT", "interval": "1h",
+            "status": "pending", "payload_hash": "immutable-hash",
+            "trade_plan": {"direction": "long", "entry": 100.0},
+            "expires_at": "2099-01-01T00:00:00+00:00",
+        })
+        reopened = CentralStore(self.store.database_path)
+        loaded = reopened.get_trade_proposal(proposal["id"])
+        self.assertEqual(loaded["status"], "pending")
+        self.assertEqual(loaded["payload_hash"], "immutable-hash")
+        decided = reopened.decide_trade_proposal(proposal["id"], {
+            "status": "approved_pending_simulation_sizing",
+            "decided_by": "CEO", "decision_reason": "Aprovada após revalidação.",
+        })
+        self.assertEqual(decided["status"], "approved_pending_simulation_sizing")
+        self.assertIsNone(reopened.decide_trade_proposal(proposal["id"], {
+            "status": "rejected", "decided_by": "CEO",
+        }))
+        self.assertEqual(reopened.list_trade_proposals()[0]["id"], proposal["id"])
+        events = [x["event"] for x in reopened.audit_events()]
+        self.assertEqual(events, ["trade_proposal_created", "trade_proposal_approved_pending_simulation_sizing"])
+
+    def test_trade_proposals_reject_invalid_records_and_terminal_states(self):
+        with self.assertRaises(ValueError):
+            self.store.create_trade_proposal({"kind": "paper_trade", "status": "pending"})
+        with self.assertRaises(ValueError):
+            self.store.create_trade_proposal({"kind": "trade_proposal", "status": "approved"})
+        with self.assertRaises(ValueError):
+            self.store.decide_trade_proposal("missing", {"status": "pending"})
+
     def test_market_forecast_journal_persists_and_updates_without_touching_snapshot(self):
         data = {
             "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
