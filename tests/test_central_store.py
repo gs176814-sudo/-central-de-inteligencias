@@ -394,6 +394,7 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(first["created_at"], second["created_at"])
         latest = store.get_manual_market_snapshot("Quotex", "EURUSD_OTC", "1h")
         self.assertEqual(latest["collected_at"], "2026-12-28T18:01:00+00:00")
+        self.assertEqual([rate["time"] for rate in latest["rates"]], [1000, 2000])
         summaries = store.list_manual_market_snapshots("EURUSD_OTC", "1h")
         self.assertEqual(len(summaries), 1)
         self.assertEqual(summaries[0]["venue"], "Quotex")
