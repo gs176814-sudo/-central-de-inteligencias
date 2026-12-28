@@ -118,7 +118,7 @@ class AgentRuntimeTests(unittest.TestCase):
             _extract_response_text({"choices":[{"message":{"content":[
                 {"type":"text","text":"Parte A"},{"type":"text","text":"Parte B"}
             ]}}]}),
-            "Parte A\\nParte B",
+            "Parte A\nParte B",
         )
 
     def test_rejects_malformed_provider_response_with_specific_reason(self):
