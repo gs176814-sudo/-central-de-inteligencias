@@ -109,4 +109,3 @@ def fetch_spot_account() -> dict[str, Any]:
             "Saldos não incluem avaliação consolidada em moeda de cotação nem posições de margem/futuros.",
         ],
     }
-}
