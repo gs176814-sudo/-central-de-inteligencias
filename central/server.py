@@ -1881,7 +1881,7 @@ def _manual_snapshot_fresh(snapshot: dict[str, Any]) -> bool:
         duration = MT5_TIMEFRAME_SECONDS[snapshot["timeframe"]]
         latest_close = int(snapshot["rates"][-1]["time"]) + duration
         age = datetime.now(timezone.utc).timestamp() - latest_close
-        return -300 <= age <= max(duration * 2, 900)
+        return -30 <= age <= max(duration * 2, 900)
     except (KeyError, IndexError, TypeError, ValueError):
         return False
 
@@ -1899,7 +1899,7 @@ def _attach_manual_context(snapshot: dict[str, Any], manual_data: dict[str, Any]
     venue = manual_data.get("venue", "Other")
     snapshot["market"] = "Manual feed (" + str(venue) + ")"
     snapshot["source"] = manual_data["source"]
-    snapshot["volume_source"] = "CSV-reported volume; semantics not independently verified"
+    snapshot["volume_source"] = "Volume reportado no CSV; significado e origem não verificados independentemente"
     snapshot["manual_market_data"] = {
         "status": "available", "venue": venue,
         "imported_at": manual_data["collected_at"],
