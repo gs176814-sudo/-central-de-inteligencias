@@ -5,7 +5,7 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile.central
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: CENTRAL_API_TOKEN
         generateValue: true
