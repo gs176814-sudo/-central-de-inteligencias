@@ -79,13 +79,16 @@ def fetch_margin_context(symbol: str, api_key: str | None = None) -> dict[str, A
 
     pair_payload = payloads.get("pairs")
     pair = None
+    pairs_data_available = False
     if isinstance(pair_payload, list):
+        pairs_data_available = True
         pair = next(
             (item for item in pair_payload
              if isinstance(item, dict) and item.get("symbol") == symbol),
             None,
         )
     elif isinstance(pair_payload, dict) and pair_payload.get("symbol") == symbol:
+        pairs_data_available = True
         pair = pair_payload
     elif pair_payload is not None:
         errors.append("Resposta de pares Margin em formato inválido.")
@@ -116,7 +119,7 @@ def fetch_margin_context(symbol: str, api_key: str | None = None) -> dict[str, A
             + ((" " + " | ".join(errors)) if errors else "")
         )
 
-    status = "available" if pair is not None and price_index is not None else "partial"
+    status = "available" if pairs_data_available and price_index is not None else "partial"
     limitations = [
         "A consulta cobre elegibilidade de Cross Margin e price index; não confirma disponibilidade de crédito na conta.",
         "Não consulta dívida, nível de margem, preço de liquidação, saldo, capacidade de empréstimo ou juros personalizados.",
@@ -132,9 +135,15 @@ def fetch_margin_context(symbol: str, api_key: str | None = None) -> dict[str, A
         "market": "Binance Cross Margin",
         "source": "Binance Margin MARKET_DATA REST API",
         "observed_at": datetime.now(timezone.utc).isoformat(),
-        "cross_margin_pair_available": bool(pair.get("isMarginTrade")) if pair else None,
-        "buy_allowed_by_pair": bool(pair.get("isBuyAllowed")) if pair else None,
-        "sell_allowed_by_pair": bool(pair.get("isSellAllowed")) if pair else None,
+        "cross_margin_pair_available": (
+            bool(pair.get("isMarginTrade")) if pair else False if pairs_data_available else None
+        ),
+        "buy_allowed_by_pair": (
+            bool(pair.get("isBuyAllowed")) if pair else False if pairs_data_available else None
+        ),
+        "sell_allowed_by_pair": (
+            bool(pair.get("isSellAllowed")) if pair else False if pairs_data_available else None
+        ),
         "base_asset": pair.get("base") if pair else None,
         "quote_asset": pair.get("quote") if pair else None,
         "margin_price_index": price_index,
