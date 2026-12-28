@@ -104,6 +104,17 @@ def validate_market_snapshot(snapshot: dict[str, Any], now: datetime | None = No
     closes = audit.get("rsi14_close_values")
     if isinstance(closes, list) and len(closes) >= 51 and all(_finite(x) is not None for x in closes):
         close_values = [float(x) for x in closes]
+        candle_count = audit.get("candle_count")
+        if isinstance(candle_count, int) and candle_count != len(close_values):
+            add("candle_count", "failed", "Quantidade de candles diverge do histórico integral usado no cálculo.")
+        elif isinstance(candle_count, int):
+            add("candle_count", "passed", "Quantidade de candles confere com o histórico integral.")
+        else:
+            add("candle_count", "inconclusive", "Contagem de candles ausente na auditoria.")
+        if any(value <= 0 for value in close_values):
+            add("close_values", "failed", "Histórico contém fechamento não positivo.")
+        else:
+            add("close_values", "passed", "Todos os fechamentos auditados são positivos.")
         if price is not None and not _close(price, close_values[-1], max(1e-8, abs(price) * 1e-8)):
             add("price_vs_last_close", "failed", "Preço do snapshot diverge do último fechamento auditado.")
         else:
@@ -150,6 +161,10 @@ def validate_market_snapshot(snapshot: dict[str, Any], now: datetime | None = No
         highs, lows = audit.get("levels_20_high_values"), audit.get("levels_20_low_values")
         if (isinstance(highs, list) and len(highs) == 20 and isinstance(lows, list) and len(lows) == 20
                 and all(_finite(x) is not None for x in highs + lows)):
+            if any(float(high) <= 0 or float(low) <= 0 or float(high) < float(low) for high, low in zip(highs, lows)):
+                add("ohlc_extremes", "failed", "Extremos OHLC contêm valores não positivos ou máxima abaixo da mínima.")
+            else:
+                add("ohlc_extremes", "passed", "Extremos OHLC positivos e ordenados.")
             expected_resistance = max(float(x) for x in highs)
             expected_support = min(float(x) for x in lows)
             if (_close(levels.get("resistance_20"), expected_resistance, max(1e-7, abs(expected_resistance) * 1e-8))
@@ -211,7 +226,7 @@ def validate_market_snapshot(snapshot: dict[str, Any], now: datetime | None = No
             if not _close(mid, expected_mid, max(1e-8, abs(expected_mid) * 1e-8)):
                 add("liquidity_mid", "failed", "Preço médio diverge da média entre melhor bid e ask.")
             elif spread_bps is None or not _close(spread_bps, round(expected_spread, 4), 0.001):
-                add("spread_bps", "failed", "Spread em bps diverge do recálculo independente.")
+                add("liquidity_spread", "failed", "Spread em bps diverge do recálculo independente.")
             else:
                 add("liquidity_spread", "passed", "Mid-price e spread em bps conferidos independentemente.")
         if bid_depth is None or ask_depth is None or bid_depth < 0 or ask_depth < 0 or bid_depth + ask_depth <= 0:
