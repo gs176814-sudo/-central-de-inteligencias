@@ -262,6 +262,8 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         "paper_trade_feedback": snapshot.get("paper_trade_feedback") or {"status": "not_provided"},
         "independent_validation": snapshot.get("independent_validation") or {"status": "not_run"},
+        "reviewer_gate": snapshot.get("reviewer_gate") or {"status": "not_run"},
+        "synthesis_gate": snapshot.get("synthesis_gate") or {"status": "not_run"},
         "limitations": [_short(x, 180) for x in (snapshot.get("limitations") or [])[:4]],
     }
 
@@ -634,6 +636,8 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     synthesis_result = next((x for x in group2 if x.get("agent") == "Síntese e Relatórios"), {})
     reviewer_gate = parse_reviewer_gate(reviewer_result.get("finding", ""))
     synthesis_gate = parse_synthesis_gate(synthesis_result.get("finding", ""))
+    snapshot["reviewer_gate"] = reviewer_gate
+    snapshot["synthesis_gate"] = synthesis_gate
 
     # The seventh role is the mandatory management gate. No specialist output is
     # presented as the executive conclusion before this review is complete.
