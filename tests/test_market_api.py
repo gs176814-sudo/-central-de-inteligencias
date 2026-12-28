@@ -141,6 +141,8 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
         self.assertFalse(review["binary_options_policy"]["trade_proposal_allowed"])
         self.assertEqual(review["manager"]["trade_plan"]["status"], "sem_entrada")
+        self.assertIn("proposal", review["manager_report"])
+        self.assertIn("POLÍTICA DE EXECUÇÃO", review["manager_report"])
 
     def test_manual_csv_forecast_is_evaluated_from_same_venue_candles(self):
         payload = manual_csv_payload(close_override=1.1030)
