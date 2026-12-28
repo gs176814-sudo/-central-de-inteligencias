@@ -365,6 +365,17 @@ class CentralApiTests(unittest.TestCase):
             ["mt5_market_snapshot_received"],
         )
 
+    def test_mt5_snapshot_rejects_out_of_order_older_data(self):
+        first = {
+            "source": "MetaTrader5", "symbol": "EURUSD", "timeframe": "1h",
+            "collected_at": "2026-12-28T18:10:00+00:00",
+            "tick": {}, "rates": [],
+        }
+        self.store.save_mt5_snapshot(first)
+        older = {**first, "collected_at": "2026-12-28T18:09:00+00:00"}
+        with self.assertRaisesRegex(ValueError, "atrasado"):
+            self.store.save_mt5_snapshot(older)
+
     def test_paper_trade_api_requires_evidence_and_risk_then_persists_close(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
         incomplete = self.client.post(
