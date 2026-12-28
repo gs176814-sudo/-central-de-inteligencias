@@ -1,28 +1,82 @@
-# Implantação do backend da Central
+# Implantação — Central de Inteligências
 
-## O que esta entrega permite
-O backend pode ser executado em container Docker, com banco SQLite em volume persistente. A API serve também a interface web na mesma origem (`/`), evitando expor o token ao JavaScript público. A API exige `CENTRAL_API_TOKEN` para todas as rotas de dados e mantém a execução financeira desativada.
+## Arquitetura de produção pretendida
 
-**Importante sobre GitHub Pages:** GitHub Pages hospeda apenas arquivos estáticos; não executa FastAPI nem fornece banco de dados. A página publicada ali funciona somente como demonstração local e desativa o botão de conexão. Para sincronização real entre aparelhos, publique o container FastAPI em um host HTTPS com armazenamento persistente e abra a URL desse serviço.
+- Serviço web: Render, Docker, plano Free.
+- Banco: Neon PostgreSQL, plano Free, branch de produção.
+- Container: `Dockerfile.central` na raiz do repositório.
+- Aplicação e interface web são servidas na mesma origem HTTPS pelo FastAPI.
+- Health check do Render: `/health`.
 
-## Variáveis obrigatórias
-- `CENTRAL_API_TOKEN`: segredo aleatório forte, mínimo de 32 caracteres. Configure no painel de segredos do host; nunca no Git.
-- `CENTRAL_DATABASE_URL`: URL PostgreSQL. Quando definida, tem prioridade sobre SQLite. Para Neon, use a URL de conexão com SSL (`sslmode=require`).
-- `CENTRAL_DATABASE_PATH`: alternativa local/SQLite; por padrão `/data/central.sqlite3`.
-- `CENTRAL_ALLOWED_ORIGINS`: origem HTTPS exata do painel, separada por vírgulas. Não é necessária quando a interface e a API são servidas pelo mesmo host.
+O uso de planos gratuitos é sujeito a suspensão, cotas, limites e mudanças do fornecedor. Não há garantia de disponibilidade. A região do serviço web e a do banco podem ser diferentes; medir latência antes de qualquer migração. Não criar serviços pagos, adicionar cartão ou aceitar upgrade sem autorização expressa do CEO.
 
-## Container
-Construa com `docker build -f Dockerfile.central -t central-api .` e execute com um volume persistente montado em `/data` quando usar SQLite. Se `CENTRAL_DATABASE_URL` estiver configurada, os dados serão gravados no PostgreSQL externo. O container respeita a variável `PORT` do provedor (com fallback local para 8000). Publique o serviço somente atrás de HTTPS/reverse proxy. Não exponha a porta diretamente à internet sem TLS e controles de rede.
+## Variáveis de ambiente
 
-## Opção gratuita para protótipo
-A arquitetura pode usar Render Free para o serviço web e Neon Free para PostgreSQL. O Render Free suspende o serviço após 15 minutos sem tráfego e perde arquivos locais em reinícios; por isso não use SQLite local nesse host. O Neon Free oferece PostgreSQL com limite de 1 GB e 100 CU-hours por mês, sem exigir cartão segundo a documentação consultada. Ambos podem mudar os limites; confirme as condições no momento da criação. Essa combinação é adequada para protótipo, não oferece garantia de disponibilidade nem substitui backups.
+Obrigatórias para a operação conectada:
 
-## Hospedagem e custo
-O repositório não cria contas, não aceita termos em nome do CEO, não adiciona cartão e não provisiona serviços externos. Antes de publicar, confirme no fornecedor se o plano atual é realmente gratuito, não exige cartão, permite volume persistente e não suspende o serviço de modo incompatível com o uso. SQLite com volume local exige uma única instância; para múltiplas réplicas, migrar para PostgreSQL.
+- `CENTRAL_API_TOKEN`: segredo aleatório forte com pelo menos 32 caracteres.
+- `CENTRAL_DATABASE_URL`: URL PostgreSQL do Neon com SSL, por exemplo com parâmetro `sslmode=require`.
 
-## Limites atuais
-- Token Bearer compartilhado: ainda não é login individual, MFA, gestão de sessão ou recuperação de conta.
-- A publicação no GitHub Pages é apenas demonstração estática; a sincronização exige abrir a URL do backend FastAPI.
-- Não há provedor de IA nem corretora conectados.
-- Não há execução de operações.
-- Não use o serviço com dados sensíveis até implementar identidade individual, gestão de segredos, backups e revisão de segurança.
+Alternativa local:
+- `CENTRAL_DATABASE_PATH`: caminho SQLite; padrão do container `/data/central.sqlite3`. Em hospedagem sem disco persistente, não usar SQLite como armazenamento de produção.
+
+Provedores de IA opcionais:
+- `GROQ_API_KEY`
+- `GEMINI_API_KEY`
+- `SAMBANOVA_API_KEY`
+- `OPENROUTER_API_KEY`
+- Cloudflare Workers AI exige `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
+
+Integração privada Binance opcional:
+- `BINANCE_API_KEY`
+- `BINANCE_API_SECRET`
+
+Use para Binance apenas uma chave com permissão de leitura. Não habilite saque ou negociação. A presença das chaves não significa que a conectividade foi testada. Não compartilhar os valores com o GitHub, painel público, código-fonte, logs ou chat.
+
+As credenciais devem ser cadastradas diretamente no painel de Environment do Render. A interface usa sessão de navegador; não coloque o token em variáveis de frontend nem no HTML.
+
+## Render
+
+1. Vincule o serviço ao repositório e branch desejados.
+2. Configure o diretório raiz vazio e o Dockerfile `./Dockerfile.central`.
+3. Configure o health check `/health`.
+4. Mantenha o plano Free e revise qualquer aviso de custo antes de confirmar.
+5. Para implantação controlada pelo CEO, mantenha deploy automático desligado e dispare um deploy manual somente após revisar a alteração aprovada.
+6. Aguarde o deploy atingir estado `live`; build concluído ou container iniciado não bastam.
+7. Teste `https://SEU-SERVICO.onrender.com/health` e abra a interface na raiz do mesmo domínio.
+
+O Render Free pode suspender o serviço após inatividade. A primeira requisição depois da suspensão pode demorar. O sistema não deve ser tratado como monitoramento 24/7.
+
+## Neon PostgreSQL
+
+- Configure a URL de conexão diretamente em `CENTRAL_DATABASE_URL` no Render.
+- Mantenha SSL habilitado.
+- Preserve branch e banco existentes; não recrie nem apague tabelas para solucionar falhas de conexão.
+- O backend cria/verifica suas tabelas na inicialização. Confirme a conexão pela resposta de `/health` e por consultas somente leitura.
+- Faça backups e teste recuperação antes de armazenar dados críticos.
+
+## Sessão e autenticação
+
+O painel envia o token Bearer para `POST /api/session/login`; o backend emite cookie de sessão `HttpOnly`, `Secure`, `SameSite=Strict`, com validade de 12 horas. O token não deve ser salvo no navegador. A sessão não representa ainda contas individuais, MFA ou controle granular de permissões.
+
+## Verificações após cada deploy
+
+- Estado do deploy: `live`.
+- `GET /health`: autenticação configurada, banco conectado, armazenamento PostgreSQL e execução desativada.
+- Interface `/` abre sem erro.
+- Login do CEO funciona e a sessão é restaurada com cookie.
+- Leitura e gravação de teste em dados não críticos, com confirmação de persistência no Neon.
+- `GET /api/agents/ai-status` mostra os provedores cadastrados.
+- `POST /api/agents/ai-status/check` confirma pelo menos um provedor com uma chamada curta.
+- A análise multiagente conclui os dois grupos e o Gerente-Geral, ou informa claramente quais papéis falharam.
+- Logs recentes sem exceções inesperadas.
+
+Não declare a Central operacional apenas porque o build terminou ou `/health` respondeu HTTP 200. Confirme também os campos de saúde, a sessão, o banco, a interface e as chamadas de IA.
+
+## Escopo funcional e limites
+
+O fluxo multiagente contém dois grupos de três especialistas e um Gerente-Geral obrigatório. A decisão é apresentada ao CEO; propostas são apenas informativas e podem alimentar paper trading. Nenhuma ordem é enviada.
+
+A versão atual contempla dados públicos Binance Spot e leitura privada de conta quando configurada. Não considerar implementadas integrações com IQ Option, Quotex, MetaTrader, opções ou execução real. Não habilitar tais funções sem integração oficial, testes, gestão de risco, aprovação específica e revisão de segurança.
+
+A Central não se conecta à API do ChatGPT/OpenAI nem Claude nesta implementação. O ChatGPT desta conversa atua como coordenador externo, não como uma chamada de modelo dentro da aplicação.
