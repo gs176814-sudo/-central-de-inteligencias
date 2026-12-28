@@ -147,7 +147,8 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "levels_20_high_values": highs[-20:],
             "levels_20_low_values": lows[-20:],
             "volume_20_values": volumes[-20:],
-            "method": "SMA: média aritmética dos fechamentos; RSI14: média simples dos ganhos/perdas dos últimos 14 retornos; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último volume dividido pela média dos últimos 20."
+            "method": "SMA: média aritmética dos fechamentos; RSI14: variante de média simples (SMA) dos ganhos e perdas dos últimos 14 retornos, não a suavização de Wilder; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último volume dividido pela média dos últimos 20.",
+            "rsi14_formula": "RSI = 100 - 100/(1 + RS); RS = média simples dos ganhos positivos / média simples das perdas absolutas nos últimos 14 retornos. Os vetores rsi14_gains e rsi14_losses permitem reproduzir o cálculo."
         },
         "indicators": {
             "sma20": round(sma20, 8),
@@ -228,16 +229,19 @@ def analyze_order_book(order_book: dict) -> dict:
         side_bias = "profundidade relativamente equilibrada"
     return {
         "observed_at": datetime.now(timezone.utc).isoformat(),
+        "observed_at_source": "local_receipt_time",
         "best_bid": best_bid,
         "best_ask": best_ask,
         "mid_price": mid,
         "spread_absolute": spread,
         "spread_bps": round(spread / mid * 10000, 4),
+        "spread_calculation": "(best_ask - best_bid) / mid_price * 10000; unidade: basis points (bps).",
         "bid_depth_quote_1pct": round(bid_depth, 8),
         "ask_depth_quote_1pct": round(ask_depth, 8),
         "depth_imbalance": round(imbalance, 4),
         "depth_side_bias": side_bias,
         "method": "Valor nocional (preço × quantidade) até 1% do preço médio.",
+        "depth_calculation": "bid_depth = soma(preço × quantidade) dos bids com preço >= mid * 0.99; ask_depth = soma(preço × quantidade) dos asks com preço <= mid * 1.01; imbalance = (bid_depth - ask_depth) / (bid_depth + ask_depth).",
         "limitations": [
             "É uma fotografia momentânea do livro; ordens podem ser canceladas ou alteradas.",
             "Profundidade exibida não garante execução; não inclui impacto real, fila ou slippage.",
