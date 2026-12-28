@@ -1003,7 +1003,7 @@ def integrated_market_report(
         candles = fetch_klines(symbol, interval, limit)
         snapshot = analyze_klines(symbol.strip().upper(), interval, candles)
         try:
-            snapshot["liquidity"] = analyze_order_book(fetch_order_book(symbol))
+            _attach_market_data_consistency(snapshot, analyze_order_book(fetch_order_book(symbol)))
         except (MarketDataError, ValueError):
             # Keep the technical report available when the separate depth endpoint is unavailable.
             snapshot["liquidity"] = None
