@@ -367,17 +367,6 @@ class CentralApiTests(unittest.TestCase):
         )
 
     def test_mt5_snapshot_rejects_out_of_order_older_data(self):
-        first = {
-            "source": "MetaTrader5", "symbol": "EURUSD", "timeframe": "1h",
-            "collected_at": "2026-12-28T18:10:00+00:00",
-            "tick": {}, "rates": [],
-        }
-        store.save_mt5_snapshot(first)
-        older = {**first, "collected_at": "2026-12-28T18:09:00+00:00"}
-        with self.assertRaisesRegex(ValueError, "atrasado"):
-            store.save_mt5_snapshot(older)
-
-    def test_mt5_snapshot_rejects_out_of_order_older_data(self):
         store = CentralStore(Path(self.temp.name) / "mt5-snapshots-stale.sqlite3")
         first = {
             "source": "MetaTrader5", "symbol": "EURUSD", "timeframe": "1h",
