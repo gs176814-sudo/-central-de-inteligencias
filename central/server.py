@@ -418,6 +418,11 @@ class CentralStore:
     def initialize(self) -> None:
         with self.session() as db:
             if self.is_postgres:
+                # CREATE TABLE IF NOT EXISTS is not sufficient to serialize
+                # concurrent first-time DDL in PostgreSQL: the implicit row
+                # type can still race in pg_type. Hold a transaction-scoped
+                # advisory lock across the complete schema initialization.
+                db.execute("SELECT pg_advisory_xact_lock(1279876543, 20261228)")
                 db.execute("""
                     CREATE TABLE IF NOT EXISTS records (
                         id TEXT PRIMARY KEY,
