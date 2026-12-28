@@ -1107,10 +1107,19 @@ def market_analysis(
     limit: int = Query(default=100, ge=60, le=500),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Return a read-only technical snapshot from Binance public Spot candles."""
+    """Return a read-only technical snapshot from Binance Spot or a fresh local MT5 feed."""
     try:
-        candles = fetch_klines(symbol, interval, limit)
-        return analyze_klines(symbol.strip().upper(), interval, candles)
+        symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
+            symbol, interval, limit
+        )
+        snapshot = analyze_klines(symbol, interval, candles)
+        snapshot["market_data_source"] = data_source
+        if data_source == "MetaTrader5":
+            _attach_mt5_context(snapshot, mt5_data)
+        else:
+            snapshot["market"] = "Binance Spot"
+            snapshot["source"] = "Binance Spot public candles"
+        return snapshot
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
@@ -1277,48 +1286,13 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
     if not runtime_status()["configured"]:
         raise HTTPException(status_code=503, detail="Configure ao menos um provedor de IA no ambiente do Render para ativar os agentes.")
     try:
-        symbol, interval, limit = validate_request(symbol, interval, limit)
-        mt5_data = None
-        try:
-            candles = fetch_klines(symbol, interval, limit)
-            data_source = "Binance Spot"
-        except MarketDataError as spot_error:
-            mt5_data = configured_store().get_mt5_snapshot(symbol, interval)
-            if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
-                raise MarketDataError(
-                    "Binance Spot indisponível e não há snapshot MT5 recente para este símbolo/timeframe."
-                ) from spot_error
-            candles = _mt5_rates_to_klines(mt5_data)[-limit:]
-            if len(candles) < 60:
-                raise MarketDataError("O histórico MT5 disponível contém menos de 60 candles fechados.")
-            data_source = "MetaTrader5"
+        symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
+            symbol, interval, limit
+        )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
-            snapshot["market"] = "MetaTrader 5"
-            snapshot["source"] = "MetaTrader5 local bridge"
-            snapshot["volume_source"] = "MetaTrader5 tick_volume (not exchange-traded volume)"
-            snapshot["mt5_context"] = {
-                "status": "available", "collected_at": mt5_data["collected_at"],
-                "bar_count": len(mt5_data["rates"]), "tick": mt5_data["tick"],
-                "limitations": [
-                    "Volume recebido do MT5 é tick_volume; não equivale necessariamente a volume negociado.",
-                    "A ponte fornece melhor bid/ask, não profundidade completa do livro.",
-                ],
-            }
-            tick = mt5_data["tick"]
-            bid, ask = float(tick["bid"]), float(tick["ask"])
-            mid = (bid + ask) / 2.0
-            spread = ask - bid
-            snapshot["liquidity"] = {
-                "status": "partial", "source": "MetaTrader 5 best bid/ask tick",
-                "best_bid": bid, "best_ask": ask, "spread": spread,
-                "spread_pct": spread / mid * 100.0 if mid > 0 else None,
-                "bid_depth": None, "ask_depth": None, "imbalance": None,
-                "reference_time_gap_seconds": None,
-                "limitations": ["Sem profundidade de mercado; apenas bid/ask do último tick."],
-            }
-            snapshot["liquidity_status"] = "partial"
+            _attach_mt5_context(snapshot, mt5_data)
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
@@ -1570,6 +1544,64 @@ def _mt5_snapshot_fresh(snapshot: dict[str, Any], max_age_seconds: int = 300) ->
         return -300 <= age <= max_age_seconds
     except (KeyError, TypeError, ValueError):
         return False
+
+
+def _load_market_candles(
+    symbol: str, interval: str, limit: int
+) -> tuple[str, str, int, list[list], str, dict[str, Any] | None]:
+    """Prefer Binance Spot; fall back to a fresh local MT5 snapshot when applicable."""
+    candidate = str(symbol or "").strip().upper()
+    if not MT5_SYMBOL_PATTERN.fullmatch(candidate):
+        raise ValueError("Símbolo inválido.")
+    if re.fullmatch(r"[A-Z0-9]{5,20}", candidate):
+        candidate, interval, limit = validate_request(candidate, interval, limit)
+        try:
+            candles = fetch_klines(candidate, interval, limit)
+            return candidate, interval, limit, candles, "Binance Spot", None
+        except MarketDataError as spot_error:
+            mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
+            if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
+                raise MarketDataError(
+                    "Binance Spot indisponível e não há snapshot MT5 recente para este símbolo/timeframe."
+                ) from spot_error
+    else:
+        if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
+            raise ValueError("Símbolo com sufixo de broker exige timeframe MT5 suportado e limite entre 60 e 500.")
+        mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
+        if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
+            raise MarketDataError("Não há snapshot MT5 recente para este símbolo/timeframe.")
+
+    candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+    if len(candles) < 60:
+        raise MarketDataError("O histórico MT5 disponível contém menos de 60 candles fechados.")
+    return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+
+
+def _attach_mt5_context(snapshot: dict[str, Any], mt5_data: dict[str, Any]) -> None:
+    snapshot["market"] = "MetaTrader 5"
+    snapshot["source"] = "MetaTrader5 local bridge"
+    snapshot["volume_source"] = "MetaTrader5 tick_volume (not exchange-traded volume)"
+    snapshot["mt5_context"] = {
+        "status": "available", "collected_at": mt5_data["collected_at"],
+        "bar_count": len(mt5_data["rates"]), "tick": mt5_data["tick"],
+        "limitations": [
+            "Volume recebido do MT5 é tick_volume; não equivale necessariamente a volume negociado.",
+            "A ponte fornece melhor bid/ask, não profundidade completa do livro.",
+        ],
+    }
+    tick = mt5_data["tick"]
+    bid, ask = float(tick["bid"]), float(tick["ask"])
+    mid = (bid + ask) / 2.0
+    spread = ask - bid
+    snapshot["liquidity"] = {
+        "status": "partial", "source": "MetaTrader 5 best bid/ask tick",
+        "best_bid": bid, "best_ask": ask, "spread": spread,
+        "spread_pct": spread / mid * 100.0 if mid > 0 else None,
+        "bid_depth": None, "ask_depth": None, "imbalance": None,
+        "reference_time_gap_seconds": None,
+        "limitations": ["Sem profundidade de mercado; apenas bid/ask do último tick."],
+    }
+    snapshot["liquidity_status"] = "partial"
 
 
 def _verify_mt5_bridge(request: Request) -> None:
