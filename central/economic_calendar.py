@@ -125,7 +125,7 @@ def classify_bls_impact(title: str) -> str:
 
 def _policy_event(source: str, title: str, local_dt: datetime, zone: str,
                   url: str, event_id: str, impact: str = "high",
-                  note: str = "") -> dict:
+                  note: str = "", all_day: bool = False) -> dict:
     aware = local_dt.replace(tzinfo=ZoneInfo(zone))
     return {
         "id": event_id,
@@ -133,7 +133,7 @@ def _policy_event(source: str, title: str, local_dt: datetime, zone: str,
         "title": title,
         "starts_at": aware.astimezone(timezone.utc).isoformat(),
         "source_timezone": zone,
-        "all_day": False,
+        "all_day": all_day,
         "impact": impact,
         "impact_basis": "Classificação editorial da Central para evento de política monetária.",
         "url": url,
@@ -152,8 +152,8 @@ def official_policy_events() -> list[dict]:
     for month, first, second in bcb_meetings:
         tag = f"bcb-copom-2027-{month:02d}"
         events.append(_policy_event(
-            "Banco Central do Brasil", "Reunião do Copom (início)", datetime(2027, month, first, 9, 0),
-            "America/Sao_Paulo", BCB_URL, tag + "-meeting", note="Agenda oficial; reunião em dois dias."
+            "Banco Central do Brasil", "Reunião do Copom (início)", datetime(2027, month, first, 0, 0),
+            "America/Sao_Paulo", BCB_URL, tag + "-meeting", note="Agenda oficial; reunião em dois dias.", all_day=True
         ))
         events.append(_policy_event(
             "Banco Central do Brasil", "Decisão do Copom (horário previsto)", datetime(2027, month, second, 18, 30),
@@ -168,17 +168,16 @@ def official_policy_events() -> list[dict]:
     for month, first, second in fed_meetings:
         tag = f"fed-fomc-2027-{month:02d}"
         events.append(_policy_event(
-            "Federal Reserve", "Reunião do FOMC (início)", datetime(2027, month, first, 9, 0),
+            "Federal Reserve", "Reunião do FOMC (início)", datetime(2027, month, first, 0, 0),
             "America/New_York", FED_URL, tag + "-meeting",
-            note="Agenda oficial provisória; datas podem ser revistas."
+            note="Agenda oficial provisória; datas podem ser revistas.", all_day=True
         ))
-        if month != 10:
-            events.append(_policy_event(
-                "Federal Reserve", "Decisão de política monetária do FOMC (horário previsto)",
-                datetime(2027, month, second, 14, 0), "America/New_York",
-                FED_URL, tag + "-decision",
-                note="O Fed informa divulgação às 14h ET no segundo dia; agenda sujeita a revisão."
-            ))
+        events.append(_policy_event(
+            "Federal Reserve", "Decisão de política monetária do FOMC (horário previsto)",
+            datetime(2027, month, second, 14, 0), "America/New_York",
+            FED_URL, tag + "-decision",
+            note="O Fed informa divulgação às 14h ET no segundo dia; agenda sujeita a revisão."
+        ))
     return events
 
 
