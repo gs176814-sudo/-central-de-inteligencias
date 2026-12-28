@@ -100,12 +100,14 @@ class BinanceFuturesContextTests(unittest.TestCase):
         mocked.assert_not_called()
 
     @patch("central.binance_futures.urlopen")
-    def test_rejects_non_finite_funding_rate(self, mocked):
+    def test_non_finite_funding_rate_degrades_to_partial_context(self, mocked):
         def response(request, timeout=6):
             return FakeResponse(mark_payload("NaN") if "/premiumIndex?" in request.full_url else oi_payload())
         mocked.side_effect = response
-        with self.assertRaises(FuturesDataError):
-            fetch_futures_context("BTCUSDT")
+        result = fetch_futures_context("BTCUSDT")
+        self.assertEqual(result["status"], "partial")
+        self.assertIsNone(result["last_funding_rate"])
+        self.assertEqual(result["open_interest_contracts"], 10.0)
 
 
 if __name__ == "__main__":
