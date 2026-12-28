@@ -952,7 +952,13 @@ class CentralStore:
                     current_collected = datetime.fromisoformat(
                         data["collected_at"].replace("Z", "+00:00")
                     )
-                    if current_collected <= previous_collected:
+                    previous_rates = previous_data.get("rates") or []
+                    current_rates = data.get("rates") or []
+                    previous_latest = int(previous_rates[-1]["time"]) if previous_rates else None
+                    current_latest = int(current_rates[-1]["time"]) if current_rates else None
+                    if (current_collected <= previous_collected
+                            or (previous_latest is not None and current_latest is not None
+                                and current_latest <= previous_latest)):
                         raise ValueError("Importação CSV duplicada ou atrasada; a versão mais recente já está armazenada.")
                     previous_updated = datetime.fromisoformat(
                         existing["updated_at"].replace("Z", "+00:00")
