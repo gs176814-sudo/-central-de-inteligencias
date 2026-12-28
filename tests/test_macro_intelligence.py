@@ -25,7 +25,7 @@ class MacroIntelligenceTests(unittest.TestCase):
             def __exit__(self, *args): return False
             def read(self): return b'[{"data":"31/12/2099","valor":"15.00"},{"data":"01/01/2100","valor":"15.00"}]'
         mocked.return_value = Response()
-        with self.assertRaises(MacroDataError):
+        with self.assertRaisesRegex(MacroDataError, "observação futura"):
             fetch_sgs_series(432)
 
     def test_rejects_unknown_series(self):
