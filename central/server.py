@@ -1854,8 +1854,43 @@ def decide_market_proposal(
             "decided_at": now.isoformat(), "decision_reason": "A fonte de mercado mudou desde a proposta.",
         })
         raise HTTPException(status_code=409, detail="A fonte de dados mudou. Solicite nova análise.")
+
+    # Revalidation must use a fresh quote, not only the last closed candle.
+    if data_source == "Binance Spot":
+        try:
+            live_book = analyze_order_book(fetch_order_book(symbol))
+            quote_time = datetime.fromisoformat(str(live_book["observed_at"]).replace("Z", "+00:00"))
+            if quote_time.tzinfo is None or (now - quote_time.astimezone(timezone.utc)).total_seconds() > 30:
+                raise ValueError("Cotação do livro de ofertas não é recente.")
+            current_price = float(live_book["mid_price"])
+        except (MarketDataError, ValueError, KeyError, TypeError) as exc:
+            store.decide_trade_proposal(proposal_id, {
+                "status": "invalidated", "decided_by": "system",
+                "decided_at": now.isoformat(), "decision_reason": "Cotação em tempo real indisponível: " + str(exc)[:160],
+            })
+            raise HTTPException(status_code=409, detail="Não foi possível confirmar uma cotação atual. Solicite nova análise.") from exc
+    elif data_source == "MetaTrader5" and isinstance(mt5_data, dict):
+        try:
+            quote_time = datetime.fromisoformat(str(mt5_data["collected_at"]).replace("Z", "+00:00"))
+            bid, ask = float(mt5_data["tick"]["bid"]), float(mt5_data["tick"]["ask"])
+            quote_age = (now - quote_time.astimezone(timezone.utc)).total_seconds()
+            if quote_time.tzinfo is None or quote_age < -5 or quote_age > 60 or bid <= 0 or ask <= bid:
+                raise ValueError("Tick MT5 ausente, inválido ou com mais de 60 segundos.")
+            current_price = (bid + ask) / 2.0
+        except (KeyError, TypeError, ValueError) as exc:
+            store.decide_trade_proposal(proposal_id, {
+                "status": "invalidated", "decided_by": "system",
+                "decided_at": now.isoformat(), "decision_reason": "Tick MT5 não pôde ser revalidado: " + str(exc)[:160],
+            })
+            raise HTTPException(status_code=409, detail="Tick MT5 desatualizado. Solicite nova análise.") from exc
+    else:
+        store.decide_trade_proposal(proposal_id, {
+            "status": "invalidated", "decided_by": "system",
+            "decided_at": now.isoformat(), "decision_reason": "Fonte CSV manual não fornece cotação ao vivo para revalidar aprovação.",
+        })
+        raise HTTPException(status_code=409, detail="A fonte CSV não permite revalidar o preço ao vivo. Atualize os dados e solicite nova análise.")
+
     reference_price = float(proposal["reference_price"])
-    current_price = float(current_snapshot["price"])
     drift_pct = abs(current_price - reference_price) / reference_price * 100.0
     # Conservative operational guardrail, not a statistically calibrated threshold.
     if not math.isfinite(drift_pct) or drift_pct > 0.20:
