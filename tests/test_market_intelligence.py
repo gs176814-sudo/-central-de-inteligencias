@@ -140,5 +140,23 @@ class MarketIntelligenceTests(unittest.TestCase):
             analyze_klines("BTCUSDT", "1h", make_candles([100] * 20))
 
 
+    def test_price_action_reports_structure_and_closed_candles_for_chart(self):
+        closes = [100 + (index % 8) * 0.5 + index * 0.1 for index in range(80)]
+        candles = make_candles(closes)
+        result = analyze_klines("BTCUSDT", "1h", candles)
+        self.assertIn(result["price_action"]["structure"], {"altista", "baixista", "lateral_ou_transicao", "inconclusiva"})
+        self.assertEqual(len(result["chart_candles"]), 80)
+        self.assertEqual(result["chart_candles"][-1]["close"], float(candles[-1][4]))
+        self.assertIn("method", result["price_action"])
+        self.assertIn("classification_warning", result["price_action"])
+
+    def test_price_action_requires_close_for_breakout(self):
+        candles = make_candles([100.0] * 60)
+        candles[-1][2] = "101"
+        candles[-1][4] = "100"
+        result = analyze_klines("BTCUSDT", "1h", candles)
+        self.assertEqual(result["price_action"]["breakout"], "sem_rompimento_confirmado_no_fechamento")
+
+
 if __name__ == "__main__":
     unittest.main()
