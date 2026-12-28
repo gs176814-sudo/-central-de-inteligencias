@@ -61,7 +61,7 @@ Variáveis usadas pelo backend:
 - CENTRAL_DATABASE_URL: conexão PostgreSQL; se ausente, usa CENTRAL_DATABASE_PATH.
 - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY e OPENROUTER_API_KEY: opcionais; cada papel usa o provedor definido em `central/ai_providers.py`, com fallback controlado quando aplicável.
 - `CENTRAL_AGENT_PROVIDER_<PAPEL>`: opcional, para sobrescrever o provedor de um papel específico; valores permitidos dependem dos provedores configurados.
-- Variáveis de modelo por provedor: `CENTRAL_GEMINI_MODEL`, `CENTRAL_GROQ_MODEL`, `CENTRAL_SAMBANOVA_MODEL` e `CENTRAL_OPENROUTER_MODEL`.
+- Variáveis de modelo por provedor: `CENTRAL_GEMINI_MODEL`, `CENTRAL_AI_MODEL` (Groq), `CENTRAL_SAMBANOVA_MODEL` e `CENTRAL_OPENROUTER_MODEL`.
 - BINANCE_API_KEY e BINANCE_API_SECRET: opcionais, somente para consulta de conta Spot.
 
 Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, margem e futuros desabilitados. Nunca enviar segredos pelo chat.
