@@ -1693,21 +1693,34 @@ def _load_market_candles(
             return candidate, interval, limit, candles, "Binance Spot", None
         except MarketDataError as spot_error:
             mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
-            if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
-                raise MarketDataError(
-                    "Binance Spot indisponível e não há snapshot MT5 recente para este símbolo/timeframe."
-                ) from spot_error
+            if mt5_data and _mt5_snapshot_fresh(mt5_data):
+                candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+                if len(candles) >= 60:
+                    return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+            manual_data = _latest_fresh_manual_snapshot(candidate, interval)
+            if manual_data:
+                candles = _mt5_rates_to_klines(manual_data)[-limit:]
+                if len(candles) >= 60:
+                    return candidate, interval, limit, candles, manual_data["source"], manual_data
+            raise MarketDataError(
+                "Binance Spot indisponível e não há snapshot MT5 ou CSV manual recente para este símbolo/timeframe."
+            ) from spot_error
     else:
         if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
-            raise ValueError("Símbolo com sufixo de broker exige timeframe MT5 suportado e limite entre 60 e 500.")
+            raise ValueError("Símbolo com sufixo de broker exige timeframe suportado e limite entre 60 e 500.")
         mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
-        if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
-            raise MarketDataError("Não há snapshot MT5 recente para este símbolo/timeframe.")
+        if mt5_data and _mt5_snapshot_fresh(mt5_data):
+            candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+            if len(candles) >= 60:
+                return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+        manual_data = _latest_fresh_manual_snapshot(candidate, interval)
+        if manual_data:
+            candles = _mt5_rates_to_klines(manual_data)[-limit:]
+            if len(candles) >= 60:
+                return candidate, interval, limit, candles, manual_data["source"], manual_data
+        raise MarketDataError("Não há snapshot MT5 ou CSV manual recente para este símbolo/timeframe.")
 
-    candles = _mt5_rates_to_klines(mt5_data)[-limit:]
-    if len(candles) < 60:
-        raise MarketDataError("O histórico MT5 disponível contém menos de 60 candles fechados.")
-    return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+    raise MarketDataError("Não foi possível carregar candles de uma fonte suportada.")
 
 
 def _attach_mt5_context(snapshot: dict[str, Any], mt5_data: dict[str, Any]) -> None:
