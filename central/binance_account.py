@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from typing import Any
 
-BASE_URL = "https://api.binance.com"
+BASE_URL = "https://api-gcp.binance.com"
 
 
 class BinanceAccountUnavailable(RuntimeError):
