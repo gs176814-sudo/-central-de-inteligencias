@@ -1151,7 +1151,7 @@ def list_market_forecasts(
 
 @app.post("/api/market/forecasts/evaluate")
 def evaluate_market_forecasts(
-    limit: int = Query(default=20, ge=1, le=50),
+    limit: int = Query(default=3, ge=1, le=3),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
     """Evaluate only matured forecast horizons against public Binance Spot data."""
