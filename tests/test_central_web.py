@@ -48,6 +48,14 @@ class WebMvpTests(unittest.TestCase):
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile.central").read_text(encoding="utf-8")
         self.assertIn('exec uvicorn central.server:app', dockerfile)
 
+    def test_agent_execution_exposes_operational_status_not_internal_findings(self):
+        self.assertIn("Detalhes operacionais dos 7 papéis", self.html)
+        self.assertIn("Grupo 1:", self.html)
+        self.assertIn("Grupo 2:", self.html)
+        self.assertIn("Requisições restantes:", self.html)
+        self.assertIn("Tokens restantes:", self.html)
+        self.assertIn("Os pareceres individuais permanecem internos", self.html)
+
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
         self.assertNotIn('<link rel="stylesheet" href="http', self.html)
