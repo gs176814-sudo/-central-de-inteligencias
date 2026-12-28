@@ -182,7 +182,8 @@ class CentralApiTests(unittest.TestCase):
 
 
     def test_private_api_responses_are_not_cacheable_and_have_security_headers(self):
-        response = self.client.get("/api/session/status", headers=self.headers)
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        response = self.client.get("/api/session/status", headers=headers)
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response.headers.get("cache-control", ""))
         self.assertIn("Authorization", response.headers.get("vary", ""))
