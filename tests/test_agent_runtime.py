@@ -99,6 +99,26 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertNotIn("openrouter-test", json.dumps(result))
 
     @patch("central.agent_runtime.call_compatible")
+    def test_deprecated_model_404_uses_openrouter_free_fallback(self, mocked):
+        mocked.side_effect = [
+            {"agent": "Macro e Notícias", "status": "indisponível",
+             "provider": "Google Gemini", "model": "gemini-2.5-flash",
+             "finding": "O provedor retornou HTTP 404.", "fallback_eligible": True},
+            {"agent": "Macro e Notícias", "status": "concluído",
+             "provider": "OpenRouter", "model": "openrouter/free",
+             "finding": "Análise concluída."},
+        ]
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "gemini-test",
+            "OPENROUTER_API_KEY": "openrouter-test",
+        }, clear=True):
+            result = _call_agent("Macro e Notícias", "Analise.", {"symbol": "BTCUSDT"})
+        self.assertEqual(result["status"], "concluído")
+        self.assertEqual(result["fallback_from"], "Google Gemini")
+        self.assertEqual(result["model"], "openrouter/free")
+        self.assertNotIn("openrouter-test", json.dumps(result))
+
+    @patch("central.agent_runtime.call_compatible")
     def test_non_transient_primary_failure_does_not_use_openrouter(self, mocked):
         mocked.return_value = {
             "agent": "Macro e Notícias", "status": "indisponível",
