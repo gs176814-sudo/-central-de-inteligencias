@@ -179,7 +179,9 @@ def _build_request_payload(model: str, role: str, task: str,
     payload = json.dumps({
         "model": model,
         "temperature": 0.1,
-        "max_tokens": 450,
+        "max_completion_tokens": 1200,
+        "reasoning_effort": "low",
+        "include_reasoning": False,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user_json},
@@ -294,9 +296,9 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     tasks = [
         ("Orquestrador", "Avalie qualidade, completude, consistência temporal e lacunas do conjunto de dados."),
         ("Macro e Notícias", "Analise exclusivamente as séries macro e os comunicados oficiais efetivamente presentes. Informe valores, unidades, datas e fontes. Não repita indicadores técnicos nem preço do BTC como conclusão macro. Separe fatos de hipóteses e explique um canal causal verificável para BTC ou declare evidência insuficiente."),
-        ("Analista Técnico", "Avalie tendência, médias, RSI, níveis e limitações da amostra."),
-        ("Volume e Liquidez", "Avalie volume relativo, spread e profundidade; diferencie livro exibido de fluxo executado."),
-        ("Gestão de Risco", "Identifique riscos, dados faltantes, cenários de invalidação e por que não há tamanho de posição responsável."),
+        ("Analista Técnico", "Avalie tendência, médias, RSI, níveis e limitações da amostra. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; a referência convencional de sobrevenda é abaixo de 30. Compare numericamente preço e níveis antes de classificar rompimento ou proximidade."),
+        ("Volume e Liquidez", "Avalie volume relativo, spread e profundidade; diferencie livro exibido de fluxo executado. Informe horário do livro e compare bid/ask depth com os demais dados disponíveis; não chame de liquidez alta apenas pelo spread e não infira slippage sem tamanho de ordem e estimativa de impacto."),
+        ("Gestão de Risco", "Identifique riscos, dados faltantes, cenários de invalidação e por que não há tamanho de posição responsável. Não infira slippage para ordem moderada sem tamanho, profundidade por faixa de preço e cálculo de impacto."),
     ]
     # Free-tier providers commonly enforce request-per-minute limits. Serialize
     # calls instead of launching five simultaneous requests; pause briefly between
