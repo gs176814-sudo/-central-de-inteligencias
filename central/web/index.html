@@ -16,6 +16,7 @@
 .manager-chat{margin-bottom:16px}.manager-chat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.manager-chat-head h3{margin:0 0 5px}.manager-chat-messages{display:flex;flex-direction:column;gap:10px;min-height:180px;max-height:420px;overflow-y:auto;padding:12px;margin:12px 0;background:#0b1524;border:1px solid var(--line);border-radius:12px}.manager-chat-message{max-width:92%;padding:11px 13px;border:1px solid var(--line);border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:13px}.manager-chat-message.user{align-self:flex-end;background:#173553;border-color:#315b7d}.manager-chat-message.assistant{align-self:flex-start;background:#142235}.manager-chat-meta{display:block;color:var(--muted);font-size:10px;margin-top:6px}.manager-chat-form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.manager-chat-form textarea{min-height:64px;max-height:160px}.manager-chat-note{margin-top:8px;color:var(--muted);font-size:11px;line-height:1.45}@media(max-width:560px){.manager-chat-head{flex-direction:column}.manager-chat-form{grid-template-columns:1fr}.manager-chat-form button{width:100%}.manager-chat-message{max-width:100%}}
 </style>
 <style>
+.guided-step{display:none}.guided-step.active{display:block}.guided-step-counter{display:inline-block;margin:12px 0 4px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.06em}.guided-step h4{margin:10px 0 5px}.guided-step-nav{justify-content:space-between;margin-top:14px}
 .guided-workflow{border:1px solid var(--line);background:linear-gradient(145deg,#14243a,#101b2b);border-radius:14px;padding:15px;margin:14px 0}
 .guided-workflow-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .guided-workflow h4{margin:0 0 5px;font-size:14px}
@@ -63,14 +64,31 @@
  <div class="manager-chat-head"><div><h3>Converse com o Gerente-Geral</h3><p class="muted small">Seu canal direto com a coordenação da Central.</p></div><div class="row"><span class="tag yellow" id="managerChatProvider">Aguardando conexão</span><button type="button" id="newManagerConversation">Nova conversa</button></div></div>
  <div class="guided-workflow" id="guidedWorkflow">
   <div class="guided-workflow-head"><div><h4>Assistente de análise guiada</h4><p class="muted small">Selecione o objetivo. A análise completa usa os sete agentes reais e dados disponíveis no backend.</p></div><span class="tag green">Somente leitura</span></div>
-  <div class="guided-grid">
-   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5" disabled>MetaTrader 5 • após ativar a ponte</option><option value="csv" disabled>IQ Option / Quotex • após importar CSV</option></select></div>
-   <div><label for="guidedAssetMode">Ativo</label><select id="guidedAssetMode"><option value="single">Escolher um ativo</option><option value="scan">Procurar oportunidades</option></select></div>
-   <div id="guidedSymbolWrap"><label for="guidedSymbol">Símbolo Binance</label><input id="guidedSymbol" maxlength="20" value="BTCUSDT" placeholder="Ex.: BTCUSDT"></div>
-   <div><label for="guidedInterval">Timeframe</label><select id="guidedInterval"><option value="best">Analisar qual o melhor tempo</option><option value="15m">15 minutos</option><option value="1h" selected>1 hora</option><option value="4h">4 horas</option><option value="1d">1 dia</option></select></div>
-   <div class="full"><label for="guidedObjective">Objetivo</label><select id="guidedObjective"><option value="analysis">Análise completa</option><option value="simulation">Avaliar possível operação simulada</option><option value="opportunity">Encontrar e avaliar oportunidade</option></select></div>
+  <div class="guided-step-counter" id="guidedStepCounter">ETAPA 1 DE 5</div>
+  <div class="guided-step active" data-guided-step="0">
+   <h4>1. Escolha a plataforma</h4><p class="small muted">As opções só serão liberadas quando a fonte puder ser selecionada e validada de ponta a ponta.</p>
+   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5" disabled>MetaTrader 5 • ponte local em etapa posterior</option><option value="csv" disabled>IQ Option / Quotex • importação CSV em etapa posterior</option></select></div>
   </div>
-  <div class="guided-actions"><button type="button" class="primary" id="guidedRunReview">Coordenar os 7 agentes</button><button type="button" id="guidedScan">Procurar oportunidades em vários ativos</button></div>
+  <div class="guided-step" data-guided-step="1">
+   <h4>2. Escolha a modalidade</h4><p class="small muted">A revisão multiagente completa deste fluxo está habilitada para Spot. Derivativos continuam disponíveis como painéis de contexto, sem aprovação de entrada neste fluxo.</p>
+   <div><label for="guidedMarketMode">Modalidade de mercado</label><select id="guidedMarketMode"><option value="spot">Spot • análise multiagente</option><option value="futures" disabled>Futures • contexto público somente</option><option value="options" disabled>Options • cadeia e Greeks somente</option><option value="margin" disabled>Cross Margin • contexto somente</option></select></div>
+  </div>
+  <div class="guided-step" data-guided-step="2">
+   <h4>3. Escolha um ativo ou procure oportunidades</h4>
+   <div><label for="guidedAssetMode">Como deseja encontrar o ativo?</label><select id="guidedAssetMode"><option value="single">Escolher um ativo</option><option value="scan">Procurar oportunidades</option></select></div>
+   <div id="guidedSymbolWrap"><label for="guidedSymbol">Símbolo Binance</label><input id="guidedSymbol" maxlength="20" value="BTCUSDT" placeholder="Ex.: BTCUSDT"></div>
+   <div class="guided-actions"><button type="button" id="guidedScan">Executar radar de oportunidades</button></div>
+  </div>
+  <div class="guided-step" data-guided-step="3">
+   <h4>4. Defina o timeframe</h4>
+   <div><label for="guidedInterval">Período de análise</label><select id="guidedInterval"><option value="best">Analisar qual o melhor tempo</option><option value="15m">15 minutos</option><option value="1h" selected>1 hora</option><option value="4h">4 horas</option><option value="1d">1 dia</option></select></div>
+  </div>
+  <div class="guided-step" data-guided-step="4">
+   <h4>5. Defina o objetivo e inicie a análise</h4>
+   <div><label for="guidedObjective">Objetivo</label><select id="guidedObjective"><option value="analysis">Análise completa</option><option value="simulation">Avaliar possível operação simulada</option><option value="opportunity">Encontrar e avaliar oportunidade</option></select></div>
+   <div class="guided-actions"><button type="button" class="primary" id="guidedRunReview">Coordenar os 7 agentes</button></div>
+  </div>
+  <div class="guided-actions guided-step-nav"><button type="button" id="guidedBack" disabled>Voltar</button><button type="button" class="primary" id="guidedNext">Próxima etapa</button></div>
   <p class="small muted" id="guidedStatus" role="status" aria-live="polite">O radar inicial faz uma triagem técnica de oito pares líquidos da Binance. A triagem não é recomendação nem substitui a revisão multiagente.</p>
   <div id="guidedResults" aria-live="polite"></div>
   
@@ -756,6 +774,27 @@ const $=id=>document.getElementById(id);
 const status=$('guidedStatus'),results=$('guidedResults');
 const token=()=>window.centralGetApiToken?.();
 const symbols=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','ADAUSDT','DOGEUSDT','LINKUSDT'];
+let guidedStep=0;
+let guidedCandidateSelected=false;
+const guidedSteps=Array.from(root.querySelectorAll('[data-guided-step]'));
+function renderGuidedStep(){
+ guidedSteps.forEach((step,index)=>step.classList.toggle('active',index===guidedStep));
+ $('guidedStepCounter').textContent='ETAPA '+(guidedStep+1)+' DE '+guidedSteps.length;
+ $('guidedBack').disabled=guidedStep===0;
+ $('guidedNext').classList.toggle('hidden',guidedStep===guidedSteps.length-1);
+}
+function nextGuidedStep(){
+ if(guidedStep===2){
+  if($('guidedAssetMode').value==='single'){
+   const symbol=$('guidedSymbol').value.trim().toUpperCase();
+   if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
+  }else if(!guidedCandidateSelected){
+   status.textContent='Execute o radar e selecione um ativo antes de avançar.';return;
+  }
+ }
+ if(guidedStep<guidedSteps.length-1){guidedStep++;renderGuidedStep();status.textContent='Etapa '+(guidedStep+1)+' de '+guidedSteps.length+'.';}
+}
+
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function headers(){const t=token();if(!t)throw Error('Conecte o backend pelo botão no topo.');return {'Authorization':'Bearer '+t};}
 async function get(path){const r=await fetch(path,{headers:headers(),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Consulta não concluída ('+r.status+').');return d;}
@@ -769,7 +808,7 @@ function renderCandidates(items){
   const info=document.createElement('div');const h=document.createElement('strong');h.textContent=x.symbol+' • '+x.bias;
   const p=document.createElement('p');p.textContent='Preço '+Number(x.price).toLocaleString('pt-BR',{maximumFractionDigits:8})+' • RSI '+(x.rsi==null?'—':x.rsi.toFixed(1))+' • Volume/média '+(x.volume==null?'—':x.volume.toFixed(2)+'x');
   info.append(h,p);const b=document.createElement('button');b.type='button';b.textContent='Selecionar ativo';
-  b.addEventListener('click',()=>{$('guidedSymbol').value=x.symbol;$('guidedAssetMode').value='single';$('guidedSymbolWrap').classList.remove('hidden');status.textContent=x.symbol+' selecionado. Agora execute a revisão dos sete agentes.';});
+  b.addEventListener('click',()=>{$('guidedSymbol').value=x.symbol;$('guidedAssetMode').value='single';$('guidedSymbolWrap').classList.remove('hidden');guidedCandidateSelected=true;guidedStep=3;renderGuidedStep();status.textContent=x.symbol+' selecionado. Escolha o timeframe e avance para a análise.';});
   el.append(info,b);results.append(el);
  });
 }
@@ -859,7 +898,10 @@ async function review(){
  }catch(e){status.textContent='Análise não concluída: '+e.message;}
  finally{$('guidedRunReview').disabled=false;}
 }
-$('guidedAssetMode').addEventListener('change',()=>{$('guidedSymbolWrap').classList.toggle('hidden',$('guidedAssetMode').value==='scan');});
+$('guidedAssetMode').addEventListener('change',()=>{$('guidedSymbolWrap').classList.toggle('hidden',$('guidedAssetMode').value==='scan');guidedCandidateSelected=false;status.textContent=$('guidedAssetMode').value==='scan'?'Execute o radar para encontrar e selecionar um ativo.':'Informe o símbolo que deseja analisar.';});
+$('guidedBack').addEventListener('click',()=>{if(guidedStep>0){guidedStep--;renderGuidedStep();}});
+$('guidedNext').addEventListener('click',nextGuidedStep);
+renderGuidedStep();
 $('guidedScan').addEventListener('click',scan);
 $('guidedRunReview').addEventListener('click',review);
 async function loadProposalDashboard(){
