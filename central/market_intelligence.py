@@ -144,6 +144,20 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "sma20_close_values": closes[-20:],
             "sma50_close_values": closes[-50:],
             "rsi14_close_values": closes[-15:],
+            "rsi14_changes": [round(closes[i] - closes[i - 1], 12) for i in range(len(closes) - 14, len(closes))],
+            "rsi14_gains": [round(max(closes[i] - closes[i - 1], 0.0), 12) for i in range(len(closes) - 14, len(closes))],
+            "rsi14_losses": [round(max(closes[i - 1] - closes[i], 0.0), 12) for i in range(len(closes) - 14, len(closes))],
+            "rsi14_average_gain": round(sum(max(closes[i] - closes[i - 1], 0.0) for i in range(len(closes) - 14, len(closes))) / 14, 12),
+            "rsi14_average_loss": round(sum(max(closes[i - 1] - closes[i], 0.0) for i in range(len(closes) - 14, len(closes))) / 14, 12),
+            "rsi14_relative_strength": (
+                round(
+                    sum(max(closes[i] - closes[i - 1], 0.0) for i in range(len(closes) - 14, len(closes))) /
+                    sum(max(closes[i - 1] - closes[i], 0.0) for i in range(len(closes) - 14, len(closes))),
+                    12
+                )
+                if sum(max(closes[i - 1] - closes[i], 0.0) for i in range(len(closes) - 14, len(closes))) > 0
+                else None
+            ),
             "levels_20_high_values": highs[-20:],
             "levels_20_low_values": lows[-20:],
             "volume_20_values": volumes[-20:],
