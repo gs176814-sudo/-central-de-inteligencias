@@ -50,9 +50,8 @@ def _update_provider_quota(headers: Any) -> None:
         remaining = None
     reset = _duration_seconds(limits.get("x-ratelimit-reset-tokens"))
     with _PROVIDER_RATE_LOCK:
-        if remaining is not None:
+        if remaining is not None and reset is not None:
             _PROVIDER_TOKENS_REMAINING = max(0.0, remaining)
-        if reset is not None:
             _PROVIDER_TOKENS_RESET_AT = time.monotonic() + max(0.0, reset)
 
 
