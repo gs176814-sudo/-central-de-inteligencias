@@ -1638,6 +1638,7 @@ def latest_mt5_snapshot(
     timeframe: str = Query(default="1h"),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
+    symbol = symbol.strip().upper()
     if not MT5_SYMBOL_PATTERN.fullmatch(symbol) or timeframe not in MT5_TIMEFRAME_SECONDS:
         raise HTTPException(status_code=422, detail="Símbolo ou timeframe MT5 inválido.")
     item = configured_store().get_mt5_snapshot(symbol, timeframe)
