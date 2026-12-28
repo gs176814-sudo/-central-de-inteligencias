@@ -15,8 +15,8 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 | Binance Cross Margin — elegibilidade do par e price index | Implementado em modo somente leitura, dependente de API key | Consulta MARKET_DATA com API key no header; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
 | Binance Spot — conta privada | Bloqueado por HTTP 451 | Não contornar; confirmar elegibilidade com suporte oficial |
 | MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local; análise multiagente usa snapshots recentes e avaliação histórica usa candles MT5 |
-| IQ Option | API pública oficial para desenvolvedores não localizada nesta revisão | Sinais externos para execução manual; solicitar confirmação escrita ao suporte |
-| Quotex | Regras oficiais restringem software automatizado que realiza operações sem participação direta | Não implementar bot, execução automática, scraping ou conexão não autorizada; apenas análise externa e decisão manual |
+| IQ Option | Importação manual CSV implementada; API pública oficial não localizada | Candles exportados pelo usuário; sem senha, sessão, scraping ou automação de conta |
+| Quotex | Importação manual CSV implementada; sem API pública oficial localizada; contrato aponta servidor da plataforma como referência de cotações | Somente CSV obtido pelo CEO na própria plataforma; sem login, scraping, bot ou execução automática |
 | Outras corretoras/mercados | Não avaliados individualmente | Adicionar somente após passar pelos critérios de aceitação abaixo |
 
 ## Binance
@@ -64,33 +64,24 @@ Fontes oficiais:
 
 ## IQ Option
 
-Nesta revisão não foi localizada documentação pública oficial de uma API de desenvolvedor que autorize a Central a consultar cotações, histórico ou conta por integração externa. Conteúdo educacional da própria plataforma sobre algoritmos e bots não constitui especificação de API nem autorização de acesso programático.
+Não foi localizada documentação pública oficial de uma API de desenvolvedor para contas varejistas. A Central não usa wrappers comunitários, WebSockets privados, automação de login ou scraping.
 
-**Decisão atual:**
-- Não usar wrappers comunitários, endpoints WebSocket descobertos no navegador, automação de login ou scraping.
-- A Central pode gerar análises com fontes de mercado independentes e apresentá-las como referências externas para decisão manual.
-- Antes de qualquer conector, solicitar ao suporte documentação oficial, escopo permitido, disponibilidade regional, limites, ambiente demo e regras de uso dos dados.
+**Alternativa implementada:** importação manual de CSV exportado pelo usuário, com 60–300 candles, timestamps validados e origem identificada. A Central não acessa a conta nem envia ordens. Consulte `docs/MANUAL_MARKET_DATA_IMPORT.md`.
 
-Fontes oficiais consultadas:
+Antes de qualquer conector direto, solicitar ao suporte documentação oficial, escopo permitido, disponibilidade regional, limites, ambiente demo e regras de uso dos dados.
+
+Fontes oficiais:
 - https://iqoption.com/pt/faq
-- https://blog.iqoption.com/en/how-to-set-up-a-trading-bot/
 
 ## Quotex
 
-A documentação oficial consultada contém restrições explícitas:
-- As Regras de Operações de Negociação, seção 2.5.2, proíbem mecanismos automatizados, algoritmos e softwares especializados que permitam realizar operações sem participação direta do cliente.
-- O guia oficial da plataforma também declara que software automatizado de negociação/bots é proibido.
+As regras oficiais consultadas restringem mecanismos automatizados que realizem operações sem participação direta do cliente. O contrato também declara que o servidor da própria Quotex é a fonte de referência para suas cotações.
 
-**Decisão atual:**
-- Não desenvolver bot de execução, automação de cliques, integração de ordens, scraping do terminal ou mecanismo que opere sem participação direta.
-- Não presumir que uma biblioteca não oficial é autorizada.
-- A Central pode, separadamente, oferecer análise de mercado externo para o CEO decidir manualmente, sem acessar ou controlar a conta Quotex.
-- Qualquer mudança depende de autorização formal e documentação oficial compatível com os termos.
+**Alternativa implementada:** importação manual de CSV exportado pelo CEO a partir da própria plataforma, para análise externa e decisão manual. Não implementamos bot de execução, automação de cliques, scraping do terminal, login programático ou integração de ordens.
 
 Fontes oficiais:
 - https://quotex.com/documents/pt/Rules_of_Trading_operations_QTX.pdf
 - https://quotex.com/documents/pt/Service_Agreement_QTX.pdf
-- https://blog.quotex.com/qx-academy/quotex-platform-guide/
 
 ## Particularidades de opções e OTC
 
