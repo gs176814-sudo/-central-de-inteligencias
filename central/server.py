@@ -1496,13 +1496,12 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             }
             manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
             manager["trade_plan"] = blocked_plan
-            manager["finding"] = json.dumps({
-                "status": "sem_entrada", "direction": None, "entry": None,
-                "stop_loss": None, "take_profit": None, "reason": policy_reason,
-                "invalidation": blocked_plan["invalidation"],
-            }, ensure_ascii=False)
+            manager["policy_note"] = policy_reason
             review["manager"] = manager
-            review["manager_report"] = manager["finding"]
+            original_report = str(review.get("manager_report") or manager.get("finding") or "")
+            review["manager_report"] = (
+                original_report + "\\n\\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
+            ).strip()
             review["trade_plan"] = blocked_plan
             review["binary_options_policy"] = {
                 "mode": "directional_context_only", "trade_proposal_allowed": False,
