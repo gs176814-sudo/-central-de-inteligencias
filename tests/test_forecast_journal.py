@@ -35,7 +35,7 @@ def review():
     manager = {
         "agent": "Gerente-Geral • Orquestrador", "status": "concluído",
         "trade_plan": {
-            "status": "proposta", "direction": "long", "entry": 101,
+            "status": "proposta", "direction": "long", "entry": 101, "reference_price": 100,
             "stop_loss": 98, "take_profit": 107, "risk_reward": 2.0,
             "reason": "Estrutura validada no teste.", "invalidation": "Perda do suporte.",
         },
@@ -86,15 +86,31 @@ class ForecastJournalTests(unittest.TestCase):
         self.assertIsNone(record["decision"]["direction"])
         self.assertIsNone(record["decision"]["entry"])
 
-    def test_rejects_missing_reference_price_or_timestamps(self):
-        invalid = snapshot()
-        invalid["price"] = float("nan")
-        with self.assertRaises(ValueError):
-            build_market_forecast(invalid, review())
+    def test_blocks_proposal_when_reference_price_or_timestamps_are_missing(self):
+        invalid_price = snapshot()
+        invalid_price["price"] = float("nan")
+        record = build_market_forecast(invalid_price, review())
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertIsNone(record["reference_price"])
+        self.assertIn("preço de referência", record["decision"]["reason"])
+        missing_time = snapshot()
+        missing_time.pop("observed_at")
+        record = build_market_forecast(missing_time, review())
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertIn("timestamps", record["decision"]["reason"])
+
+    def test_still_records_sem_entrada_when_market_reference_data_is_missing(self):
         invalid = snapshot()
         invalid.pop("observed_at")
-        with self.assertRaises(ValueError):
-            build_market_forecast(invalid, review())
+        invalid.pop("last_candle_close_time")
+        invalid["price"] = None
+        result = review()
+        result["trade_plan"] = {"status": "sem_entrada", "reason": "Dados de mercado incompletos."}
+        result["manager"]["trade_plan"] = result["trade_plan"]
+        record = build_market_forecast(invalid, result)
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertIsNone(record["reference_price"])
+        self.assertIsNone(record["observed_at"])
 
 
 if __name__ == "__main__":
