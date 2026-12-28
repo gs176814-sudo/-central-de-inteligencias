@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
 from urllib.error import HTTPError, URLError
@@ -331,6 +332,30 @@ def _run_agent_group(group_name: str, tasks: list[tuple[str, str]], snapshot: di
     return results
 
 
+def _snapshot_freshness_reason(snapshot: dict[str, Any], now: datetime | None = None) -> str | None:
+    """Fail closed when the local observation or latest closed candle is stale."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        observed = datetime.fromisoformat(str(snapshot["observed_at"]).replace("Z", "+00:00"))
+        candle_close = datetime.fromisoformat(str(snapshot["last_candle_close_time"]).replace("Z", "+00:00"))
+        if observed.tzinfo is None or candle_close.tzinfo is None:
+            return "Horários sem fuso horário explícito; atualidade dos dados não comprovada."
+        observed_age = (now - observed.astimezone(timezone.utc)).total_seconds()
+        candle_age = (now - candle_close.astimezone(timezone.utc)).total_seconds()
+        if observed_age < -30 or observed_age > 300:
+            return "Observação local ausente, futura ou com mais de 5 minutos."
+        interval = str(snapshot.get("interval", ""))
+        units = {"m": 60, "h": 3600, "d": 86400, "w": 604800, "M": 2678400}
+        if len(interval) < 2 or interval[-1] not in units or not interval[:-1].isdigit():
+            return "Intervalo do candle ausente ou não reconhecido."
+        interval_seconds = int(interval[:-1]) * units[interval[-1]]
+        if candle_age < -30 or candle_age > interval_seconds + 90:
+            return "Último candle fechado está fora da janela de atualidade do intervalo."
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return "Timestamps ausentes ou inválidos; atualidade dos dados não comprovada."
+    return None
+
+
 def _validated_trade_plan(raw: str, snapshot: dict[str, Any]) -> dict[str, Any]:
     """Parse and deterministically validate the manager's single trade proposal."""
     import math
@@ -347,6 +372,9 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any]) -> dict[str, Any]:
             return {**empty, "reason": _short(data.get("reason"), 500) or "Condições insuficientes."}
         if status != "proposta":
             return empty
+        freshness_error = _snapshot_freshness_reason(snapshot)
+        if freshness_error:
+            return {**empty, "reason": freshness_error}
         direction = data.get("direction")
         if direction not in ("long", "short"):
             return empty
