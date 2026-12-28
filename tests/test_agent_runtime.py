@@ -116,12 +116,18 @@ class AgentRuntimeTests(unittest.TestCase):
         headers = {
             "x-ratelimit-remaining-tokens": "4200",
             "x-ratelimit-reset-tokens": "7.66s",
+            "x-ratelimit-remaining-requests": "2",
+            "x-ratelimit-reset-requests": "2m",
         }
         with patch.object(runtime, "_PROVIDER_TOKENS_REMAINING", None):
             with patch.object(runtime, "_PROVIDER_TOKENS_RESET_AT", None):
-                _update_provider_quota(headers)
-                self.assertEqual(runtime._PROVIDER_TOKENS_REMAINING, 4200.0)
-                self.assertAlmostEqual(runtime._PROVIDER_TOKENS_RESET_AT, 107.66)
+            with patch.object(runtime, "_PROVIDER_REQUESTS_REMAINING", None):
+                with patch.object(runtime, "_PROVIDER_REQUESTS_RESET_AT", None):
+                    _update_provider_quota(headers)
+                    self.assertEqual(runtime._PROVIDER_TOKENS_REMAINING, 4200.0)
+                    self.assertAlmostEqual(runtime._PROVIDER_TOKENS_RESET_AT, 107.66)
+                    self.assertEqual(runtime._PROVIDER_REQUESTS_REMAINING, 2)
+                    self.assertAlmostEqual(runtime._PROVIDER_REQUESTS_RESET_AT, 220.0)
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
@@ -216,7 +222,16 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertAlmostEqual(_duration_seconds("7.66s"), 7.66)
         self.assertAlmostEqual(_duration_seconds("2m59.56s"), 179.56)
         self.assertAlmostEqual(_duration_seconds("350ms"), 0.35)
+        self.assertAlmostEqual(_duration_seconds("1d"), 86400.0)
         self.assertIsNone(_duration_seconds("unknown"))
+
+    @patch("central.agent_runtime.time.monotonic", return_value=100.0)
+    def test_daily_request_budget_blocks_when_rpd_is_exhausted(self, _clock):
+        import central.agent_runtime as runtime
+        with patch.object(runtime, "_LAST_PROVIDER_REQUEST_AT", 100.0):
+            with patch.object(runtime, "_PROVIDER_REQUESTS_REMAINING", 0):
+                with patch.object(runtime, "_PROVIDER_REQUESTS_RESET_AT", 200.0):
+                    self.assertFalse(_wait_for_provider_slot(500))
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime.time.monotonic", side_effect=[100.0, 108.0, 108.0])
