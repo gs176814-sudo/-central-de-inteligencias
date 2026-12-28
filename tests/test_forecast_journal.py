@@ -1,0 +1,94 @@
+import unittest
+
+from central.forecast_journal import build_market_forecast
+
+
+def snapshot():
+    return {
+        "symbol": "BTCUSDT", "market": "Binance Spot", "interval": "1h",
+        "source": "Binance public market-data API",
+        "observed_at": "2026-12-28T12:00:00+00:00",
+        "last_candle_close_time": "2026-12-28T11:59:59+00:00",
+        "price": 100.0, "bias": "neutro",
+        "indicators": {"sma20": 99.0, "sma50": 98.0, "rsi14": 52.0},
+        "levels": {"support_20": 95.0, "resistance_20": 105.0},
+        "liquidity_status": "available",
+        "liquidity": {"spread_bps": 1.2},
+    }
+
+
+def review():
+    specialists = [
+        {"agent": name, "group": "Grupo 1" if i < 3 else "Grupo 2",
+         "status": "concluído", "latency_ms": 100, "finding": "Evidência de teste."}
+        for i, name in enumerate((
+            "Macro e Notícias", "Analista Técnico", "Volume e Liquidez",
+            "Gestão de Risco", "Revisor Cético", "Síntese e Relatórios",
+        ))
+    ]
+    manager = {
+        "agent": "Gerente-Geral • Orquestrador", "status": "concluído",
+        "trade_plan": {
+            "status": "proposta", "direction": "long", "entry": 101,
+            "stop_loss": 98, "take_profit": 107, "risk_reward": 2.0,
+            "reason": "Estrutura validada no teste.", "invalidation": "Perda do suporte.",
+        },
+    }
+    return {
+        "provider": "Groq", "model": "test-model",
+        "workflow": "test-workflow", "manager": manager,
+        "trade_plan": manager["trade_plan"],
+        "roles": specialists + [manager],
+    }
+
+
+class ForecastJournalTests(unittest.TestCase):
+    def test_builds_complete_proposal_with_market_and_agent_audit(self):
+        record = build_market_forecast(snapshot(), review())
+        self.assertEqual(record["kind"], "market_forecast")
+        self.assertEqual(record["decision_status"], "proposta")
+        self.assertEqual(record["decision"]["direction"], "long")
+        self.assertEqual(record["decision"]["risk_reward"], 2.0)
+        self.assertEqual(record["reference_price"], 100.0)
+        self.assertEqual(record["specialists_total"], 6)
+        self.assertEqual(record["specialists_completed"], 6)
+        self.assertEqual(record["evaluation_status"], "pending")
+        self.assertEqual(set(record["evaluation"]), {"1h", "4h", "12h", "24h"})
+
+    def test_blocks_proposal_when_any_specialist_is_unavailable(self):
+        result = review()
+        result["roles"][2]["status"] = "indisponível"
+        record = build_market_forecast(snapshot(), result)
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertIn("seis especialistas", record["decision"]["reason"])
+        self.assertIsNone(record["decision"]["entry"])
+
+    def test_blocks_proposal_when_manager_is_unavailable(self):
+        result = review()
+        result["manager"]["status"] = "indisponível"
+        record = build_market_forecast(snapshot(), result)
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertIn("Gerente-Geral", record["decision"]["reason"])
+
+    def test_records_sem_entrada_without_inventing_direction_or_levels(self):
+        result = review()
+        result["trade_plan"] = {"status": "sem_entrada", "reason": "Dados insuficientes."}
+        result["manager"]["trade_plan"] = result["trade_plan"]
+        record = build_market_forecast(snapshot(), result)
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertIsNone(record["decision"]["direction"])
+        self.assertIsNone(record["decision"]["entry"])
+
+    def test_rejects_missing_reference_price_or_timestamps(self):
+        invalid = snapshot()
+        invalid["price"] = float("nan")
+        with self.assertRaises(ValueError):
+            build_market_forecast(invalid, review())
+        invalid = snapshot()
+        invalid.pop("observed_at")
+        with self.assertRaises(ValueError):
+            build_market_forecast(invalid, review())
+
+
+if __name__ == "__main__":
+    unittest.main()
