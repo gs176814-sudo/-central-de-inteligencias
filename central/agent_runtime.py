@@ -211,24 +211,35 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         },
         method="POST",
     )
-    try:
-        with urlopen(request, timeout=25) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        finding = data["choices"][0]["message"]["content"].strip()
-        if not finding:
-            raise ValueError("Resposta vazia do modelo.")
-        return {"agent": role, "status": "concluído", "model": model, "finding": finding}
-    except HTTPError as exc:
-        if exc.code == 413:
-            detail = "A Groq recusou o tamanho da requisição (HTTP 413), mesmo após compactação. A análise não foi concluída."
-        elif exc.code == 429:
-            detail = "Limite gratuito do provedor atingido; tente novamente depois."
-        else:
-            detail = f"Provedor retornou HTTP {exc.code}."
-        return {"agent": role, "status": "indisponível", "model": model, "finding": detail}
-    except (URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError):
-        return {"agent": role, "status": "indisponível", "model": model,
-                "finding": "Falha de conexão ou formato de resposta do provedor; nenhuma conclusão foi gerada."}
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=25) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            finding = data["choices"][0]["message"]["content"].strip()
+            if not finding:
+                raise ValueError("Resposta vazia do modelo.")
+            return {"agent": role, "status": "concluído", "model": model, "finding": finding}
+        except HTTPError as exc:
+            if exc.code == 413:
+                detail = "A Groq recusou o tamanho da requisição (HTTP 413), mesmo após compactação. A análise não foi concluída."
+            elif exc.code == 429:
+                retry_after = None
+                try:
+                    retry_after = float(exc.headers.get("Retry-After", ""))
+                except (TypeError, ValueError, AttributeError):
+                    pass
+                if retry_after is not None and 0 < retry_after <= 30 and attempt < 2:
+                    time.sleep(retry_after)
+                    continue
+                detail = "Limite do provedor atingido. A Central respeitou o Retry-After quando informado; sem janela segura de repetição, a chamada foi encerrada."
+            else:
+                detail = f"Provedor retornou HTTP {exc.code}."
+            return {"agent": role, "status": "indisponível", "model": model, "finding": detail}
+        except (URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError):
+            return {"agent": role, "status": "indisponível", "model": model,
+                    "finding": "Falha de conexão ou formato de resposta do provedor; nenhuma conclusão foi gerada."}
+    return {"agent": role, "status": "indisponível", "model": model,
+            "finding": "Limite de tentativas do provedor atingido."}
 
 
 def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
