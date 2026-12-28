@@ -173,6 +173,18 @@ def call_compatible(provider: str, payload: bytes, role: str, model: str) -> dic
     if provider == "openrouter":
         headers["HTTP-Referer"] = "https://central-de-inteligencias-2vea.onrender.com"
         headers["X-Title"] = "Central de Inteligencias"
+    try:
+        body = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return {"agent": role, "status": "indisponível", "provider": config["label"],
+                "model": model, "finding": "Payload interno inválido; chamada não enviada."}
+    # These fields are Groq-specific; normalize limits for OpenAI-compatible APIs.
+    body.pop("reasoning_effort", None)
+    body.pop("include_reasoning", None)
+    if "max_completion_tokens" in body:
+        body["max_tokens"] = body.pop("max_completion_tokens")
+    body["model"] = model
+    payload = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     request = Request(endpoint, data=payload, headers=headers, method="POST")
     limiter = _LIMITERS[provider]
     try:
