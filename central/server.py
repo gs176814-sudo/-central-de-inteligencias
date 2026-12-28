@@ -886,11 +886,16 @@ class CentralStore:
                 "SELECT data, created_at, updated_at FROM mt5_market_snapshots "
                 "ORDER BY updated_at DESC LIMIT ?", (limit,)
             ).fetchall()
-        return [
-            {**json.loads(row["data"]), "created_at": row["created_at"],
-             "updated_at": row["updated_at"]}
-            for row in rows
-        ]
+        summaries = []
+        for row in rows:
+            data = json.loads(row["data"])
+            summaries.append({
+                "symbol": data.get("symbol"), "timeframe": data.get("timeframe"),
+                "source": data.get("source"), "collected_at": data.get("collected_at"),
+                "bar_count": len(data.get("rates", [])), "tick": data.get("tick"),
+                "created_at": row["created_at"], "updated_at": row["updated_at"],
+            })
+        return summaries
 
     def update_paper_trade_if_unchanged(
         self, record_id: str, expected: dict[str, Any], data: dict[str, Any]
@@ -1260,20 +1265,65 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
         raise HTTPException(status_code=503, detail="Configure ao menos um provedor de IA no ambiente do Render para ativar os agentes.")
     try:
         symbol, interval, limit = validate_request(symbol, interval, limit)
-        candles = fetch_klines(symbol, interval, limit)
-        snapshot = analyze_klines(symbol, interval, candles)
+        mt5_data = None
         try:
-            _attach_market_data_consistency(snapshot, analyze_order_book(fetch_order_book(symbol)))
-        except (MarketDataError, ValueError):
-            snapshot["liquidity"] = None
-            snapshot["liquidity_status"] = "unavailable"
+            candles = fetch_klines(symbol, interval, limit)
+            data_source = "Binance Spot"
+        except MarketDataError as spot_error:
+            mt5_data = configured_store().get_mt5_snapshot(symbol, interval)
+            if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
+                raise MarketDataError(
+                    "Binance Spot indisponível e não há snapshot MT5 recente para este símbolo/timeframe."
+                ) from spot_error
+            candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+            if len(candles) < 60:
+                raise MarketDataError("O histórico MT5 disponível contém menos de 60 candles fechados.")
+            data_source = "MetaTrader5"
+        snapshot = analyze_klines(symbol, interval, candles)
+        snapshot["market_data_source"] = data_source
+        if data_source == "MetaTrader5":
+            snapshot["market"] = "MetaTrader 5"
+            snapshot["source"] = "MetaTrader5 local bridge"
+            snapshot["volume_source"] = "tick_volume"
+            snapshot["mt5_context"] = {
+                "status": "available", "collected_at": mt5_data["collected_at"],
+                "bar_count": len(mt5_data["rates"]), "tick": mt5_data["tick"],
+                "limitations": [
+                    "Volume recebido do MT5 é tick_volume; não equivale necessariamente a volume negociado.",
+                    "A ponte fornece melhor bid/ask, não profundidade completa do livro.",
+                ],
+            }
+            tick = mt5_data["tick"]
+            bid, ask = float(tick["bid"]), float(tick["ask"])
+            mid = (bid + ask) / 2.0
+            spread = ask - bid
+            snapshot["liquidity"] = {
+                "status": "partial", "source": "MetaTrader 5 best bid/ask tick",
+                "best_bid": bid, "best_ask": ask, "spread": spread,
+                "spread_pct": spread / mid * 100.0 if mid > 0 else None,
+                "bid_depth": None, "ask_depth": None, "imbalance": None,
+                "reference_time_gap_seconds": None,
+                "limitations": ["Sem profundidade de mercado; apenas bid/ask do último tick."],
+            }
+            snapshot["liquidity_status"] = "partial"
+        else:
+            snapshot["market"] = "Binance Spot"
+            snapshot["source"] = "Binance Spot public candles"
+            try:
+                _attach_market_data_consistency(snapshot, analyze_order_book(fetch_order_book(symbol)))
+            except (MarketDataError, ValueError):
+                snapshot["liquidity"] = None
+                snapshot["liquidity_status"] = "unavailable"
         try:
             snapshot["macro"] = fetch_brazil_macro_snapshot()
         except MacroDataError:
             snapshot["macro"] = None
         snapshot["official_news"] = fetch_global_central_bank_news()
         try:
-            snapshot["futures_context"] = fetch_futures_context(symbol)
+            if data_source == "Binance Spot":
+                snapshot["futures_context"] = fetch_futures_context(symbol)
+            else:
+                raise FuturesDataError("Contexto Futures Binance não se aplica à fonte MT5.")
         except (FuturesDataError, ValueError) as exc:
             snapshot["futures_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1281,7 +1331,10 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "execution": "disabled",
             }
         try:
-            snapshot["options_context"] = fetch_options_context(symbol)
+            if data_source == "Binance Spot":
+                snapshot["options_context"] = fetch_options_context(symbol)
+            else:
+                raise OptionsDataError("Contexto Options Binance não se aplica à fonte MT5.")
         except (OptionsDataError, ValueError) as exc:
             snapshot["options_context"] = {
                 "status": "unavailable", "underlying": symbol,
@@ -1289,7 +1342,10 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "execution": "disabled",
             }
         try:
-            snapshot["margin_context"] = fetch_margin_context(symbol)
+            if data_source == "Binance Spot":
+                snapshot["margin_context"] = fetch_margin_context(symbol)
+            else:
+                raise MarginDataError("Contexto Margin Binance não se aplica à fonte MT5.")
         except (MarginDataError, ValueError) as exc:
             snapshot["margin_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1305,7 +1361,9 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "status": "unavailable", "symbol": symbol, "interval": interval,
                 "sample_size": 0, "warning": "Histórico de operações simuladas indisponível nesta consulta.",
             }
-        return snapshot, generate_multi_agent_review(snapshot)
+        review = generate_multi_agent_review(snapshot)
+        review["market_data_source"] = data_source
+        return snapshot, review
     except AgentRuntimeUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
@@ -1459,6 +1517,34 @@ def binance_margin_context(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+def _mt5_rates_to_klines(snapshot: dict[str, Any]) -> list[list]:
+    """Adapt closed MT5 bars to the internal kline shape without inventing volume."""
+    timeframe = str(snapshot.get("timeframe", ""))
+    duration = MT5_TIMEFRAME_SECONDS.get(timeframe)
+    if not duration:
+        raise ValueError("Timeframe MT5 não suportado para análise.")
+    output = []
+    for rate in snapshot.get("rates", []):
+        open_ms = int(rate["time"]) * 1000
+        close_ms = (int(rate["time"]) + duration) * 1000 - 1
+        close = float(rate["close"])
+        real_volume = float(rate.get("real_volume", 0))
+        output.append([
+            open_ms, float(rate["open"]), float(rate["high"]),
+            float(rate["low"]), close, float(rate["tick_volume"]),
+            close_ms, real_volume * close, 0, 0, 0, 0,
+        ])
+    return output
+
+
+def _mt5_snapshot_fresh(snapshot: dict[str, Any], max_age_seconds: int = 300) -> bool:
+    try:
+        collected = datetime.fromisoformat(snapshot["collected_at"].replace("Z", "+00:00"))
+        return (datetime.now(timezone.utc) - collected).total_seconds() <= max_age_seconds
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _verify_mt5_bridge(request: Request) -> None:
     expected = os.getenv("MT5_BRIDGE_TOKEN", "").strip()
     if len(expected) < 32:
@@ -1501,10 +1587,12 @@ def latest_mt5_snapshot(
     collected = datetime.fromisoformat(item["collected_at"].replace("Z", "+00:00"))
     age = max(0.0, (datetime.now(timezone.utc) - collected).total_seconds())
     return {
-        **item,
+        "symbol": item["symbol"], "timeframe": item["timeframe"],
+        "source": item["source"], "collected_at": item["collected_at"],
+        "tick": item["tick"], "bar_count": len(item.get("rates", [])),
+        "created_at": item["created_at"], "updated_at": item["updated_at"],
         "bridge_status": "available" if age <= 300 else "stale",
-        "age_seconds": round(age, 2),
-        "execution": "disabled",
+        "age_seconds": round(age, 2), "execution": "disabled",
     }
 
 
