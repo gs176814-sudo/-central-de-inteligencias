@@ -161,6 +161,20 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(evaluated["source"], "MetaTrader 5 closed candle")
         self.assertAlmostEqual(evaluated["return_pct"], 3.0)
 
+    def test_mt5_technical_analysis_accepts_broker_suffix_symbols(self):
+        payload = validate_mt5_snapshot(mt5_payload(symbol="EURUSD.a"))
+        configured_store().save_mt5_snapshot(payload)
+        with (
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=EURUSD.a&interval=1h&limit=100",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market_data_source"], "MetaTrader5")
+        self.assertEqual(response.json()["source"], "MetaTrader5 local bridge")
+
     def test_mt5_snapshot_can_feed_multi_agent_review_when_binance_lacks_symbol(self):
         payload = validate_mt5_snapshot(mt5_payload())
         configured_store().save_mt5_snapshot(payload)
