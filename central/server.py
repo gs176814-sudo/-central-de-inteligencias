@@ -38,7 +38,7 @@ from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
 from central.risk_engine import calculate_long_spot_size
-from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient
+from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient, _snapshot_freshness_reason
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 from central.economic_calendar import fetch_economic_calendar
@@ -254,6 +254,10 @@ class RecordInput(BaseModel):
 class ManagerChatInput(BaseModel):
     conversation_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     message: str = Field(min_length=1, max_length=4000)
+
+
+class ProposalDecisionInput(BaseModel):
+    approve: bool
 
 
 class SnapshotInput(BaseModel):
@@ -500,6 +504,19 @@ class CentralStore:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS trade_proposals (
+                    id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_trade_proposals_status_created
+                ON trade_proposals(status, created_at DESC)
             """)
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_market_forecasts_created
@@ -794,6 +811,91 @@ class CentralStore:
                 return None
             row = db.execute("SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)).fetchone()
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
+
+    def create_trade_proposal(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Persist an immutable, expiring CEO decision proposal; never an order."""
+        if not isinstance(data, dict) or data.get("kind") != "trade_proposal":
+            raise ValueError("Proposta de operação inválida.")
+        if data.get("status") != "pending" or not data.get("payload_hash"):
+            raise ValueError("Proposta deve iniciar pendente e possuir hash de integridade.")
+        self.initialize()
+        record_id, now = str(uuid.uuid4()), utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self.session() as db:
+            db.execute(
+                "INSERT INTO trade_proposals(id, status, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (record_id, "pending", encoded, now, now)
+            )
+            details = json.dumps({
+                "symbol": data.get("symbol"), "interval": data.get("interval"),
+                "expires_at": data.get("expires_at"), "payload_hash": data.get("payload_hash"),
+            }, ensure_ascii=False, separators=(",", ":"))
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("trade_proposal_created", "trade_proposals", record_id, now, details)
+            )
+        return {**data, "id": record_id, "created_at": now, "updated_at": now}
+
+    def get_trade_proposal(self, record_id: str) -> dict[str, Any] | None:
+        self.initialize()
+        with self.session() as db:
+            row = db.execute(
+                "SELECT id, data, created_at, updated_at FROM trade_proposals WHERE id = ?",
+                (record_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return {**json.loads(row["data"]), "id": row["id"],
+                "created_at": row["created_at"], "updated_at": row["updated_at"]}
+
+    def list_trade_proposals(self, limit: int = 50) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 200:
+            raise ValueError("O limite de propostas deve ficar entre 1 e 200.")
+        self.initialize()
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT id, data, created_at, updated_at FROM trade_proposals "
+                "ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [{**json.loads(row["data"]), "id": row["id"],
+                 "created_at": row["created_at"], "updated_at": row["updated_at"]}
+                for row in rows]
+
+    def decide_trade_proposal(self, record_id: str, changes: dict[str, Any]) -> dict[str, Any] | None:
+        """Atomically consume a pending proposal into one terminal CEO decision."""
+        allowed = {"approved_pending_simulation_sizing", "rejected", "expired", "invalidated"}
+        status_value = changes.get("status")
+        if status_value not in allowed:
+            raise ValueError("Estado final de proposta inválido.")
+        current = self.get_trade_proposal(record_id)
+        if current is None or current.get("status") != "pending":
+            return None
+        stored = {key: value for key, value in current.items()
+                  if key not in {"id", "created_at", "updated_at"}}
+        updated = {**stored, **changes}
+        now = utc_now()
+        encoded = json.dumps(updated, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self.session() as db:
+            cursor = db.execute(
+                "UPDATE trade_proposals SET status = ?, data = ?, updated_at = ? "
+                "WHERE id = ? AND status = 'pending'",
+                (status_value, encoded, now, record_id)
+            )
+            if cursor.rowcount != 1:
+                return None
+            details = json.dumps({
+                "status": status_value, "symbol": current.get("symbol"),
+                "actor": changes.get("decided_by"), "reason": changes.get("decision_reason"),
+            }, ensure_ascii=False, separators=(",", ":"))
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("trade_proposal_" + status_value, "trade_proposals", record_id, now, details)
+            )
+        return {**updated, "id": record_id, "created_at": current["created_at"],
+                "updated_at": now}
 
     def create_market_forecast(self, data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(data, dict) or data.get("kind") != "market_forecast":
@@ -1634,7 +1736,164 @@ def create_market_agent_forecast(
         "decision_status": stored["decision_status"],
         "created_at": stored["created_at"],
     }
+    plan = review.get("trade_plan") or {}
+    if plan.get("status") == "proposta":
+        now = datetime.now(timezone.utc)
+        immutable = {
+            "symbol": snapshot["symbol"], "interval": snapshot["interval"],
+            "market_data_source": review.get("market_data_source"),
+            "source": snapshot.get("source"), "observed_at": snapshot.get("observed_at"),
+            "last_candle_close_time": snapshot.get("last_candle_close_time"),
+            "reference_price": float(plan["reference_price"]), "trade_plan": plan,
+        }
+        payload_hash = hashlib.sha256(json.dumps(
+            immutable, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")).hexdigest()
+        proposal = configured_store().create_trade_proposal({
+            "kind": "trade_proposal", **immutable, "payload_hash": payload_hash,
+            "manager_report": str(review.get("manager_report") or "")[:6000],
+            "created_for": "CEO", "created_at": now.isoformat(),
+            "expires_at": (now + timedelta(minutes=10)).isoformat(),
+            "status": "pending", "execution": "paper_only_pending_CEO_approval",
+        })
+        review["proposal_record"] = {
+            "id": proposal["id"], "status": proposal["status"],
+            "expires_at": proposal["expires_at"], "payload_hash": proposal["payload_hash"],
+        }
     return review
+
+
+@app.get("/api/market/proposals")
+def list_market_proposals(
+    limit: int = Query(default=50, ge=1, le=200),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Return persistent CEO proposals and their immutable decision history."""
+    return {"items": configured_store().list_trade_proposals(limit=limit)}
+
+
+@app.post("/api/market/proposals/{proposal_id}/decision")
+def decide_market_proposal(
+    proposal_id: str,
+    payload: ProposalDecisionInput,
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    store = configured_store()
+    proposal = store.get_trade_proposal(proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="Proposta não encontrada.")
+    if proposal.get("status") != "pending":
+        raise HTTPException(status_code=409, detail="Esta proposta já recebeu uma decisão ou não está mais válida.")
+
+    now = datetime.now(timezone.utc)
+    try:
+        expires_at = datetime.fromisoformat(str(proposal["expires_at"]).replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError):
+        expires_at = now - timedelta(seconds=1)
+    if expires_at.tzinfo is None or now >= expires_at.astimezone(timezone.utc):
+        store.decide_trade_proposal(proposal_id, {
+            "status": "expired", "decided_by": "CEO",
+            "decided_at": now.isoformat(), "decision_reason": "Prazo de aprovação expirado.",
+        })
+        raise HTTPException(status_code=409, detail="Proposta expirada. Solicite uma nova análise.")
+
+    immutable = {
+        "symbol": proposal.get("symbol"), "interval": proposal.get("interval"),
+        "market_data_source": proposal.get("market_data_source"),
+        "source": proposal.get("source"), "observed_at": proposal.get("observed_at"),
+        "last_candle_close_time": proposal.get("last_candle_close_time"),
+        "reference_price": proposal.get("reference_price"),
+        "trade_plan": proposal.get("trade_plan"),
+    }
+    digest = hashlib.sha256(json.dumps(
+        immutable, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(digest, str(proposal.get("payload_hash") or "")):
+        store.decide_trade_proposal(proposal_id, {
+            "status": "invalidated", "decided_by": "system",
+            "decided_at": now.isoformat(), "decision_reason": "Falha de integridade do escopo aprovado.",
+        })
+        raise HTTPException(status_code=409, detail="Integridade da proposta não confirmada.")
+
+    if not payload.approve:
+        decided = store.decide_trade_proposal(proposal_id, {
+            "status": "rejected", "decided_by": "CEO",
+            "decided_at": now.isoformat(), "decision_reason": "Rejeitada pelo CEO.",
+        })
+        if decided is None:
+            raise HTTPException(status_code=409, detail="A proposta já foi decidida em outra solicitação.")
+        return {"status": "rejected", "proposal": decided, "execution": "disabled"}
+
+    try:
+        symbol, interval, _, candles, data_source, mt5_data = _load_market_candles(
+            str(proposal["symbol"]), str(proposal["interval"]), 100
+        )
+        current_snapshot = analyze_klines(symbol, interval, candles)
+        current_snapshot["market_data_source"] = data_source
+        if data_source == "MetaTrader5":
+            _attach_mt5_context(current_snapshot, mt5_data)
+        elif str(data_source).startswith("Manual CSV:"):
+            _attach_manual_context(current_snapshot, mt5_data)
+    except (MarketDataError, ValueError) as exc:
+        store.decide_trade_proposal(proposal_id, {
+            "status": "invalidated", "decided_by": "system",
+            "decided_at": now.isoformat(), "decision_reason": "Não foi possível revalidar o feed: " + str(exc)[:180],
+        })
+        raise HTTPException(status_code=409, detail="Feed indisponível para revalidação. Gere uma nova análise.") from exc
+
+    freshness_error = _snapshot_freshness_reason(current_snapshot, now=now)
+    if freshness_error:
+        store.decide_trade_proposal(proposal_id, {
+            "status": "invalidated", "decided_by": "system",
+            "decided_at": now.isoformat(), "decision_reason": freshness_error,
+        })
+        raise HTTPException(status_code=409, detail="Dados desatualizados; solicite nova análise.")
+    if data_source != proposal.get("market_data_source"):
+        store.decide_trade_proposal(proposal_id, {
+            "status": "invalidated", "decided_by": "system",
+            "decided_at": now.isoformat(), "decision_reason": "A fonte de mercado mudou desde a proposta.",
+        })
+        raise HTTPException(status_code=409, detail="A fonte de dados mudou. Solicite nova análise.")
+    reference_price = float(proposal["reference_price"])
+    current_price = float(current_snapshot["price"])
+    drift_pct = abs(current_price - reference_price) / reference_price * 100.0
+    # Conservative operational guardrail, not a statistically calibrated threshold.
+    if not math.isfinite(drift_pct) or drift_pct > 0.20:
+        store.decide_trade_proposal(proposal_id, {
+            "status": "invalidated", "decided_by": "system",
+            "decided_at": now.isoformat(),
+            "decision_reason": f"Preço mudou {drift_pct:.4f}% desde a proposta; limite operacional de 0,20%.",
+        })
+        raise HTTPException(status_code=409, detail="Preço mudou além do limite de revalidação. Solicite nova análise.")
+
+    decided = store.decide_trade_proposal(proposal_id, {
+        "status": "approved_pending_simulation_sizing", "decided_by": "CEO",
+        "decided_at": now.isoformat(), "decision_reason": "Aprovada pelo CEO após revalidação.",
+        "price_at_approval": current_price, "price_drift_pct": round(drift_pct, 6),
+        "execution": "paper_only_pending_explicit_position_sizing",
+    })
+    if decided is None:
+        raise HTTPException(status_code=409, detail="A proposta já foi decidida em outra solicitação.")
+    return {
+        "status": "approved_pending_simulation_sizing",
+        "proposal": decided,
+        "dashboard": {
+            "symbol": decided["symbol"], "interval": decided["interval"],
+            "market_data_source": decided["market_data_source"],
+            "direction": decided["trade_plan"]["direction"],
+            "entry": decided["trade_plan"]["entry"],
+            "stop_loss": decided["trade_plan"]["stop_loss"],
+            "take_profit": decided["trade_plan"]["take_profit"],
+            "risk_reward": decided["trade_plan"]["risk_reward"],
+            "reference_price": decided["reference_price"],
+            "price_at_approval": current_price,
+            "price_drift_pct": round(drift_pct, 6),
+            "status": "Aprovada • aguardando dimensionamento da simulação",
+            "execution": "disabled",
+        },
+        "execution": "disabled",
+        "note": "A aprovação cria um registro persistente no painel. Não abre posição simulada até o CEO informar patrimônio, risco e quantidade.",
+    }
 
 
 @app.get("/api/market/forecasts")
