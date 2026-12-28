@@ -1,6 +1,6 @@
 import unittest
 
-from central.learning_engine import create_observation, resolve_observation, summarize_observations
+from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_forecast_feedback
 
 
 class LearningEngineTests(unittest.TestCase):
