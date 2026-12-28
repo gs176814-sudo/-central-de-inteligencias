@@ -1097,6 +1097,7 @@ class CentralStore:
                             provider: str | None = None, model: str | None = None,
                             message_status: str = "completed") -> dict[str, Any]:
         """Persist one manager-chat message without changing snapshot revision."""
+        self.initialize()
         if role not in {"user", "assistant"}:
             raise ValueError("Papel de mensagem inválido.")
         if not isinstance(content, str) or not content.strip() or len(content) > 4000:
@@ -2232,6 +2233,8 @@ def manager_chat_history(
 @app.post("/api/chat")
 def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
     """Chat with the configured Gerente-Geral model; no tools or financial execution."""
+    if not payload.message.strip():
+        raise HTTPException(status_code=422, detail="A mensagem não pode estar vazia.")
     store = configured_store()
     role = "Gerente-Geral • Orquestrador"
     previous = store.list_chat_messages(payload.conversation_id, limit=12)
