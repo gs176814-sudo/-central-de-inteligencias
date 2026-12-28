@@ -39,7 +39,13 @@ Os limites podem mudar e alguns dependem do projeto, conta, modelo e região. A 
 - SambaNova Cloud: https://cloud.sambanova.ai/
 - OpenRouter: https://openrouter.ai/
 
-## Migração de modelos Gemini\n\n`gemini-2.5-flash` e `gemini-2.5-pro` foram descontinuados no AI Studio a partir de 1º de dezembro de 2026. A Central usa `gemini-3.5-flash-lite` como padrão. Se o projeto Google não tiver elegibilidade ao Free Tier, o provedor pode retornar 403/429; a Central tenta `openrouter/free` quando o erro é recuperável e não habilita billing nem prepayment.\n\nReferência oficial: https://aistudio.google.com/docs/deprecations\n\n## Provedores fora do escopo gratuito
+## Migração de modelos Gemini
+
+`gemini-2.5-flash` e `gemini-2.5-pro` foram descontinuados no AI Studio a partir de 1º de dezembro de 2026. A Central usa `gemini-3.5-flash-lite` como padrão. Se o projeto Google não tiver elegibilidade ao Free Tier, o provedor pode retornar 403/429; a Central tenta `openrouter/free` quando o erro é recuperável e não habilita billing nem prepayment.
+
+Referência oficial: https://aistudio.google.com/docs/deprecations
+
+## Provedores fora do escopo gratuito
 
 Claude API, Mistral API, Together AI e Cerebras não foram incluídos na rota gratuita permanente porque as condições verificadas exigiam crédito, pagamento ou ofereciam apenas crédito temporário. Interfaces gratuitas de chat não equivalem a acesso gratuito à API.
 
