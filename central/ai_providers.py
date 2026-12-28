@@ -60,7 +60,7 @@ ROLE_DEFAULTS = {
     "Macro e Notícias": "gemini",
     "Analista Técnico": "groq",
     "Volume e Liquidez": "gemini",
-    "Gestão de Risco": "sambanova",
+    "Gestão de Risco": "gemini",
     "Revisor Cético": "gemini",
     "Síntese e Relatórios": "groq",
     "Gerente-Geral • Orquestrador": "groq",
