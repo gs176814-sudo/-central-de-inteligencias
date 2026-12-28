@@ -581,6 +581,34 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(closed.json()["status"], "closed")
         self.assertIsNotNone(closed.json()["r_multiple"])
 
+    def test_manual_close_returns_conflict_if_trade_changed_concurrently(self):
+        from central.server import configured_store
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        payload = {
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 10, "slippage_bps": 5,
+            "source": "Binance Spot", "observed_at": "2026-12-27T12:00:00Z",
+            "interval": "1h",
+            "thesis": "Tendência, volume e estrutura sustentam a hipótese.",
+            "invalidation": "Fechamento abaixo do suporte definido.",
+            "stop_price": 95, "target_price": 110,
+        }
+        opened = self.client.post("/api/paper/trades", json=payload, headers=headers)
+        self.assertEqual(opened.status_code, 201)
+        store = configured_store()
+        with patch("central.server.configured_store", return_value=store):
+            with patch.object(store, "update_paper_trade_if_unchanged", return_value=None):
+                response = self.client.post(
+                    f"/api/paper/trades/{opened.json()['id']}/close",
+                    json={
+                        "exit_price": 105, "exit_source": "Binance Spot",
+                        "exit_observed_at": "2026-12-27T13:00:00Z",
+                    },
+                    headers=headers,
+                )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("alterada por outra solicitação", response.json()["detail"])
+
     def test_authenticated_monitor_closes_virtual_trade_when_closed_candle_hits_target(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
         now = datetime.now(timezone.utc)

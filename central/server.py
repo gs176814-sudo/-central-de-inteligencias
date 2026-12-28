@@ -1548,9 +1548,12 @@ def close_paper_trade_endpoint(
         updated = close_paper_trade(
             trade, payload.exit_price, payload.exit_source, payload.exit_observed_at
         )
-        result = store.update_paper_trade(trade_id, updated)
+        result = store.update_paper_trade_if_unchanged(trade_id, trade, updated)
         if result is None:
-            raise HTTPException(status_code=404, detail="Operação simulada não encontrada.")
+            raise HTTPException(
+                status_code=409,
+                detail="A operação foi alterada por outra solicitação. Atualize o painel antes de tentar novamente.",
+            )
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
