@@ -438,9 +438,13 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     manager["group"] = "Gerência-Geral • entrega exclusiva ao CEO"
     manager_ms = round((time.monotonic() - manager_started) * 1000)
     manager_plan = _validated_trade_plan(manager.get("finding", ""), snapshot)
+    unavailable_specialists = [x["agent"] for x in group1 + group2 if x.get("status") != "concluído"]
     if manager.get("status") != "concluído":
         manager_plan["status"] = "sem_entrada"
         manager_plan["reason"] = "Gerente-Geral indisponível; proposta bloqueada."
+    elif unavailable_specialists:
+        manager_plan["status"] = "sem_entrada"
+        manager_plan["reason"] = "Proposta bloqueada: nem todos os seis especialistas concluíram a análise (" + ", ".join(unavailable_specialists) + ")."
     manager["trade_plan"] = manager_plan
 
     roles = group1 + group2 + [manager]
