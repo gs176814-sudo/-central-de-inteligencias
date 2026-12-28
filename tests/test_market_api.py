@@ -119,6 +119,29 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         self.assertEqual(analysis.json()["liquidity_status"], "unavailable")
         self.assertIn("CSV", analysis.json()["volume_source"])
 
+    def test_manual_binary_options_feed_never_produces_an_entry_plan(self):
+        imported = self.client.post(
+            "/api/market/import/csv", json=manual_csv_payload(), headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        proposed_review = {
+            "manager": {"trade_plan": {"status": "proposta"}, "finding": "proposal"},
+            "trade_plan": {"status": "proposta", "direction": "long"},
+            "decision": {"stance": "proposta"},
+        }
+        with (
+            patch("central.server.runtime_status", return_value={"configured": True}),
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"status": "ok"}),
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": []}),
+            patch("central.server.generate_multi_agent_review", return_value=proposed_review),
+        ):
+            snapshot, review = _build_market_agent_review("EURUSD_otc", "1h", 100)
+        self.assertEqual(snapshot["source"], "Manual CSV: Quotex")
+        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertFalse(review["binary_options_policy"]["trade_proposal_allowed"])
+        self.assertEqual(review["manager"]["trade_plan"]["status"], "sem_entrada")
+
     def test_manual_csv_forecast_is_evaluated_from_same_venue_candles(self):
         payload = manual_csv_payload(close_override=1.1030)
         imported = self.client.post(
