@@ -54,3 +54,16 @@ O diário avalia previsões em 1h, 4h, 12h e 24h usando candles posteriores da m
 ## Critério de encerramento das pendências do CEO
 
 A sincronização do painel só será considerada validada após backup, login autenticado, confirmação de revisão/contagem, recarga da página e nova leitura dos dados remotos. A ponte MT5 e a leitura privada Binance são opcionais e não bloqueiam o modo de inteligência baseado em dados públicos/manual.
+
+## Nova etapa — assistente guiado e aprovação de propostas
+
+**Ações reservadas para o CEO após a publicação e validação técnica:**
+
+| Ação | Quando | Observação |
+|---|---|---|
+| Validar a interface guiada | Após o deploy final, entrar no painel pelo PC e celular | Confirmar que o radar, a seleção de ativo e a revisão multiagente aparecem corretamente na sessão autenticada |
+| Decidir propostas | Somente quando a Central apresentar uma proposta válida | A decisão fica registrada e vinculada ao hash exato da proposta; a aprovação expira em 10 minutos e revalida cotação/fonte |
+| Definir parâmetros da simulação | Depois de aprovar uma proposta | Informar patrimônio simulado, risco máximo e quantidade. Sem esses dados, a proposta fica aprovada, mas não abre uma posição simulada |
+| Ativar fontes opcionais | Somente se desejar | MT5 exige ponte local; IQ Option e Quotex exigem CSV exportado da própria plataforma |
+
+A aprovação não envia ordens e não cria posição real. O fluxo atual registra a decisão e mostra os níveis no painel; a abertura de paper trade depende da etapa explícita de dimensionamento, que permanece separada.

@@ -64,6 +64,7 @@
   <div class="guided-actions"><button type="button" class="primary" id="guidedRunReview">Coordenar os 7 agentes</button><button type="button" id="guidedScan">Procurar oportunidades em vários ativos</button></div>
   <p class="small muted" id="guidedStatus" role="status" aria-live="polite">O radar inicial faz uma triagem técnica de oito pares líquidos da Binance. A triagem não é recomendação nem substitui a revisão multiagente.</p>
   <div id="guidedResults" aria-live="polite"></div>
+  <div class="guided-result" id="guidedProposalDashboard"><strong>Propostas e decisões do CEO</strong><div id="guidedProposalItems" class="list" style="margin-top:8px"><div class="empty">Nenhuma proposta carregada.</div></div></div>
  </div>
  <div class="manager-chat-messages" id="managerChatMessages" aria-live="polite"><div class="empty">Conecte o backend pelo botão no topo para iniciar uma conversa persistente com o Gerente-Geral.</div></div>
  <form id="managerChatForm" class="manager-chat-form"><textarea id="managerChatInput" maxlength="4000" required placeholder="Escreva sua solicitação para o Gerente-Geral..."></textarea><button class="primary" id="managerChatSend" type="submit">Enviar mensagem</button></form>
@@ -735,6 +736,7 @@ const symbols=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','ADAUSDT','DOGE
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function headers(){const t=token();if(!t)throw Error('Conecte o backend pelo botão no topo.');return {'Authorization':'Bearer '+t};}
 async function get(path){const r=await fetch(path,{headers:headers(),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Consulta não concluída ('+r.status+').');return d;}
+async function post(path,body){const r=await fetch(path,{method:'POST',headers:{...headers(),'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Ação não concluída ('+r.status+').');return d;}
 function card(title,body){const el=document.createElement('article');el.className='guided-result';const h=document.createElement('strong');h.textContent=title;const p=document.createElement('p');p.textContent=body;el.append(h,p);return el;}
 function renderCandidates(items){
  results.replaceChildren();
@@ -795,7 +797,7 @@ async function review(){
   let interval=$('guidedInterval').value;
   if(interval==='best')interval=await bestTimeframe(symbol);
   status.textContent='Gerente-Geral coordenando os seis especialistas e consolidando o relatório...';
-  const data=await get('/api/market/agents?'+new URLSearchParams({symbol,interval,limit:'100'}));
+  const data=await post('/api/market/agents?'+new URLSearchParams({symbol,interval,limit:'100'}),{});
   const plan=data.trade_plan||{};
   const summary=plan.status==='proposta'
    ? 'PROPOSTA ANALÍTICA — '+String(plan.direction||'').toUpperCase()+' • Entrada '+plan.entry+' • Stop '+plan.stop_loss+' • Alvo '+plan.take_profit+' • R:R '+plan.risk_reward+'. Ainda não foi aprovada nem aberta como paper trade.'
@@ -806,13 +808,50 @@ async function review(){
   roles.forEach(agent=>results.append(card((agent.agent||'Agente')+' • '+(agent.status||'sem estado'),agent.finding||'Sem parecer disponível.')));
   const groups=(data.groups||[]).map(g=>g.name+': '+g.completed+'/'+g.total).join(' • ');
   results.append(card('Validação e execução',groups+' • Execução externa desativada. Fonte: '+(data.market_data_source||'não informada')+'.'));
-  status.textContent='Revisão concluída. A proposta, se houver, é somente analítica; a etapa persistente de aprovação do CEO e criação de paper trade ainda será integrada. Nenhuma ordem foi enviada.';
+  if(plan.status==='proposta'&&data.proposal_record?.id){
+   const proposal=data.proposal_record;
+   const actions=document.createElement('div');actions.className='guided-actions';
+   const yes=document.createElement('button');yes.type='button';yes.className='primary';yes.textContent='CEO: aprovar para simulação';
+   const no=document.createElement('button');no.type='button';no.textContent='Rejeitar proposta';
+   const decide=async approve=>{
+    yes.disabled=true;no.disabled=true;status.textContent='Registrando decisão e revalidando preço/fonte...';
+    try{
+     const decision=await post('/api/market/proposals/'+encodeURIComponent(proposal.id)+'/decision',{approve});
+     if(decision.dashboard){
+      const x=decision.dashboard;
+      results.append(card('Painel da proposta aprovada',x.symbol+' • '+x.direction.toUpperCase()+' • '+x.interval+'\nEntrada: '+x.entry+' • Stop: '+x.stop_loss+' • Alvo: '+x.take_profit+' • R:R: '+x.risk_reward+'\nPreço revalidado: '+x.price_at_approval+' • Variação desde a proposta: '+x.price_drift_pct+'%\nEstado: '+x.status+' • Ainda falta dimensionar patrimônio e risco para abrir a simulação.'));
+     }else results.append(card('Proposta rejeitada','Decisão registrada pelo CEO. Nenhuma operação foi criada.'));
+     status.textContent=decision.note||'Decisão registrada. Execução externa permanece desativada.';
+     await loadProposalDashboard();
+    }catch(e){status.textContent='Decisão não aplicada: '+e.message+' A proposta não foi aprovada.';yes.disabled=false;no.disabled=false;}
+   };
+   yes.addEventListener('click',()=>decide(true));no.addEventListener('click',()=>decide(false));
+   actions.append(yes,no);results.append(actions);
+   results.append(card('Prazo de aprovação','A proposta expira em '+proposal.expires_at+'. O preço e a fonte serão revalidados no momento da aprovação.'));
+  }
+  status.textContent='Revisão concluída. '+(data.proposal_record?'Proposta persistida aguardando decisão do CEO.':'Nenhuma proposta válida foi emitida; SEM ENTRADA permanece SEM ENTRADA.')+' Nenhuma ordem foi enviada.';
+  await loadProposalDashboard();
  }catch(e){status.textContent='Análise não concluída: '+e.message;}
  finally{$('guidedRunReview').disabled=false;}
 }
 $('guidedAssetMode').addEventListener('change',()=>{$('guidedSymbolWrap').classList.toggle('hidden',$('guidedAssetMode').value==='scan');});
 $('guidedScan').addEventListener('click',scan);
 $('guidedRunReview').addEventListener('click',review);
+async function loadProposalDashboard(){
+ try{
+  const data=await get('/api/market/proposals?limit=20');
+  const node=$('guidedProposalItems');node.replaceChildren();
+  const items=data.items||[];
+  if(!items.length){node.append(card('Sem propostas','As propostas aprovadas, rejeitadas, pendentes ou invalidadas aparecerão aqui.'));return;}
+  items.forEach(p=>{
+   const plan=p.trade_plan||{};
+   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\n'+(p.decision_reason||'');
+   const el=card((p.symbol||'Ativo')+' • '+(p.status||'sem estado'),body);node.append(el);
+  });
+ }catch(e){$('guidedProposalItems').replaceChildren(card('Painel indisponível',e.message));}
+}
+window.addEventListener('central-session-ready',loadProposalDashboard);
+if(token())loadProposalDashboard();
 })();
 </script>
 </body></html>

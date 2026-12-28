@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -135,6 +135,37 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
 
+    def test_trade_proposals_persist_and_accept_only_one_terminal_decision(self):
+        proposal = self.store.create_trade_proposal({
+            "kind": "trade_proposal", "symbol": "BTCUSDT", "interval": "1h",
+            "status": "pending", "payload_hash": "immutable-hash",
+            "trade_plan": {"direction": "long", "entry": 100.0},
+            "expires_at": "2099-01-01T00:00:00+00:00",
+        })
+        reopened = CentralStore(self.store.database_path)
+        loaded = reopened.get_trade_proposal(proposal["id"])
+        self.assertEqual(loaded["status"], "pending")
+        self.assertEqual(loaded["payload_hash"], "immutable-hash")
+        decided = reopened.decide_trade_proposal(proposal["id"], {
+            "status": "approved_pending_simulation_sizing",
+            "decided_by": "CEO", "decision_reason": "Aprovada após revalidação.",
+        })
+        self.assertEqual(decided["status"], "approved_pending_simulation_sizing")
+        self.assertIsNone(reopened.decide_trade_proposal(proposal["id"], {
+            "status": "rejected", "decided_by": "CEO",
+        }))
+        self.assertEqual(reopened.list_trade_proposals()[0]["id"], proposal["id"])
+        events = [x["event"] for x in reopened.audit_events()]
+        self.assertEqual(events, ["trade_proposal_created", "trade_proposal_approved_pending_simulation_sizing"])
+
+    def test_trade_proposals_reject_invalid_records_and_terminal_states(self):
+        with self.assertRaises(ValueError):
+            self.store.create_trade_proposal({"kind": "paper_trade", "status": "pending"})
+        with self.assertRaises(ValueError):
+            self.store.create_trade_proposal({"kind": "trade_proposal", "status": "approved"})
+        with self.assertRaises(ValueError):
+            self.store.decide_trade_proposal("missing", {"status": "pending"})
+
     def test_market_forecast_journal_persists_and_updates_without_touching_snapshot(self):
         data = {
             "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
@@ -181,6 +212,64 @@ class CentralApiTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
+
+    def test_market_proposal_requires_ceo_decision_and_live_price_revalidation(self):
+        now = datetime.now(timezone.utc)
+        observed = now.isoformat()
+        candle_close = (now - timedelta(seconds=10)).isoformat()
+        snapshot = {
+            "symbol": "BTCUSDT", "interval": "1h",
+            "source": "Binance public market-data API",
+            "observed_at": observed, "last_candle_close_time": candle_close,
+        }
+        plan = {
+            "status": "proposta", "direction": "long", "entry": 100.0,
+            "stop_loss": 99.0, "take_profit": 102.0, "risk_reward": 2.0,
+            "reference_price": 100.0, "reason": "Tese de teste",
+            "invalidation": "Perda do suporte",
+        }
+        review = {
+            "trade_plan": plan, "manager_report": "Relatório de teste",
+            "market_data_source": "Binance Spot", "groups": [],
+            "roles": [], "decision": {"order_execution": "disabled"},
+        }
+        forecast = {
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "decision_status": "proposta", "evaluation_status": "pending",
+            "evaluation": {},
+        }
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        with patch("central.server._build_market_agent_review", return_value=(snapshot, review)), \
+             patch("central.server.build_market_forecast", return_value=forecast):
+            created = self.client.post("/api/market/agents?symbol=BTCUSDT&interval=1h&limit=100", headers=headers)
+        self.assertEqual(created.status_code, 200)
+        proposal_id = created.json()["proposal_record"]["id"]
+        self.assertEqual(created.json()["proposal_record"]["status"], "pending")
+
+        current_snapshot = {
+            **snapshot, "price": 100.1, "market_data_source": "Binance Spot",
+        }
+        with patch("central.server._load_market_candles", return_value=(
+            "BTCUSDT", "1h", 100, [], "Binance Spot", None
+        )), patch("central.server.analyze_klines", return_value=current_snapshot), \
+             patch("central.server._snapshot_freshness_reason", return_value=None), \
+             patch("central.server.fetch_order_book", return_value={"bids": [], "asks": []}), \
+             patch("central.server.analyze_order_book", return_value={
+                 "mid_price": 100.1, "observed_at": datetime.now(timezone.utc).isoformat()
+             }):
+            approved = self.client.post(
+                f"/api/market/proposals/{proposal_id}/decision",
+                json={"approve": True}, headers=headers,
+            )
+        self.assertEqual(approved.status_code, 200)
+        self.assertEqual(approved.json()["status"], "approved_pending_simulation_sizing")
+        self.assertEqual(approved.json()["dashboard"]["entry"], 100.0)
+        self.assertEqual(approved.json()["execution"], "disabled")
+        repeated = self.client.post(
+            f"/api/market/proposals/{proposal_id}/decision",
+            json={"approve": False}, headers=headers,
+        )
+        self.assertEqual(repeated.status_code, 409)
 
     def test_private_api_responses_are_not_cacheable_and_have_security_headers(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
