@@ -25,6 +25,7 @@ from central.market_intelligence import MarketDataError, analyze_klines, analyze
 from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback
+from central.forecast_journal import build_market_forecast
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
@@ -370,6 +371,18 @@ class CentralStore:
                 CREATE INDEX IF NOT EXISTS idx_paper_trades_created
                 ON paper_trades(created_at DESC)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS market_forecasts (
+                    id TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_market_forecasts_created
+                ON market_forecasts(created_at DESC)
+            """)
 
     @staticmethod
     def _resource(resource: str) -> None:
@@ -613,6 +626,60 @@ class CentralStore:
             if cursor.rowcount == 0:
                 return None
             row = db.execute("SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)).fetchone()
+        return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
+
+    def create_market_forecast(self, data: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(data, dict) or data.get("kind") != "market_forecast":
+            raise ValueError("Registro de previsão inválido.")
+        self.initialize()
+        record_id, now = str(uuid.uuid4()), utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self.session() as db:
+            db.execute(
+                "INSERT INTO market_forecasts(id, data, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                (record_id, encoded, now, now)
+            )
+            details = json.dumps({
+                "symbol": data.get("symbol"),
+                "interval": data.get("interval"),
+                "decision_status": data.get("decision_status"),
+            }, ensure_ascii=False, separators=(",", ":"))
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("market_forecast_created", "market_forecasts", record_id, now, details)
+            )
+        return {**data, "id": record_id, "created_at": now, "updated_at": now}
+
+    def list_market_forecasts(self, limit: int = 100) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 500:
+            raise ValueError("O limite de previsões deve ficar entre 1 e 500.")
+        self.initialize()
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT id, data, created_at, updated_at FROM market_forecasts "
+                "ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [{**json.loads(row["data"]), "id": row["id"],
+                 "created_at": row["created_at"], "updated_at": row["updated_at"]}
+                for row in rows]
+
+    def update_market_forecast(self, record_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
+        if not isinstance(data, dict) or data.get("kind") != "market_forecast":
+            raise ValueError("Registro de previsão inválido.")
+        self.initialize()
+        now = utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self.session() as db:
+            cursor = db.execute(
+                "UPDATE market_forecasts SET data = ?, updated_at = ? WHERE id = ?",
+                (encoded, now, record_id)
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = db.execute(
+                "SELECT created_at FROM market_forecasts WHERE id = ?", (record_id,)
+            ).fetchone()
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def update_paper_trade_if_unchanged(
@@ -947,14 +1014,8 @@ def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return check_provider_connection()
 
 
-@app.get("/api/market/agents")
-def run_multi_agent_market_review(
-    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
-    interval: str = Query(default="1h"),
-    limit: int = Query(default=100, ge=60, le=500),
-    _: str = Depends(require_ceo),
-) -> dict[str, Any]:
-    """Run seven read-only LLM agent reviews using public market context."""
+def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Fetch public market context and run the hierarchical review once."""
     if not runtime_status()["configured"]:
         raise HTTPException(status_code=503, detail="Configure GROQ_API_KEY no ambiente do Render para ativar os agentes.")
     try:
@@ -980,13 +1041,62 @@ def run_multi_agent_market_review(
                 "status": "unavailable", "symbol": symbol, "interval": interval,
                 "sample_size": 0, "warning": "Histórico de operações simuladas indisponível nesta consulta.",
             }
-        return generate_multi_agent_review(snapshot)
+        return snapshot, generate_multi_agent_review(snapshot)
     except AgentRuntimeUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/market/agents")
+def run_multi_agent_market_review(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=60, le=500),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Run a read-only review without changing stored state."""
+    _, review = _build_market_agent_review(symbol, interval, limit)
+    return review
+
+
+@app.post("/api/market/agents")
+def create_market_agent_forecast(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=60, le=500),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Run the review and persist its decision for later outcome evaluation."""
+    snapshot, review = _build_market_agent_review(symbol, interval, limit)
+    forecast = build_market_forecast(snapshot, review)
+    stored = configured_store().create_market_forecast(forecast)
+    review["forecast_record"] = {
+        "id": stored["id"],
+        "decision_status": stored["decision_status"],
+        "created_at": stored["created_at"],
+    }
+    return review
+
+
+@app.get("/api/market/forecasts")
+def list_market_forecasts(
+    limit: int = Query(default=100, ge=1, le=500),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """List saved market decisions and a summary of the selected history."""
+    items = configured_store().list_market_forecasts(limit)
+    return {
+        "items": items,
+        "summary": {
+            "total": len(items),
+            "proposals": sum(x.get("decision_status") == "proposta" for x in items),
+            "no_entry": sum(x.get("decision_status") == "sem_entrada" for x in items),
+            "pending_evaluation": sum(x.get("evaluation_status") == "pending" for x in items),
+        },
+    }
 
 
 @app.get("/api/market/news")
