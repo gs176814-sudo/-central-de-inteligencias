@@ -33,6 +33,7 @@ Funcionalidades já implementadas no código:
 - O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
 - O ciclo de aprendizado registra e mede hipóteses históricas; não treina automaticamente um modelo preditivo nem altera regras de operação.
 - As sete funções LLM são análises consultivas. Não possuem acesso a corretoras, contas privadas ou ferramentas de execução.
+- **Execução LLM em produção:** o fluxo hierárquico, os gates independentes e o fallback OpenRouter Free estão publicados, mas a execução autenticada completa dos sete papéis e a persistência do forecast no Neon ainda exigem validação pelo CEO no painel.
 - Integrações operacionais com MetaTrader, IQ Option, Quotex, margem, futuros e opções ainda não estão validadas.
 - Não existe execução de ordens financeiras.
 
