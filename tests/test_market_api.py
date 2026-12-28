@@ -262,6 +262,18 @@ class MarketApiRouteTests(unittest.TestCase):
         response = self.client.post("/api/market/forecasts/evaluate")
         self.assertEqual(response.status_code, 401)
 
+    @patch("central.server.fetch_futures_context", return_value={
+        "status": "available", "symbol": "BTCUSDT", "market": "Binance USD-M Futures",
+        "mark_price": 100.2, "index_price": 100.0, "last_funding_rate": 0.0001,
+        "open_interest_contracts": 10.0, "limitations": [], "execution": "disabled",
+    })
+    def test_futures_context_route_is_public_data_only_and_authenticated(self, fetch):
+        response = self.client.get("/api/market/futures?symbol=BTCUSDT", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market"], "Binance USD-M Futures")
+        self.assertEqual(response.json()["execution"], "disabled")
+        fetch.assert_called_once_with("BTCUSDT")
+
     def test_market_forecast_history_requires_ceo_authentication(self):
         response = self.client.get("/api/market/forecasts")
         self.assertEqual(response.status_code, 401)
