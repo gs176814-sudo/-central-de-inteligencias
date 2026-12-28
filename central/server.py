@@ -1950,6 +1950,8 @@ def import_manual_market_csv(
     """Import broker-exported candles; never authenticates to or controls the broker."""
     try:
         clean = parse_manual_market_csv(payload)
+        if not _manual_snapshot_fresh(clean):
+            raise ValueError("CSV histórico ou desatualizado: atualize os candles mais recentes antes de importar.")
         saved = configured_store().save_manual_market_snapshot(clean)
         duration = MT5_TIMEFRAME_SECONDS[saved["timeframe"]]
         latest_close = int(saved["rates"][-1]["time"]) + duration
