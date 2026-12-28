@@ -79,7 +79,9 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         "venue": venue, "symbol": symbol, "timeframe": timeframe,
         "csv_text": "\n".join(lines),
     }
-\n\nclass MarketApiRouteTests(unittest.TestCase):
+
+
+class MarketApiRouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {
