@@ -76,6 +76,42 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertNotIn("observations", json.dumps(user))
         self.assertLessEqual(len(user["snapshot_publico"]["official_news"]["items"]), 2)
 
+    @patch("central.agent_runtime.call_compatible")
+    def test_transient_primary_failure_uses_openrouter_free(self, mocked):
+        mocked.side_effect = [
+            {"agent": "Macro e Notícias", "status": "indisponível",
+             "finding": "Limite atingido.", "retryable": True},
+            {"agent": "Macro e Notícias", "status": "concluído",
+             "provider": "OpenRouter", "model": "openrouter/free",
+             "finding": "Análise concluída."},
+        ]
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "gemini-test",
+            "OPENROUTER_API_KEY": "openrouter-test",
+        }, clear=True):
+            result = _call_agent("Macro e Notícias", "Analise.", {"symbol": "BTCUSDT"})
+        self.assertEqual(result["status"], "concluído")
+        self.assertEqual(result["model"], "openrouter/free")
+        self.assertEqual(result["fallback_from"], "Google Gemini")
+        self.assertEqual(mocked.call_args.args[0], "openrouter")
+        self.assertEqual(mocked.call_args.args[3], "openrouter/free")
+        self.assertNotIn("openrouter-test", json.dumps(result))
+
+    @patch("central.agent_runtime.call_compatible")
+    def test_non_transient_primary_failure_does_not_use_openrouter(self, mocked):
+        mocked.return_value = {
+            "agent": "Macro e Notícias", "status": "indisponível",
+            "finding": "Credencial recusada.", "retryable": False,
+        }
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "gemini-test",
+            "OPENROUTER_API_KEY": "openrouter-test",
+        }, clear=True):
+            result = _call_agent("Macro e Notícias", "Analise.", {"symbol": "BTCUSDT"})
+        self.assertEqual(result["status"], "indisponível")
+        mocked.assert_called_once()
+        self.assertNotIn("retryable", result)
+
     @patch("central.agent_runtime.urlopen")
     def test_http_413_has_specific_provider_message(self, mocked):
         mocked.side_effect = HTTPError("https://api.groq.com", 413, "Payload Too Large", {}, None)
