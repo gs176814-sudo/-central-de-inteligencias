@@ -1433,6 +1433,8 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
+        elif str(data_source).startswith("Manual CSV:"):
+            _attach_manual_context(snapshot, mt5_data)
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
