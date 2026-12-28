@@ -49,7 +49,7 @@ def matured_pending_horizons(record: dict[str, Any], now: datetime | None = None
     matured = []
     for horizon, seconds in HORIZONS.items():
         state = evaluation.get(horizon)
-        if not isinstance(state, dict) or state.get("status", "pending") != "pending":
+        if isinstance(state, dict) and state.get("status", "pending") != "pending":
             continue
         target = observed + timedelta(seconds=seconds)
         if current >= target + timedelta(milliseconds=EVALUATION_GRACE_MS):
@@ -188,10 +188,10 @@ def apply_forecast_evaluation(
         }
 
     updated["evaluation"] = evaluation
-    statuses = [
-        evaluation.get(horizon, {}).get("status", "pending")
-        for horizon in HORIZONS
-    ]
+    statuses = []
+    for horizon in HORIZONS:
+        state = evaluation.get(horizon)
+        statuses.append(state.get("status", "pending") if isinstance(state, dict) else "pending")
     if any(value == "pending" for value in statuses):
         updated["evaluation_status"] = "pending"
     elif all(value == "evaluated" for value in statuses):
