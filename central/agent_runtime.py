@@ -26,7 +26,7 @@ DEFAULT_MODEL = "openai/gpt-oss-20b"
 MAX_USER_CONTENT_BYTES = 8_000
 MAX_REQUEST_BYTES = 16_000
 MAX_AGENT_CONCURRENCY = 3
-PROVIDER_CALL_LIMIT = BoundedSemaphore(MAX_AGENT_CONCURRENCY)
+PROVIDER_CALL_LIMIT = BoundedSemaphore(1)  # Groq remains serialized independently of group parallelism.
 # Conservative ceiling of roughly 9.8 request starts/minute; actual quotas are account-specific.
 MIN_PROVIDER_REQUEST_INTERVAL_SECONDS = 6.1
 _PROVIDER_RATE_LOCK = Lock()
