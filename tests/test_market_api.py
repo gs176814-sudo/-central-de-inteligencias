@@ -120,6 +120,47 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(wrong.status_code, 401)
         self.assertEqual(extra.status_code, 422)
 
+    def test_mt5_forecast_horizon_is_evaluated_from_local_closed_candles(self):
+        now = datetime.now(timezone.utc)
+        hour_floor = int(now.timestamp()) // 3600 * 3600
+        start = hour_floor - 60 * 3600
+        rates = []
+        for index in range(60):
+            candle_time = start + index * 3600
+            close = 103.0 if index == 58 else 100.0
+            rates.append({
+                "time": candle_time, "open": 100.0,
+                "high": max(100.2, close + 0.1), "low": 99.8,
+                "close": close, "tick_volume": 100.0 + index,
+                "spread": 2, "real_volume": 0.0,
+            })
+        payload = mt5_payload(now=now, rates=rates)
+        configured_store().save_mt5_snapshot(validate_mt5_snapshot(payload))
+        anchor_open = hour_floor - 3 * 3600
+        anchor_close = datetime.fromtimestamp(
+            (anchor_open + 3600) - 0.001, timezone.utc
+        ).isoformat()
+        forecast = {
+            "kind": "market_forecast", "symbol": "EURUSD", "market": "MetaTrader 5",
+            "source": "MetaTrader5 local bridge", "interval": "1h",
+            "observed_at": anchor_close, "last_candle_close_time": anchor_close,
+            "reference_price": 100.0, "decision_status": "proposta",
+            "decision": {"direction": "long"},
+            "evaluation_status": "pending",
+            "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
+        }
+        configured_store().create_market_forecast(forecast)
+        response = self.client.post(
+            "/api/market/forecasts/evaluate?limit=3", headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["updated"], 1)
+        listed = self.client.get("/api/market/forecasts?limit=20", headers=self.headers)
+        evaluated = listed.json()["items"][0]["evaluation"]["1h"]
+        self.assertEqual(evaluated["status"], "evaluated")
+        self.assertEqual(evaluated["source"], "MetaTrader 5 closed candle")
+        self.assertAlmostEqual(evaluated["return_pct"], 3.0)
+
     def test_mt5_snapshot_can_feed_multi_agent_review_when_binance_lacks_symbol(self):
         payload = validate_mt5_snapshot(mt5_payload())
         configured_store().save_mt5_snapshot(payload)
