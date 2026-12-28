@@ -2,12 +2,14 @@ import json
 import os
 import unittest
 import threading
+from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError
 from unittest.mock import patch
 
 from central.agent_runtime import (
     AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status, _call_agent,
     MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES, _extract_response_text,
+    _validated_trade_plan,
 )
 
 
@@ -181,6 +183,91 @@ class AgentRuntimeTests(unittest.TestCase):
         audit = user["snapshot_publico"]["calculation_audit"]
         self.assertEqual(len(audit["sma50_close_values"]), 50)
         self.assertEqual(audit["method"], "explicit calculation method")
+
+
+    def _fresh_snapshot(self, now=None):
+        now = now or datetime.now(timezone.utc)
+        return {
+            "symbol": "BTCUSDT", "interval": "1h", "price": 100.0,
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(seconds=30)).isoformat(),
+        }
+
+    def test_trade_plan_accepts_valid_long_and_short_with_fresh_data(self):
+        snapshot = self._fresh_snapshot()
+        long_plan = _validated_trade_plan(json.dumps({
+            "status": "proposta", "direction": "long",
+            "entry": 101, "stop_loss": 98, "take_profit": 107,
+            "reason": "Estrutura validada", "invalidation": "Perda do suporte",
+        }), snapshot)
+        self.assertEqual(long_plan["status"], "proposta")
+        self.assertEqual(long_plan["risk_reward"], 2.0)
+        self.assertEqual(long_plan["reference_price"], 100.0)
+        short_plan = _validated_trade_plan(json.dumps({
+            "status": "proposta", "direction": "short",
+            "entry": 99, "stop_loss": 102, "take_profit": 93,
+            "reason": "Estrutura validada", "invalidation": "Retomada da resistência",
+        }), snapshot)
+        self.assertEqual(short_plan["status"], "proposta")
+        self.assertEqual(short_plan["risk_reward"], 2.0)
+
+    def test_trade_plan_rejects_stale_local_observation(self):
+        now = datetime.now(timezone.utc)
+        snapshot = self._fresh_snapshot(now)
+        snapshot["observed_at"] = (now - timedelta(minutes=6)).isoformat()
+        result = _validated_trade_plan(json.dumps({
+            "status": "proposta", "direction": "long",
+            "entry": 101, "stop_loss": 98, "take_profit": 107,
+        }), snapshot)
+        self.assertEqual(result["status"], "sem_entrada")
+        self.assertIn("5 minutos", result["reason"])
+
+    def test_trade_plan_rejects_stale_candle_and_missing_timestamps(self):
+        now = datetime.now(timezone.utc)
+        stale = self._fresh_snapshot(now)
+        stale["last_candle_close_time"] = (now - timedelta(hours=2)).isoformat()
+        plan = json.dumps({
+            "status": "proposta", "direction": "long",
+            "entry": 101, "stop_loss": 98, "take_profit": 107,
+        })
+        self.assertEqual(_validated_trade_plan(plan, stale)["status"], "sem_entrada")
+        missing = {"price": 100, "interval": "1h"}
+        self.assertEqual(_validated_trade_plan(plan, missing)["status"], "sem_entrada")
+
+    def test_trade_plan_rejects_invalid_geometry_and_low_reward_ratio(self):
+        snapshot = self._fresh_snapshot()
+        invalid_geometry = _validated_trade_plan(json.dumps({
+            "status": "proposta", "direction": "long",
+            "entry": 101, "stop_loss": 102, "take_profit": 107,
+        }), snapshot)
+        self.assertEqual(invalid_geometry["status"], "sem_entrada")
+        low_rr = _validated_trade_plan(json.dumps({
+            "status": "proposta", "direction": "long",
+            "entry": 101, "stop_loss": 99, "take_profit": 103,
+        }), snapshot)
+        self.assertEqual(low_rr["status"], "sem_entrada")
+        self.assertIn("1,5:1", low_rr["reason"])
+
+    @patch("central.agent_runtime.time.sleep")
+    @patch("central.agent_runtime._call_agent")
+    def test_manager_blocks_trade_plan_when_one_specialist_is_unavailable(self, mocked, _sleep):
+        proposal = json.dumps({
+            "status": "proposta", "direction": "long",
+            "entry": 101, "stop_loss": 98, "take_profit": 107,
+            "reason": "Teste", "invalidation": "Teste",
+        })
+        def answer(role, task, context, prior=None):
+            if role == "Gerente-Geral • Orquestrador":
+                return {"agent": role, "status": "concluído", "model": "test", "finding": proposal}
+            if role == "Volume e Liquidez":
+                return {"agent": role, "status": "indisponível", "model": "test", "finding": "429"}
+            return {"agent": role, "status": "concluído", "model": "test", "finding": "Análise concluída."}
+        mocked.side_effect = answer
+        with patch("central.agent_runtime.runtime_status", return_value={"configured": True, "model": "test"}):
+            result = generate_multi_agent_review(self._fresh_snapshot())
+        self.assertEqual(result["manager"]["trade_plan"]["status"], "sem_entrada")
+        self.assertIn("Volume e Liquidez", result["manager"]["trade_plan"]["reason"])
+
 
 
 if __name__ == "__main__":
