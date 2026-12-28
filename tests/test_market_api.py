@@ -174,6 +174,23 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         self.assertEqual(evaluation["status"], "evaluated")
         self.assertEqual(evaluation["source"], "Manual CSV closed candle (Quotex)")
 
+    def test_manual_csv_is_used_after_binance_and_mt5_are_unavailable(self):
+        payload = manual_csv_payload(symbol="EURUSD")
+        imported = self.client.post(
+            "/api/market/import/csv", json=payload, headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        with (
+            patch("central.server.fetch_klines", side_effect=MarketDataError("symbol unavailable")),
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=EURUSD&interval=1h&limit=100",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["source"], "Manual CSV: Quotex")
+
     def test_manual_csv_import_rejects_stale_data_and_bad_auth(self):
         payload = manual_csv_payload()
         lines = payload["csv_text"].splitlines()
