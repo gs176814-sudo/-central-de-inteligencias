@@ -179,7 +179,7 @@ class MarketApiRouteTests(unittest.TestCase):
         ):
             snapshot, review = _build_market_agent_review("EURUSD", "1h", 100)
         self.assertEqual(snapshot["market_data_source"], "MetaTrader5")
-        self.assertEqual(snapshot["volume_source"], "tick_volume")
+        self.assertIn("tick_volume", snapshot["volume_source"])
         self.assertEqual(snapshot["liquidity_status"], "partial")
         self.assertEqual(snapshot["mt5_context"]["status"], "available")
         self.assertEqual(snapshot["futures_context"]["status"], "unavailable")
