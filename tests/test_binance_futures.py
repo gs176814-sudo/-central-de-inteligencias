@@ -76,6 +76,18 @@ class BinanceFuturesContextTests(unittest.TestCase):
         self.assertIsNone(result["open_interest_contracts"])
         self.assertTrue(any("failed" in item.lower() or "falhou" in item.lower() for item in result["limitations"]))
 
+    @patch("central.binance_futures.urlopen")
+    def test_invalid_mark_response_degrades_to_partial_when_open_interest_is_valid(self, mocked):
+        def response(request, timeout=6):
+            if "/premiumIndex?" in request.full_url:
+                return FakeResponse({**mark_payload(), "markPrice": "NaN"})
+            return FakeResponse(oi_payload())
+        mocked.side_effect = response
+        result = fetch_futures_context("BTCUSDT")
+        self.assertEqual(result["status"], "partial")
+        self.assertIsNone(result["mark_price"])
+        self.assertEqual(result["open_interest_contracts"], 10.0)
+
     @patch("central.binance_futures.urlopen", side_effect=URLError("offline"))
     def test_both_endpoints_unavailable_raise_safe_error(self, mocked):
         with self.assertRaises(FuturesDataError):
