@@ -46,6 +46,13 @@ class AgentValidationTests(unittest.TestCase):
         self.assertTrue(result["can_propose"])
         self.assertEqual(result["checks_failed"], 0)
 
+    def test_rejects_audit_windows_that_do_not_match_full_close_history(self):
+        snapshot = valid_snapshot()
+        snapshot["calculation_audit"]["sma20_close_values"][0] += 0.5
+        result = validate_market_snapshot(snapshot)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("sma20_audit_window", result["critical_failures"])
+
     def test_rejects_tampered_sma_and_rsi(self):
         snapshot = valid_snapshot()
         snapshot["indicators"]["sma20"] += 5
