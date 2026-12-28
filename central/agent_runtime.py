@@ -20,6 +20,9 @@ from typing import Any
 from central.ai_providers import (
     PROVIDERS, call_compatible, provider_model, provider_status, resolve_provider,
 )
+from central.agent_validation import (
+    parse_reviewer_gate, parse_synthesis_gate, validate_market_snapshot,
+)
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
@@ -258,6 +261,9 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             "items": compact_news,
         },
         "paper_trade_feedback": snapshot.get("paper_trade_feedback") or {"status": "not_provided"},
+        "independent_validation": snapshot.get("independent_validation") or {"status": "not_run"},
+        "reviewer_gate": snapshot.get("reviewer_gate") or {"status": "not_run"},
+        "synthesis_gate": snapshot.get("synthesis_gate") or {"status": "not_run"},
         "limitations": [_short(x, 180) for x in (snapshot.get("limitations") or [])[:4]],
     }
 
@@ -352,17 +358,19 @@ def _extract_response_text(data: Any) -> str:
 
 def _fallback_if_transient(result: dict, payload: bytes, role: str,
                            primary_provider: str, primary_model: str) -> dict:
-    """Use OpenRouter's free router only for transient primary-provider failures."""
+    """Use OpenRouter Free after transient or recoverable auth/model failures."""
     retryable = bool(result.pop("retryable", False))
-    if (result.get("status") == "concluído" or not retryable
+    fallback_eligible = bool(result.pop("fallback_eligible", retryable))
+    if (result.get("status") == "concluído" or not fallback_eligible
             or primary_provider == "openrouter"
             or not os.getenv("OPENROUTER_API_KEY", "").strip()):
         return result
     fallback = call_compatible("openrouter", payload, role, "openrouter/free")
     fallback.pop("retryable", None)
+    fallback.pop("fallback_eligible", None)
     if fallback.get("status") == "concluído":
         fallback["fallback_from"] = PROVIDERS[primary_provider]["label"]
-        fallback["fallback_reason"] = "Falha transitória no provedor principal; roteado para OpenRouter Free."
+        fallback["fallback_reason"] = "Falha no provedor principal; roteado para OpenRouter Free."
         return fallback
     result["fallback_attempt"] = (
         "OpenRouter Free também indisponível: " + str(fallback.get("finding", "falha não especificada"))[:180]
@@ -458,6 +466,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
             if exc.code == 429:
                 result["rate_limits"] = rate_limits
             result["retryable"] = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
+            result["fallback_eligible"] = result["retryable"] or exc.code in {401, 403, 404}
             return _fallback_if_transient(result, payload, role, provider, model)
         except json.JSONDecodeError:
             return {"agent": role, "status": "indisponível", "model": model,
@@ -528,7 +537,7 @@ def _snapshot_freshness_reason(snapshot: dict[str, Any], now: datetime | None = 
     return None
 
 
-def _validated_trade_plan(raw: str, snapshot: dict[str, Any]) -> dict[str, Any]:
+def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_validation: dict[str, Any] | None = None, reviewer_gate: dict[str, Any] | None = None, synthesis_gate: dict[str, Any] | None = None) -> dict[str, Any]:
     """Parse and deterministically validate the manager's single trade proposal."""
     import math
     empty = {"status": "sem_entrada", "direction": None, "entry": None,
@@ -544,6 +553,18 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any]) -> dict[str, Any]:
             return {**empty, "reason": _short(data.get("reason"), 500) or "Condições insuficientes."}
         if status != "proposta":
             return empty
+        if independent_validation is not None and independent_validation.get("status") != "passed":
+            return {**empty, "reason": "Proposta bloqueada: validação matemática/temporal independente não passou."}
+        if reviewer_gate is not None and reviewer_gate.get("status") != "clear":
+            return {**empty, "reason": "Proposta bloqueada: Revisor Cético não liberou a revisão estruturada."}
+        if synthesis_gate is not None and synthesis_gate.get("status") != "clear":
+            return {**empty, "reason": "Proposta bloqueada: a pré-síntese contém divergência ou não foi validada."}
+        if independent_validation is not None and data.get("validation_status") != "passed":
+            return {**empty, "reason": "Proposta bloqueada: Gerente-Geral não confirmou a validação independente."}
+        if reviewer_gate is not None and data.get("reviewer_gate") != "clear":
+            return {**empty, "reason": "Proposta bloqueada: Gerente-Geral não confirmou o gate do Revisor."}
+        if synthesis_gate is not None and data.get("synthesis_gate") != "clear":
+            return {**empty, "reason": "Proposta bloqueada: Gerente-Geral não confirmou o gate da Síntese."}
         freshness_error = _snapshot_freshness_reason(snapshot)
         if freshness_error:
             return {**empty, "reason": freshness_error}
@@ -591,6 +612,8 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     if not status["configured"]:
         raise AgentRuntimeUnavailable("Configure ao menos um provedor de IA gratuito no Render para ativar os agentes.")
     started_total = time.monotonic()
+    independent_validation = validate_market_snapshot(snapshot)
+    snapshot["independent_validation"] = independent_validation
 
     group1_tasks = [
         ("Macro e Notícias", "Analise exclusivamente séries macro e comunicados oficiais presentes. Informe valores, unidades, datas e fontes. Separe fatos de hipóteses e demonstre o canal causal para o ativo ou declare evidência insuficiente."),
@@ -599,8 +622,8 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     ]
     group2_tasks = [
         ("Gestão de Risco", "Audite exposição, risco-retorno, custos, dados ausentes e condições de invalidação. Explique por que não existe tamanho de posição responsável quando faltarem dados. Não recomende execução real."),
-        ("Revisor Cético", "Confronte as análises do Grupo 1 com o snapshot. Procure erros factuais, cálculos, unidades, timestamps, contradições, causalidade inventada e vieses. Liste pontos não comprovados e evidências contrárias; não faça resumo conciliador."),
-        ("Síntese e Relatórios", "Prepare uma pré-síntese para o Gerente-Geral: convergências, divergências, limitações, agentes indisponíveis e próximos testes. Não tome decisão final nem esconda discordâncias."),
+        ("Revisor Cético", "Confronte as análises do Grupo 1 com o snapshot e com independent_validation. Refaça as verificações numéricas, temporais e de unidade. Ao final, responda SOMENTE com JSON válido: status clear ou review_required; issues como lista; verified_facts como lista. Use clear e issues=[] somente se não houver erro material nem divergência pendente. Qualquer erro numérico, timestamp inválido, afirmação sem evidência ou contradição material exige review_required."),
+        ("Síntese e Relatórios", "Prepare a pré-síntese para o Gerente-Geral. Ao final, responda SOMENTE com JSON válido: status consistent ou material_divergence; divergences como lista; unavailable_agents como lista; convergences e limitations como listas. Use consistent somente se não houver divergência material e todos os seis especialistas estiverem disponíveis. Não esconda discordâncias."),
     ]
 
     group1_started = time.monotonic()
@@ -612,6 +635,12 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     group2_started = time.monotonic()
     group2 = _run_agent_group("Grupo 2 • Validação e controle", group2_tasks, snapshot, group1)
     group2_ms = round((time.monotonic() - group2_started) * 1000)
+    reviewer_result = next((x for x in group2 if x.get("agent") == "Revisor Cético"), {})
+    synthesis_result = next((x for x in group2 if x.get("agent") == "Síntese e Relatórios"), {})
+    reviewer_gate = parse_reviewer_gate(reviewer_result.get("finding", ""))
+    synthesis_gate = parse_synthesis_gate(synthesis_result.get("finding", ""))
+    snapshot["reviewer_gate"] = reviewer_gate
+    snapshot["synthesis_gate"] = synthesis_gate
 
     # The seventh role is the mandatory management gate. No specialist output is
     # presented as the executive conclusion before this review is complete.
@@ -621,13 +650,13 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "Gerente-Geral • Orquestrador",
         "Você é o Gerente-Geral da Central. Recebeu os resultados dos dois grupos e responde exclusivamente ao CEO. "
         "Audite as seis análises, compare afirmações com o snapshot original, destaque divergências não resolvidas, "
-        "separe fatos de interpretações e rejeite conclusões sem evidência. Entregue um único relatório executivo "
+        "separe fatos de interpretações e rejeite conclusões sem evidência. Considere independent_validation, reviewer_gate e synthesis_gate recebidos no contexto; qualquer status diferente de passed/clear deve resultar em sem_entrada. Entregue um único relatório executivo "
         "com: (1) decisão única: proposta ou sem_entrada; (2) direção long/short quando aplicável; "
         "(3) preço de entrada; (4) Stop Loss; (5) Stop Gain/Take Profit; (6) relação risco-retorno; "
         "(7) justificativa curta e condição de invalidação. Os três níveis são obrigatórios para proposta. "
         "Responda ao final com um único objeto JSON válido, sem markdown, usando exatamente as chaves "
         "status (proposta|sem_entrada), direction (long|short|null), entry, stop_loss, take_profit, "
-        "reason e invalidation. Não proponha entrada se os seis especialistas não sustentarem um cenário "
+        "reason, invalidation, validation_status, reviewer_gate e synthesis_gate. Para proposta, confirme explicitamente validation_status=passed, reviewer_gate=clear e synthesis_gate=clear. Não proponha entrada se os seis especialistas não sustentarem um cenário "
         "com dados suficientes, se houver conflito material não resolvido, se o preço estiver desatualizado "
         "ou se a relação risco-retorno for inferior a 1.5. Nunca force consenso: prefira sem_entrada. "
         "Não gere ordem real; a proposta é apenas para avaliação e paper trading após aprovação específica do CEO. "
@@ -637,7 +666,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     )
     manager["group"] = "Gerência-Geral • entrega exclusiva ao CEO"
     manager_ms = round((time.monotonic() - manager_started) * 1000)
-    manager_plan = _validated_trade_plan(manager.get("finding", ""), snapshot)
+    manager_plan = _validated_trade_plan(manager.get("finding", ""), snapshot, independent_validation, reviewer_gate, synthesis_gate)
     unavailable_specialists = [x["agent"] for x in group1 + group2 if x.get("status") != "concluído"]
     if manager.get("status") != "concluído":
         manager_plan["status"] = "sem_entrada"
@@ -645,6 +674,16 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     elif unavailable_specialists:
         manager_plan["status"] = "sem_entrada"
         manager_plan["reason"] = "Proposta bloqueada: nem todos os seis especialistas concluíram a análise (" + ", ".join(unavailable_specialists) + ")."
+    if manager.get("status") == "concluído" and not unavailable_specialists:
+        if independent_validation.get("status") != "passed":
+            manager_plan["status"] = "sem_entrada"
+            manager_plan["reason"] = "Proposta bloqueada pela validação independente: " + independent_validation.get("status", "indisponível") + "."
+        elif reviewer_gate.get("status") != "clear":
+            manager_plan["status"] = "sem_entrada"
+            manager_plan["reason"] = reviewer_gate.get("reason", "Revisor Cético não liberou a proposta.")
+        elif synthesis_gate.get("status") != "clear":
+            manager_plan["status"] = "sem_entrada"
+            manager_plan["reason"] = synthesis_gate.get("reason", "Síntese contém divergência não resolvida.")
     manager["trade_plan"] = manager_plan
 
     roles = group1 + group2 + [manager]
@@ -662,6 +701,9 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         ],
         "manager": manager,
         "manager_report": manager.get("finding", "Gerente-Geral indisponível; nenhuma conclusão executiva foi emitida."),
+        "independent_validation": independent_validation,
+        "reviewer_gate": reviewer_gate,
+        "synthesis_gate": synthesis_gate,
         "trade_plan": manager_plan,
         "roles": roles,
         "completed": sum(x["status"] == "concluído" for x in roles),

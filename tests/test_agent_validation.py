@@ -1,0 +1,107 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from central.agent_validation import (
+    parse_reviewer_gate, parse_synthesis_gate, validate_market_snapshot,
+)
+
+
+def valid_snapshot(now=None):
+    now = now or datetime.now(timezone.utc)
+    closes = [100.0 + i * 0.1 for i in range(60)]
+    highs = [x + 1.0 for x in closes[-20:]]
+    lows = [x - 1.0 for x in closes[-20:]]
+    volumes = [10.0] * 20
+    sma20 = sum(closes[-20:]) / 20
+    sma50 = sum(closes[-50:]) / 50
+    return {
+        "symbol": "BTCUSDT", "interval": "1h", "price": closes[-1],
+        "volume": 10.0, "bias": "neutro",
+        "observed_at": now.isoformat(),
+        "last_candle_close_time": (now - timedelta(seconds=30)).isoformat(),
+        "indicators": {"sma20": round(sma20, 8), "sma50": round(sma50, 8),
+                       "rsi14": 100.0, "volume_vs_avg20": 1.0},
+        "levels": {"resistance_20": max(highs), "support_20": min(lows)},
+        "calculation_audit": {
+            "candle_count": 60, "rsi14_close_values": closes,
+            "sma20_close_values": closes[-20:], "sma50_close_values": closes[-50:],
+            "levels_20_high_values": highs, "levels_20_low_values": lows,
+            "volume_20_values": volumes,
+        },
+        "liquidity": {
+            "best_bid": 99.9, "best_ask": 100.1, "mid_price": 100.0,
+            "spread_bps": 20.0, "bid_depth_quote_1pct": 1000.0,
+            "ask_depth_quote_1pct": 900.0, "depth_imbalance": 0.0526,
+            "depth_side_bias": "profundidade relativamente equilibrada",
+        },
+        "macro": {"indicators": {}},
+        "official_news": {"items": []},
+    }
+
+
+class AgentValidationTests(unittest.TestCase):
+    def test_valid_snapshot_passes_all_deterministic_checks(self):
+        result = validate_market_snapshot(valid_snapshot())
+        self.assertEqual(result["status"], "passed")
+        self.assertTrue(result["can_propose"])
+        self.assertEqual(result["checks_failed"], 0)
+
+    def test_rejects_audit_windows_that_do_not_match_full_close_history(self):
+        snapshot = valid_snapshot()
+        snapshot["calculation_audit"]["sma20_close_values"][0] += 0.5
+        result = validate_market_snapshot(snapshot)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("sma20_audit_window", result["critical_failures"])
+
+    def test_rejects_tampered_sma_and_rsi(self):
+        snapshot = valid_snapshot()
+        snapshot["indicators"]["sma20"] += 5
+        snapshot["indicators"]["rsi14"] = 42.0
+        result = validate_market_snapshot(snapshot)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("sma20", result["critical_failures"])
+        self.assertIn("rsi14", result["critical_failures"])
+
+    def test_rejects_inconsistent_spread_and_depth(self):
+        snapshot = valid_snapshot()
+        snapshot["liquidity"]["spread_bps"] = 0.2
+        snapshot["liquidity"]["depth_imbalance"] = 0.8
+        result = validate_market_snapshot(snapshot)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("liquidity_spread", result["critical_failures"])
+        self.assertIn("depth_imbalance", result["critical_failures"])
+
+    def test_rejects_stale_snapshot(self):
+        now = datetime.now(timezone.utc)
+        snapshot = valid_snapshot(now)
+        snapshot["observed_at"] = (now - timedelta(minutes=6)).isoformat()
+        result = validate_market_snapshot(snapshot, now=now)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("observation_freshness", result["critical_failures"])
+
+    def test_future_macro_data_fails_closed(self):
+        now = datetime.now(timezone.utc)
+        snapshot = valid_snapshot(now)
+        snapshot["macro"]["indicators"] = {
+            "selic_meta": {"status": "available", "latest": {"date": (now + timedelta(days=1)).date().isoformat()}}
+        }
+        result = validate_market_snapshot(snapshot, now=now)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("source_temporal_integrity", result["critical_failures"])
+
+    def test_missing_audit_or_order_book_is_inconclusive(self):
+        snapshot = valid_snapshot()
+        snapshot.pop("calculation_audit")
+        snapshot.pop("liquidity")
+        result = validate_market_snapshot(snapshot)
+        self.assertEqual(result["status"], "inconclusive")
+        self.assertFalse(result["can_propose"])
+
+    def test_reviewer_gate_requires_explicit_clear_json(self):
+        self.assertEqual(parse_reviewer_gate('{"status":"clear","issues":[]}')["status"], "clear")
+        self.assertEqual(parse_reviewer_gate("Sem problemas aparentes.")["status"], "blocked")
+        self.assertEqual(parse_reviewer_gate('{"status":"review_required","issues":["spread incorreto"]}')["status"], "blocked")
+
+    def test_synthesis_gate_blocks_unresolved_divergence(self):
+        self.assertEqual(parse_synthesis_gate('{"status":"consistent","divergences":[],"unavailable_agents":[]}')["status"], "clear")
+        self.assertEqual(parse_synthesis_gate('{"status":"material_divergence","divergences":["RSI diverge"],"unavailable_agents":[]}')["status"], "blocked")
