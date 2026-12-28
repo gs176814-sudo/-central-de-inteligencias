@@ -331,6 +331,61 @@ def _run_agent_group(group_name: str, tasks: list[tuple[str, str]], snapshot: di
     return results
 
 
+def _validated_trade_plan(raw: str, snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Parse and deterministically validate the manager's single trade proposal."""
+    import math
+    empty = {"status": "sem_entrada", "direction": None, "entry": None,
+             "stop_loss": None, "take_profit": None, "risk_reward": None,
+             "reason": "O gerente não forneceu uma proposta estruturada e validável."}
+    try:
+        start, end = raw.find("{"), raw.rfind("}")
+        if start < 0 or end <= start:
+            return empty
+        data = json.loads(raw[start:end + 1])
+        status = data.get("status")
+        if status == "sem_entrada":
+            return {**empty, "reason": _short(data.get("reason"), 500) or "Condições insuficientes."}
+        if status != "proposta":
+            return empty
+        direction = data.get("direction")
+        if direction not in ("long", "short"):
+            return empty
+        entry, stop, target = (float(data.get(k)) for k in ("entry", "stop_loss", "take_profit"))
+        if not all(math.isfinite(x) and x > 0 for x in (entry, stop, target)):
+            return empty
+        if direction == "long" and not (stop < entry < target):
+            return empty
+        if direction == "short" and not (target < entry < stop):
+            return empty
+        risk = abs(entry - stop)
+        reward = abs(target - entry)
+        rr = reward / risk if risk else 0
+        if rr < 1.5:
+            return {**empty, "reason": "Relação risco-retorno inferior ao mínimo operacional de 1,5:1."}
+        price = snapshot.get("price")
+        try:
+            price = float(price)
+        except (TypeError, ValueError):
+            price = None
+        if price is None or not math.isfinite(price) or price <= 0:
+            return {**empty, "reason": "Preço de referência ausente ou inválido."}
+        if direction == "long" and stop >= price:
+            return {**empty, "reason": "Stop Loss de compra não está abaixo do preço atual."}
+        if direction == "short" and stop <= price:
+            return {**empty, "reason": "Stop Loss de venda não está acima do preço atual."}
+        return {
+            "status": "proposta", "direction": direction, "entry": entry,
+            "stop_loss": stop, "take_profit": target,
+            "risk_reward": round(rr, 2),
+            "reason": _short(data.get("reason"), 500),
+            "invalidation": _short(data.get("invalidation"), 500),
+            "reference_price": price,
+            "execution": "paper_only_pending_CEO_approval",
+        }
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return empty
+
+
 def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     status = runtime_status()
     if not status["configured"]:
@@ -367,15 +422,26 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "Você é o Gerente-Geral da Central. Recebeu os resultados dos dois grupos e responde exclusivamente ao CEO. "
         "Audite as seis análises, compare afirmações com o snapshot original, destaque divergências não resolvidas, "
         "separe fatos de interpretações e rejeite conclusões sem evidência. Entregue um único relatório executivo "
-        "com: conclusão, evidências verificáveis, consenso e discordâncias, confiança qualitativa (alta/média/baixa, "
-        "sem inventar probabilidade), riscos, condições que invalidam a hipótese, agentes indisponíveis e próximos "
-        "passos. Se houver falha ou conflito material, declare que não há conclusão confiável. Não gere ordem nem "
-        "sinal operacional. Nenhum especialista pode se comunicar diretamente com o CEO.",
+        "com: (1) decisão única: proposta ou sem_entrada; (2) direção long/short quando aplicável; "
+        "(3) preço de entrada; (4) Stop Loss; (5) Stop Gain/Take Profit; (6) relação risco-retorno; "
+        "(7) justificativa curta e condição de invalidação. Os três níveis são obrigatórios para proposta. "
+        "Responda ao final com um único objeto JSON válido, sem markdown, usando exatamente as chaves "
+        "status (proposta|sem_entrada), direction (long|short|null), entry, stop_loss, take_profit, "
+        "reason e invalidation. Não proponha entrada se os seis especialistas não sustentarem um cenário "
+        "com dados suficientes, se houver conflito material não resolvido, se o preço estiver desatualizado "
+        "ou se a relação risco-retorno for inferior a 1.5. Nunca force consenso: prefira sem_entrada. "
+        "Não gere ordem real; a proposta é apenas para avaliação e paper trading após aprovação específica do CEO. "
+        "Nenhum especialista pode se comunicar diretamente com o CEO.",
         snapshot,
         group1 + group2,
     )
     manager["group"] = "Gerência-Geral • entrega exclusiva ao CEO"
     manager_ms = round((time.monotonic() - manager_started) * 1000)
+    manager_plan = _validated_trade_plan(manager.get("finding", ""), snapshot)
+    if manager.get("status") != "concluído":
+        manager_plan["status"] = "sem_entrada"
+        manager_plan["reason"] = "Gerente-Geral indisponível; proposta bloqueada."
+    manager["trade_plan"] = manager_plan
 
     roles = group1 + group2 + [manager]
     return {
@@ -391,6 +457,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         ],
         "manager": manager,
         "manager_report": manager.get("finding", "Gerente-Geral indisponível; nenhuma conclusão executiva foi emitida."),
+        "trade_plan": manager_plan,
         "roles": roles,
         "completed": sum(x["status"] == "concluído" for x in roles),
         "total": 7,
