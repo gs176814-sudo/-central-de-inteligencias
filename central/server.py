@@ -26,6 +26,7 @@ from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback
 from central.forecast_journal import build_market_forecast
+from central.forecast_evaluation import evaluate_market_forecast, matured_pending_horizons
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
@@ -683,6 +684,19 @@ class CentralStore:
             )
             if cursor.rowcount == 0:
                 return None
+            details = json.dumps({
+                "evaluation_status": data.get("evaluation_status"),
+                "evaluation_horizons": {
+                    key: value.get("status")
+                    for key, value in (data.get("evaluation") or {}).items()
+                    if isinstance(value, dict)
+                },
+            }, ensure_ascii=False, separators=(",", ":"))
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("market_forecast_updated", "market_forecasts", record_id, now, details)
+            )
             row = db.execute(
                 "SELECT created_at FROM market_forecasts WHERE id = ?", (record_id,)
             ).fetchone()
@@ -1131,7 +1145,61 @@ def list_market_forecasts(
             "proposals": sum(x.get("decision_status") == "proposta" for x in items),
             "no_entry": sum(x.get("decision_status") == "sem_entrada" for x in items),
             "pending_evaluation": sum(x.get("evaluation_status") == "pending" for x in items),
+            "completed_evaluation": sum(x.get("evaluation_status") == "completed" for x in items),
+            "partial_evaluation": sum(x.get("evaluation_status") == "partial" for x in items),
+            "unavailable_evaluation": sum(x.get("evaluation_status") == "unavailable" for x in items),
         },
+    }
+
+
+@app.post("/api/market/forecasts/evaluate")
+def evaluate_market_forecasts(
+    limit: int = Query(default=3, ge=1, le=3),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Evaluate only matured forecast horizons against public Binance Spot data."""
+    store = configured_store()
+    # Scan a bounded journal window, then prioritize records with matured horizons.
+    # This prevents the newest, still-immature forecasts from starving older records.
+    items = store.list_market_forecasts(500)
+    updated_count = 0
+    checked_count = 0
+    errors = []
+    eligible = []
+    for item in items:
+        if item.get("evaluation_status") != "pending":
+            continue
+        try:
+            if matured_pending_horizons(item):
+                eligible.append(item)
+        except (ValueError, TypeError) as exc:
+            errors.append({"symbol": str(item.get("symbol", ""))[:20], "detail": str(exc)[:200]})
+    for item in eligible[:limit]:
+        try:
+            evaluated = evaluate_market_forecast(item)
+            checked_count += 1
+            if evaluated != item:
+                payload = {
+                    key: value for key, value in evaluated.items()
+                    if key not in {"id", "created_at", "updated_at"}
+                }
+                if store.update_market_forecast(item["id"], payload):
+                    updated_count += 1
+        except (MarketDataError, ValueError, TypeError) as exc:
+            errors.append({
+                "symbol": str(item.get("symbol", ""))[:20],
+                "detail": str(exc)[:200],
+            })
+    remaining = sum(
+        item.get("evaluation_status") == "pending" for item in store.list_market_forecasts(500)
+    )
+    return {
+        "checked": checked_count,
+        "updated": updated_count,
+        "pending": remaining,
+        "errors": errors,
+        "source": "Binance Spot public 5m candles",
+        "execution": "disabled",
     }
 
 

@@ -29,5 +29,6 @@ jobs:
           python -m unittest discover -s tests -p "test_global_news.py" -v
           python -m unittest discover -s tests -p "test_paper_trading.py" -v
           python -m unittest discover -s tests -p "test_agent_runtime.py" -v
+          python -m unittest discover -s tests -p "test_forecast_evaluation.py" -v
           python -m unittest discover -s tests -p "test_binance_account.py" -v
           python -m unittest discover -s tests -p "test_global_news.py" -v

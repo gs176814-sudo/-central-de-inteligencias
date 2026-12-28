@@ -68,6 +68,8 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("fallback_from", self.html)
         self.assertIn("fallback_attempt", self.html)
         self.assertIn("fallback_reason", self.html)
+        self.assertIn("/api/market/forecasts/evaluate?limit=3", self.html)
+        self.assertIn("Resultado por horizonte", self.html)
 
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)

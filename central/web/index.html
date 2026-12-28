@@ -346,15 +346,17 @@ async function refresh(){
 }
 async function refreshForecasts(){
  try{
+  const evaluationRun=await api('/api/market/forecasts/evaluate?limit=3',{method:'POST'}).catch(e=>({errors:[{detail:e.message}]}));
   const data=await api('/api/market/forecasts?limit=20');
   const s=data.summary||{};
-  fh('#forecastHistorySummary').innerHTML='<strong>Registros:</strong> '+(s.total??0)+' • <strong>Propostas:</strong> '+(s.proposals??0)+' • <strong>Sem entrada:</strong> '+(s.no_entry??0)+' • <strong>Pendentes de avaliação:</strong> '+(s.pending_evaluation??0);
+  fh('#forecastHistorySummary').innerHTML='<strong>Registros:</strong> '+(s.total??0)+' • <strong>Propostas:</strong> '+(s.proposals??0)+' • <strong>Sem entrada:</strong> '+(s.no_entry??0)+' • <strong>Concluídas:</strong> '+(s.completed_evaluation??0)+' • <strong>Parciais:</strong> '+(s.partial_evaluation??0)+' • <strong>Pendentes:</strong> '+(s.pending_evaluation??0)+' • <strong>Atualizados agora:</strong> '+(evaluationRun.updated??0)+(evaluationRun.errors?.length?' • <strong>Avisos:</strong> '+evaluationRun.errors.length:'');
   const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:8});
   fh('#forecastHistoryList').innerHTML=(data.items||[]).slice(0,10).map(x=>{
    const d=x.decision||{};
    const title=esc(x.symbol)+' • '+esc(x.interval)+' • '+(x.decision_status==='proposta'?'PROPOSTA':'SEM ENTRADA');
    const levels=x.decision_status==='proposta'?'<p>Direção: '+esc(d.direction)+' • Entrada: '+fmt(d.entry)+' • Stop: '+fmt(d.stop_loss)+' • Alvo: '+fmt(d.take_profit)+' • R:R 1:'+fmt(d.risk_reward)+'</p>':'<p>'+esc(d.reason||'Nenhuma entrada validada.')+'</p>';
-   return '<article class="item"><strong>'+title+'</strong><p class="small muted">Observado: '+esc(x.observed_at||'')+' • Registro: '+esc(x.id||'')+'</p>'+levels+'<p class="small muted">Avaliação: '+esc(x.evaluation_status||'pending')+' • '+esc(x.provider||'')+' / '+esc(x.model||'')+'</p></article>';
+   const outcomes=Object.entries(x.evaluation||{}).map(([h,v])=>h+': '+(v.status==='evaluated'?fmt(v.return_pct)+'%'+(v.direction_correct===null?'':' ('+(v.direction_correct?'acerto':'erro')+')'):esc(v.status||'pendente'))).join(' • ');
+   return '<article class="item"><strong>'+title+'</strong><p class="small muted">Observado: '+esc(x.observed_at||'')+' • Registro: '+esc(x.id||'')+'</p>'+levels+'<p class="small">Resultado por horizonte (variação bruta, sem custos): '+esc(outcomes||'Aguardando avaliação')+'</p><p class="small muted">Avaliação: '+esc(x.evaluation_status||'pending')+' • '+esc(x.provider||'')+' / '+esc(x.model||'')+'</p></article>';
   }).join('')||'<div class="empty">Nenhuma decisão registrada ainda. Execute uma análise pelo painel de IA para iniciar o histórico.</div>';
  }catch(e){fh('#forecastHistorySummary').textContent=e.message;}
 }

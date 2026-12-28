@@ -153,7 +153,8 @@ class CentralStoreTests(unittest.TestCase):
         updated = reopened.update_market_forecast(created["id"], updated_data)
         self.assertEqual(updated["evaluation_status"], "partial")
         self.assertEqual(self.store.get_snapshot_state()["revision"], before_revision)
-        self.assertEqual(self.store.audit_events()[-1]["event"], "market_forecast_created")
+        self.assertEqual([x["event"] for x in self.store.audit_events()],
+                         ["market_forecast_created", "market_forecast_updated"])
 
     def test_market_forecast_rejects_invalid_kind_and_non_finite_json(self):
         with self.assertRaises(ValueError):
