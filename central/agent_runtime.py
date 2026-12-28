@@ -34,7 +34,7 @@ _PROVIDER_TOKENS_RESET_AT: float | None = None
 def _duration_seconds(value: Any) -> float | None:
     if value is None:
         return None
-    parts = re.findall(r"(\\d+(?:\\.\\d+)?)(ms|s|m|h)", str(value).strip())
+    parts = re.findall(r"(\d+(?:\.\d+)?)(ms|s|m|h)", str(value).strip())
     if not parts:
         return None
     factors = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
