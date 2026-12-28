@@ -30,6 +30,11 @@ def _parse_aware(value: Any) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _forecast_anchor(record: dict[str, Any]) -> str:
+    """Use the candle-close timestamp matching reference_price, not later receipt time."""
+    return str(record.get("last_candle_close_time") or record.get("observed_at") or "")
+
+
 def _now_utc(now: datetime | None = None) -> datetime:
     value = now or datetime.now(timezone.utc)
     if value.tzinfo is None:
@@ -38,7 +43,7 @@ def _now_utc(now: datetime | None = None) -> datetime:
 
 
 def matured_pending_horizons(record: dict[str, Any], now: datetime | None = None) -> list[str]:
-    observed = _parse_aware(record.get("observed_at"))
+    observed = _parse_aware(_forecast_anchor(record))
     current = _now_utc(now)
     evaluation = record.get("evaluation") if isinstance(record.get("evaluation"), dict) else {}
     matured = []
@@ -109,7 +114,7 @@ def apply_forecast_evaluation(
 ) -> dict[str, Any]:
     """Update only matured pending horizons; retain the original decision unchanged."""
     updated = json.loads(json.dumps(record, ensure_ascii=False))
-    observed = _parse_aware(updated.get("observed_at"))
+    observed = _parse_aware(_forecast_anchor(updated))
     current = _now_utc(now)
     evaluation = updated.get("evaluation")
     if not isinstance(evaluation, dict):
@@ -206,5 +211,5 @@ def evaluate_market_forecast(
     matured = matured_pending_horizons(record, now)
     if not matured:
         return record
-    candles = fetch_evaluation_candles(record.get("symbol", ""), record.get("observed_at", ""), now)
+    candles = fetch_evaluation_candles(record.get("symbol", ""), _forecast_anchor(record), now)
     return apply_forecast_evaluation(record, candles, now)
