@@ -127,6 +127,11 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch.assert_called_once()
         backtest.assert_called_once()
 
+    @patch("central.server.fetch_margin_context", return_value={
+        "status": "available", "symbol": "BTCUSDT",
+        "market": "Binance Cross Margin", "cross_margin_pair_available": True,
+        "margin_price_index": 100.0, "limitations": [],
+    })
     @patch("central.server.fetch_options_context", return_value={
         "status": "available", "underlying": "BTCUSDT",
         "market": "Binance Options", "contracts": [], "limitations": [],
@@ -165,7 +170,7 @@ class MarketApiRouteTests(unittest.TestCase):
     @patch("central.server.analyze_klines", return_value=market_snapshot())
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     def test_llm_agent_route_passes_public_context_and_keeps_execution_disabled(
-        self, fetch, analyze, order_book, analyze_book, macro, news, status, review, futures, options
+        self, fetch, analyze, order_book, analyze_book, macro, news, status, review, futures, options, margin
     ):
         response = self.client.get(
             "/api/market/agents?symbol=BTCUSDT&interval=1h&limit=100",
@@ -180,6 +185,8 @@ class MarketApiRouteTests(unittest.TestCase):
         futures.assert_called_once_with("BTCUSDT")
         self.assertEqual(review.call_args.args[0]["options_context"]["market"], "Binance Options")
         options.assert_called_once_with("BTCUSDT")
+        self.assertEqual(review.call_args.args[0]["margin_context"]["market"], "Binance Cross Margin")
+        margin.assert_called_once_with("BTCUSDT")
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
@@ -298,6 +305,19 @@ class MarketApiRouteTests(unittest.TestCase):
         response = self.client.get("/api/market/options?underlying=BTCUSDT", headers=self.headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["market"], "Binance Options")
+        self.assertEqual(response.json()["execution"], "disabled")
+        fetch.assert_called_once_with("BTCUSDT")
+
+    @patch("central.server.fetch_margin_context", return_value={
+        "status": "available", "symbol": "BTCUSDT", "market": "Binance Cross Margin",
+        "cross_margin_pair_available": True, "buy_allowed_by_pair": True,
+        "sell_allowed_by_pair": True, "margin_price_index": 100.0,
+        "limitations": [], "execution": "disabled",
+    })
+    def test_margin_context_route_is_authenticated_and_read_only(self, fetch):
+        response = self.client.get("/api/market/margin?symbol=BTCUSDT", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market"], "Binance Cross Margin")
         self.assertEqual(response.json()["execution"], "disabled")
         fetch.assert_called_once_with("BTCUSDT")
 
