@@ -213,6 +213,29 @@ class CentralApiTests(unittest.TestCase):
         self.temp.cleanup()
 
 
+    def test_manager_chat_routes_live_market_requests_to_guided_workflow(self):
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        with patch("central.server.call_compatible") as provider_call:
+            response = self.client.post(
+                "/api/chat",
+                json={
+                    "conversation_id": "market-chat-123456",
+                    "message": "Faça uma análise do BTC/USDT e me traga entrada e stop.",
+                },
+                headers=headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["route"], "guided_market_workflow")
+        self.assertIn("assistente de análise guiada", payload["message"]["content"].lower())
+        provider_call.assert_not_called()
+
+    def test_manager_chat_does_not_route_general_education_as_live_market_request(self):
+        from central.server import _is_live_market_request
+        self.assertFalse(_is_live_market_request("Explique o que é stop loss e como funciona."))
+        self.assertTrue(_is_live_market_request("Procurar oportunidades em vários ativos."))
+        self.assertTrue(_is_live_market_request("Analisar ETHUSDT agora e definir entrada."))
+
     def test_market_proposal_requires_ceo_decision_and_live_price_revalidation(self):
         now = datetime.now(timezone.utc)
         observed = now.isoformat()
