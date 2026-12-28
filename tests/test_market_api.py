@@ -228,7 +228,7 @@ class MarketApiRouteTests(unittest.TestCase):
         evaluated = {**data, "evaluation_status": "completed",
                      "evaluation": {"1h": {"status": "evaluated", "return_pct": 1.0}}}
         evaluate.return_value = evaluated
-        response = self.client.post("/api/market/forecasts/evaluate?limit=20", headers=self.headers)
+        response = self.client.post("/api/market/forecasts/evaluate?limit=3", headers=self.headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["updated"], 1)
         listed = self.client.get("/api/market/forecasts?limit=20", headers=self.headers)
