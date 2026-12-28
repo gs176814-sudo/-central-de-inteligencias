@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 
@@ -39,6 +40,12 @@ def _parse_datetime(value: Any) -> datetime | None:
                 return datetime.strptime(raw[:10], pattern).replace(tzinfo=timezone.utc)
             except ValueError:
                 continue
+        try:
+            parsed = parsedate_to_datetime(raw)
+            if parsed.tzinfo is not None:
+                return parsed.astimezone(timezone.utc)
+        except (TypeError, ValueError, OverflowError):
+            pass
     return None
 
 
@@ -102,6 +109,16 @@ def validate_market_snapshot(snapshot: dict[str, Any], now: datetime | None = No
 
         sma20_values = audit.get("sma20_close_values")
         sma50_values = audit.get("sma50_close_values")
+        if isinstance(sma20_values, list) and len(sma20_values) == 20 and all(_finite(x) is not None for x in sma20_values):
+            if all(abs(float(a) - b) <= max(1e-8, abs(b) * 1e-10) for a, b in zip(sma20_values, close_values[-20:])):
+                add("sma20_audit_window", "passed", "Vetor SMA20 corresponde aos últimos 20 fechamentos do histórico integral.")
+            else:
+                add("sma20_audit_window", "failed", "Vetor SMA20 não corresponde à janela final do histórico integral.")
+        if isinstance(sma50_values, list) and len(sma50_values) == 50 and all(_finite(x) is not None for x in sma50_values):
+            if all(abs(float(a) - b) <= max(1e-8, abs(b) * 1e-10) for a, b in zip(sma50_values, close_values[-50:])):
+                add("sma50_audit_window", "passed", "Vetor SMA50 corresponde aos últimos 50 fechamentos do histórico integral.")
+            else:
+                add("sma50_audit_window", "failed", "Vetor SMA50 não corresponde à janela final do histórico integral.")
         if isinstance(sma20_values, list) and len(sma20_values) == 20 and all(_finite(x) is not None for x in sma20_values):
             expected = sum(float(x) for x in sma20_values) / 20
             if _close(indicators.get("sma20"), expected, max(1e-7, abs(expected) * 1e-8)):
