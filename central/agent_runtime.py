@@ -360,7 +360,8 @@ def _fallback_if_transient(result: dict, payload: bytes, role: str,
                            primary_provider: str, primary_model: str) -> dict:
     """Use OpenRouter's free router only for transient primary-provider failures."""
     retryable = bool(result.pop("retryable", False))
-    if (result.get("status") == "concluído" or not retryable
+    fallback_eligible = bool(result.pop("fallback_eligible", retryable))
+    if (result.get("status") == "concluído" or not fallback_eligible
             or primary_provider == "openrouter"
             or not os.getenv("OPENROUTER_API_KEY", "").strip()):
         return result
@@ -464,6 +465,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
             if exc.code == 429:
                 result["rate_limits"] = rate_limits
             result["retryable"] = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
+            result["fallback_eligible"] = result["retryable"] or exc.code in {401, 403, 404}
             return _fallback_if_transient(result, payload, role, provider, model)
         except json.JSONDecodeError:
             return {"agent": role, "status": "indisponível", "model": model,
