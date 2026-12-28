@@ -51,12 +51,12 @@ def _number(value: Any, label: str, *, positive: bool = False) -> float:
     return number
 
 
-def _optional_number(value: Any) -> float | None:
+def _optional_number(value: Any, *, positive: bool = False, nonnegative: bool = False) -> float | None:
     if value is None:
         return None
     try:
         number = float(value)
-        return number if math.isfinite(number) else None
+        return number if math.isfinite(number) and (not positive or number > 0) and (not nonnegative or number >= 0) else None
     except (TypeError, ValueError):
         return None
 
@@ -95,7 +95,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
     now_ms = int(now.timestamp() * 1000)
     active = []
     for item in symbols:
-        if not isinstance(item, dict) or item.get("status") != "TRADING":
+        if not isinstance(item, dict) or item.get("status") != "TRADING" or not item.get("symbol"):
             continue
         if item.get("underlying") != underlying:
             continue
@@ -140,6 +140,8 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
         contracts = [item for item in active if item["expiry_ms"] == expiry]
         for side in ("CALL", "PUT"):
             same_side = [item for item in contracts if item["side"] == side]
+            if not same_side:
+                continue
             if index_price is not None:
                 same_side.sort(key=lambda item: abs(item["strike_price"] - index_price))
             else:
@@ -164,10 +166,10 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
     output = []
     for contract in selected:
         mark = mark_map.get(contract["symbol"], {})
-        mark_price = _optional_number(mark.get("markPrice"))
-        mark_iv = _optional_number(mark.get("markIV"))
-        bid_iv = _optional_number(mark.get("bidIV"))
-        ask_iv = _optional_number(mark.get("askIV"))
+        mark_price = _optional_number(mark.get("markPrice"), positive=True)
+        mark_iv = _optional_number(mark.get("markIV"), nonnegative=True)
+        bid_iv = _optional_number(mark.get("bidIV"), nonnegative=True)
+        ask_iv = _optional_number(mark.get("askIV"), nonnegative=True)
         output.append({
             **contract,
             "moneyness_pct": (
