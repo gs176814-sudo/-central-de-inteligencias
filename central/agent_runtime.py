@@ -1,4 +1,4 @@
-"""Optional multi-agent LLM review through Groq's OpenAI-compatible API.
+"""Optional multi-agent LLM review through independent AI provider adapters.
 
 No broker tools are exposed. Agents receive compact public market snapshots only
 and return text for human review; no orders, approvals, or code changes are possible.
@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 from typing import Any
 
 from central.ai_providers import (
-    call_compatible, provider_model, provider_status, resolve_provider,
+    PROVIDERS, call_compatible, provider_model, provider_status, resolve_provider,
 )
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -451,6 +451,8 @@ def _call_agent_timed(role: str, task: str, context: dict[str, Any], prior: list
     started = time.monotonic()
     try:
         result = _call_agent(role, task, context, prior)
+        provider = resolve_provider(role)
+        result.setdefault("provider", PROVIDERS[provider]["label"] if provider else "Nenhum provedor")
     except Exception as exc:
         result = {
             "agent": role, "status": "indisponível",
@@ -624,6 +626,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "mode": "two_groups_plus_general_manager_read_only",
         "provider": status["provider"],
         "model": status["model"],
+        "providers": status.get("providers", []),
         "groups": [
             {"id": "market_intelligence", "name": "Grupo 1 • Inteligência de mercado",
              "agents": [x["agent"] for x in group1], "completed": sum(x["status"] == "concluído" for x in group1), "total": 3},
