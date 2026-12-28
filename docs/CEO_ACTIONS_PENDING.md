@@ -30,7 +30,7 @@ Esta lista separa o único bloqueio imediato das ações futuras que só serão 
 
 | Módulo | O que poderá depender do CEO | Quando será necessário |
 |---|---|---|
-| MetaTrader 5 | Confirmar/instalar o terminal MT5 no Windows e executar a ponte local somente leitura | Depois que a ponte local for desenvolvida e testada |
+| MetaTrader 5 | Depois do deploy, executar `local/mt5_bridge/setup.bat`, copiar o `MT5_BRIDGE_TOKEN` do `.env` para Render → Environment, abrir o terminal MT5 já conectado e executar `run.bat` | Após a PR da ponte estar publicada; não enviar o token pelo chat |
 | Binance Spot privado | Consultar o suporte oficial sobre a resposta HTTP 451 e elegibilidade regional | Antes de qualquer leitura de conta privada; nunca contornar restrições |
 | Binance Margin / Options | Confirmar disponibilidade regional e criar credenciais de privilégio mínimo, se forem necessárias e autorizadas | Depois que os conectores somente leitura forem desenvolvidos |
 | IQ Option | Solicitar ao suporte documentação oficial e autorização para integração externa | Somente se houver API oficial documentada; até lá, sinais externos para decisão manual |
