@@ -870,7 +870,7 @@ async function loadProposalDashboard(){
   if(!items.length){node.append(card('Sem propostas','As propostas aprovadas, rejeitadas, pendentes ou invalidadas aparecerão aqui.'));return;}
   items.forEach(p=>{
    const plan=p.trade_plan||{};
-   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\n'+(p.decision_reason||'');
+   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\nPreço de referência: '+(p.reference_price??'—')+' • Preço na aprovação: '+(p.price_at_approval??'—')+' • Desvio: '+(p.price_drift_pct??'—')+'%\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\n'+(p.decision_reason||'')
    const el=card((p.symbol||'Ativo')+' • '+(p.status||'sem estado'),body);node.append(el);
   });
  }catch(e){$('guidedProposalItems').replaceChildren(card('Painel indisponível',e.message));}
