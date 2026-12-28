@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+import threading
 from urllib.error import HTTPError
 from unittest.mock import patch
 
@@ -101,13 +102,25 @@ class AgentRuntimeTests(unittest.TestCase):
         }):
             result = check_provider_connection()
         self.assertFalse(result["connected"])
-        self.assertEqual(result["status"],"not_configured")
+        self.assertEqual(result["status"], "not_configured")
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
-    def test_generates_seven_distinct_roles_serially(self, mocked, sleep_mock):
+    def test_generates_seven_roles_with_bounded_concurrency_and_timings(self, mocked, sleep_mock):
+        active = 0
+        max_active = 0
+        lock = threading.Lock()
+
         def answer(role, task, context, prior=None):
+            nonlocal active, max_active
+            with lock:
+                active += 1
+                max_active = max(max_active, active)
+            threading.Event().wait(0.03)
+            with lock:
+                active -= 1
             return {"agent":role,"status":"concluído","model":"test","finding":"Somente teste."}
+
         mocked.side_effect = answer
         with patch("central.agent_runtime.runtime_status", return_value={"configured":True,"model":"test"}):
             result = generate_multi_agent_review({"symbol":"BTCUSDT"})
@@ -115,7 +128,11 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(len({x["agent"] for x in result["roles"]}), 7)
         self.assertEqual(result["decision"]["order_execution"], "disabled")
         self.assertEqual(mocked.call_count, 7)
-        self.assertGreaterEqual(sleep_mock.call_count, 6)
+        self.assertEqual(max_active, 2)
+        self.assertEqual(result["performance"]["max_concurrency"], 2)
+        self.assertIn("total_elapsed_ms", result["performance"])
+        self.assertTrue(all(isinstance(x["latency_ms"], int) for x in result["roles"]))
+        self.assertGreaterEqual(sleep_mock.call_count, 3)
 
     def test_extracts_text_from_openai_compatible_content_parts(self):
         self.assertEqual(

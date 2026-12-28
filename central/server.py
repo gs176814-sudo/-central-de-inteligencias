@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book, validate_request
 from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
-from central.learning_engine import create_observation, resolve_observation, summarize_observations
+from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
@@ -971,6 +971,15 @@ def run_multi_agent_market_review(
         except MacroDataError:
             snapshot["macro"] = None
         snapshot["official_news"] = fetch_global_central_bank_news()
+        try:
+            snapshot["paper_trade_feedback"] = summarize_trade_feedback(
+                configured_store().list_paper_trades(limit=500), symbol, interval
+            )
+        except (RuntimeError, ValueError, TypeError):
+            snapshot["paper_trade_feedback"] = {
+                "status": "unavailable", "symbol": symbol, "interval": interval,
+                "sample_size": 0, "warning": "Histórico de operações simuladas indisponível nesta consulta.",
+            }
         return generate_multi_agent_review(snapshot)
     except AgentRuntimeUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
