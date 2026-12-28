@@ -933,8 +933,8 @@ class CentralStore:
             raise ValueError("Snapshot CSV manual inválido.")
         self.initialize()
         now = utc_now()
-        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         venue, symbol, timeframe = data["venue"], data["symbol"], data["timeframe"]
+        persisted_data = dict(data)
         with self.session() as db:
             existing = db.execute(
                 "SELECT data, created_at, updated_at FROM manual_market_snapshots "
@@ -960,6 +960,12 @@ class CentralStore:
                             or (previous_latest is not None and current_latest is not None
                                 and current_latest <= previous_latest)):
                         raise ValueError("Importação CSV duplicada ou atrasada; a versão mais recente já está armazenada.")
+                    merged = {int(rate["time"]): rate for rate in previous_rates}
+                    merged.update({int(rate["time"]): rate for rate in current_rates})
+                    persisted_data = {
+                        **data,
+                        "rates": [merged[key] for key in sorted(merged)][-300:],
+                    }
                     previous_updated = datetime.fromisoformat(
                         existing["updated_at"].replace("Z", "+00:00")
                     )
@@ -968,6 +974,10 @@ class CentralStore:
                     if isinstance(exc, ValueError) and "atrasada" in str(exc):
                         raise
                     should_audit = True
+                    persisted_data = dict(data)
+            encoded = json.dumps(
+                persisted_data, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            )
             db.execute(
                 "INSERT INTO manual_market_snapshots(venue, symbol, timeframe, data, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(venue, symbol, timeframe) DO UPDATE SET "
@@ -977,8 +987,8 @@ class CentralStore:
             if should_audit:
                 details = json.dumps({
                     "venue": venue, "symbol": symbol, "timeframe": timeframe,
-                    "bars": len(data.get("rates", [])),
-                    "collected_at": data.get("collected_at"),
+                    "bars": len(persisted_data.get("rates", [])),
+                    "collected_at": persisted_data.get("collected_at"),
                 }, ensure_ascii=False, separators=(",", ":"))
                 db.execute(
                     "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
@@ -986,7 +996,7 @@ class CentralStore:
                     ("manual_market_snapshot_received", "manual_market_snapshots",
                      f"{venue}:{symbol}:{timeframe}", now, details)
                 )
-        return {**data, "created_at": created_at, "updated_at": now}
+        return {**persisted_data, "created_at": created_at, "updated_at": now}
 
     def get_manual_market_snapshot(
         self, venue: str, symbol: str, timeframe: str
