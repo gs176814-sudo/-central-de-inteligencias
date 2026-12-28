@@ -661,7 +661,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
             "O histórico de paper trades é retrospectivo e dependente de amostra; não atualiza pesos do modelo nem comprova vantagem estatística.",
             "A disponibilidade e a cota gratuita dependem do provedor e podem mudar.",
             "Nenhum agente possui ferramentas para enviar ordens ou alterar configurações.",
-            "O ChatGPT desta conversa pode atuar como coordenador estratégico externo; esta aplicação não chama a conta ChatGPT nem a API da OpenAI. O Gerente-Geral automatizado dentro do painel usa a integração Groq já configurada.",
+            "O ChatGPT desta conversa pode atuar como coordenador estratégico externo; esta aplicação não chama a conta ChatGPT nem a API da OpenAI. O Gerente-Geral automatizado usa o provedor definido para seu papel (Gemini por padrão nesta configuração); o roteador escolhe outro provedor configurado somente quando o preferido não está disponível.",
         ],
     }
 
@@ -678,7 +678,7 @@ def check_provider_connection() -> dict[str, Any]:
             "status": "not_configured",
             "model": status["model"],
             "order_execution": "disabled",
-            "detail": "GROQ_API_KEY não está configurada no servidor.",
+            "detail": "Nenhum provedor de IA está configurado no servidor.",
         }
 
     started = time.monotonic()
