@@ -1,0 +1,16 @@
+{
+  "symbols": [
+    "EURUSD",
+    "GBPUSD",
+    "XAUUSD",
+    "BTCUSD"
+  ],
+  "timeframes": [
+    "5m",
+    "15m",
+    "1h",
+    "4h"
+  ],
+  "bars": 200,
+  "poll_seconds": 60
+}
