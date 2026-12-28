@@ -9,9 +9,11 @@ import hmac
 import hashlib
 import json
 import os
+import re
+import math
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -138,6 +140,107 @@ class RequestSizeLimitMiddleware:
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+MT5_SYMBOL_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
+MT5_TIMEFRAME_SECONDS = {
+    "1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+    "1h": 3600, "4h": 14400, "1d": 86400,
+}
+MT5_TICK_FIELDS = {"time_msc", "bid", "ask", "last", "volume", "volume_real", "flags"}
+MT5_RATE_FIELDS = {
+    "time", "open", "high", "low", "close", "tick_volume", "spread", "real_volume"
+}
+
+
+def validate_mt5_snapshot(payload: dict[str, Any]) -> dict[str, Any]:
+    """Strict allow-list validation: market bars and tick only, never account/order data."""
+    if not isinstance(payload, dict):
+        raise ValueError("O snapshot MT5 precisa ser um objeto JSON.")
+    allowed = {"schema_version", "source", "symbol", "timeframe", "collected_at", "tick", "rates"}
+    if set(payload) - allowed:
+        raise ValueError("O snapshot contém campos não permitidos.")
+    if payload.get("schema_version") != 1 or payload.get("source") != "MetaTrader5":
+        raise ValueError("Versão ou fonte do snapshot MT5 inválida.")
+    symbol = str(payload.get("symbol", "")).strip()
+    timeframe = str(payload.get("timeframe", "")).strip().lower()
+    if not MT5_SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValueError("Símbolo MT5 inválido.")
+    if timeframe not in MT5_TIMEFRAME_SECONDS:
+        raise ValueError("Timeframe MT5 não permitido.")
+    try:
+        collected = datetime.fromisoformat(
+            str(payload.get("collected_at", "")).replace("Z", "+00:00")
+        )
+        if collected.tzinfo is None:
+            raise ValueError("Timestamp MT5 precisa conter fuso horário.")
+        collected = collected.astimezone(timezone.utc)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Timestamp de coleta MT5 inválido.") from exc
+    age = (datetime.now(timezone.utc) - collected).total_seconds()
+    if age < -300 or age > 900:
+        raise ValueError("Snapshot MT5 fora da janela de frescor permitida (15 minutos).")
+
+    tick = payload.get("tick")
+    if not isinstance(tick, dict) or set(tick) - MT5_TICK_FIELDS:
+        raise ValueError("Tick MT5 contém campos inválidos ou não permitidos.")
+    try:
+        bid, ask = float(tick["bid"]), float(tick["ask"])
+        time_msc = int(tick["time_msc"])
+        last = float(tick.get("last", 0) or 0)
+        volume = float(tick.get("volume", 0) or 0)
+        volume_real = float(tick.get("volume_real", 0) or 0)
+        flags = int(tick.get("flags", 0) or 0)
+        numeric = (bid, ask, last, volume, volume_real)
+        if (not all(math.isfinite(value) for value in numeric)
+                or bid <= 0 or ask < bid or last < 0 or volume < 0
+                or volume_real < 0 or time_msc <= 0):
+            raise ValueError("Tick MT5 fora dos limites válidos.")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Tick MT5 inválido.") from exc
+
+    rates = payload.get("rates")
+    if not isinstance(rates, list) or not 60 <= len(rates) <= 300:
+        raise ValueError("O snapshot deve conter entre 60 e 300 candles fechados.")
+    clean_rates = []
+    previous_time = 0
+    for rate in rates:
+        if not isinstance(rate, dict) or set(rate) != MT5_RATE_FIELDS:
+            raise ValueError("Candle MT5 contém campos inválidos.")
+        try:
+            candle_time = int(rate["time"])
+            opened, high, low, close = (
+                float(rate[key]) for key in ("open", "high", "low", "close")
+            )
+            tick_volume = float(rate["tick_volume"])
+            spread = int(rate["spread"])
+            real_volume = float(rate["real_volume"])
+            values = (opened, high, low, close, tick_volume, real_volume)
+            if (candle_time <= previous_time or candle_time <= 0
+                    or not all(math.isfinite(value) for value in values)
+                    or min(opened, high, low, close) <= 0
+                    or high < max(opened, close, low)
+                    or low > min(opened, close, high)
+                    or tick_volume < 0 or spread < 0 or real_volume < 0):
+                raise ValueError("Candle MT5 fora dos limites válidos.")
+            previous_time = candle_time
+            clean_rates.append({
+                "time": candle_time, "open": opened, "high": high, "low": low,
+                "close": close, "tick_volume": tick_volume, "spread": spread,
+                "real_volume": real_volume,
+            })
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Candle MT5 inválido.") from exc
+
+    return {
+        "schema_version": 1, "source": "MetaTrader5", "symbol": symbol,
+        "timeframe": timeframe, "collected_at": collected.isoformat(),
+        "tick": {
+            "time_msc": time_msc, "bid": bid, "ask": ask, "last": last,
+            "volume": volume, "volume_real": volume_real, "flags": flags,
+        },
+        "rates": clean_rates,
+    }
 
 
 class RecordInput(BaseModel):
@@ -392,6 +495,20 @@ class CentralStore:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_market_forecasts_created
                 ON market_forecasts(created_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS mt5_market_snapshots (
+                    symbol TEXT NOT NULL,
+                    timeframe TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (symbol, timeframe)
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_mt5_snapshots_updated
+                ON mt5_market_snapshots(updated_at DESC)
             """)
 
     @staticmethod
@@ -704,6 +821,76 @@ class CentralStore:
                 "SELECT created_at FROM market_forecasts WHERE id = ?", (record_id,)
             ).fetchone()
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
+
+    def save_mt5_snapshot(self, data: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(data, dict) or data.get("source") != "MetaTrader5":
+            raise ValueError("Snapshot MT5 inválido.")
+        self.initialize()
+        now = utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        symbol, timeframe = data["symbol"], data["timeframe"]
+        with self.session() as db:
+            existing = db.execute(
+                "SELECT created_at, updated_at FROM mt5_market_snapshots "
+                "WHERE symbol = ? AND timeframe = ?", (symbol, timeframe)
+            ).fetchone()
+            created_at = existing["created_at"] if existing else now
+            should_audit = existing is None
+            if existing:
+                try:
+                    previous = datetime.fromisoformat(existing["updated_at"].replace("Z", "+00:00"))
+                    should_audit = datetime.now(timezone.utc) - previous >= timedelta(minutes=5)
+                except (TypeError, ValueError):
+                    should_audit = True
+            db.execute(
+                "INSERT INTO mt5_market_snapshots(symbol, timeframe, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?) ON CONFLICT(symbol, timeframe) DO UPDATE SET "
+                "data = excluded.data, updated_at = excluded.updated_at",
+                (symbol, timeframe, encoded, created_at, now)
+            )
+            if should_audit:
+                details = json.dumps({
+                    "symbol": symbol, "timeframe": timeframe,
+                    "bars": len(data.get("rates", [])),
+                    "collected_at": data.get("collected_at"),
+                }, ensure_ascii=False, separators=(",", ":"))
+                db.execute(
+                    "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    ("mt5_market_snapshot_received", "mt5_market_snapshots",
+                     f"{symbol}:{timeframe}", now, details)
+                )
+        return {**data, "created_at": created_at, "updated_at": now}
+
+    def get_mt5_snapshot(self, symbol: str, timeframe: str) -> dict[str, Any] | None:
+        self.initialize()
+        with self.session() as db:
+            row = db.execute(
+                "SELECT data, created_at, updated_at FROM mt5_market_snapshots "
+                "WHERE symbol = ? AND timeframe = ?", (symbol, timeframe)
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            **json.loads(row["data"]),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def list_mt5_snapshots(self, limit: int = 50) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 200:
+            raise ValueError("O limite de snapshots MT5 deve ficar entre 1 e 200.")
+        self.initialize()
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT data, created_at, updated_at FROM mt5_market_snapshots "
+                "ORDER BY updated_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [
+            {**json.loads(row["data"]), "created_at": row["created_at"],
+             "updated_at": row["updated_at"]}
+            for row in rows
+        ]
 
     def update_paper_trade_if_unchanged(
         self, record_id: str, expected: dict[str, Any], data: dict[str, Any]
@@ -1270,6 +1457,70 @@ def binance_margin_context(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarginDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+def _verify_mt5_bridge(request: Request) -> None:
+    expected = os.getenv("MT5_BRIDGE_TOKEN", "").strip()
+    if len(expected) < 32:
+        raise HTTPException(status_code=503, detail="MT5_BRIDGE_TOKEN ainda não foi configurado pelo CEO.")
+    authorization = request.headers.get("authorization", "")
+    if not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Autenticação da ponte MT5 inválida.")
+    supplied = authorization[7:].strip()
+    if not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Autenticação da ponte MT5 inválida.")
+
+
+@app.post("/api/connectors/mt5/snapshot")
+def receive_mt5_snapshot(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Receive allow-listed market data from the CEO's local read-only MT5 bridge."""
+    _verify_mt5_bridge(request)
+    try:
+        clean = validate_mt5_snapshot(payload)
+        saved = configured_store().save_mt5_snapshot(clean)
+        return {
+            "status": "received", "symbol": saved["symbol"],
+            "timeframe": saved["timeframe"], "bars": len(saved["rates"]),
+            "updated_at": saved["updated_at"], "execution": "disabled",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/market/mt5/latest")
+def latest_mt5_snapshot(
+    symbol: str = Query(min_length=1, max_length=32),
+    timeframe: str = Query(default="1h"),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    if not MT5_SYMBOL_PATTERN.fullmatch(symbol) or timeframe not in MT5_TIMEFRAME_SECONDS:
+        raise HTTPException(status_code=422, detail="Símbolo ou timeframe MT5 inválido.")
+    item = configured_store().get_mt5_snapshot(symbol, timeframe)
+    if not item:
+        raise HTTPException(status_code=404, detail="Ainda não há snapshot MT5 para este símbolo/timeframe.")
+    collected = datetime.fromisoformat(item["collected_at"].replace("Z", "+00:00"))
+    age = max(0.0, (datetime.now(timezone.utc) - collected).total_seconds())
+    return {
+        **item,
+        "bridge_status": "available" if age <= 300 else "stale",
+        "age_seconds": round(age, 2),
+        "execution": "disabled",
+    }
+
+
+@app.get("/api/market/mt5/snapshots")
+def list_mt5_snapshot_status(
+    limit: int = Query(default=50, ge=1, le=200),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    items = configured_store().list_mt5_snapshots(limit)
+    now = datetime.now(timezone.utc)
+    for item in items:
+        collected = datetime.fromisoformat(item["collected_at"].replace("Z", "+00:00"))
+        age = max(0.0, (now - collected).total_seconds())
+        item["bridge_status"] = "available" if age <= 300 else "stale"
+        item["age_seconds"] = round(age, 2)
+    return {"items": items, "execution": "disabled"}
 
 
 @app.get("/api/market/news")
