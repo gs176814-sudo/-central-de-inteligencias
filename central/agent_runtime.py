@@ -466,7 +466,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
             if exc.code == 429:
                 result["rate_limits"] = rate_limits
             result["retryable"] = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
-            result["fallback_eligible"] = result["retryable"] or exc.code in {401, 403, 404}
+            result["fallback_eligible"] = result["retryable"] or exc.code in {401, 402, 403, 404}
             return _fallback_if_transient(result, payload, role, provider, model)
         except json.JSONDecodeError:
             return {"agent": role, "status": "indisponível", "model": model,
