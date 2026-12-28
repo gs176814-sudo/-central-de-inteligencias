@@ -255,6 +255,7 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             if key in levels
         } if isinstance(levels, dict) else {},
         "price_action": snapshot.get("price_action") or {"status": "unavailable", "reason": "Estrutura OHLCV não fornecida."},
+        "chart_candles": (snapshot.get("chart_candles") or [])[-40:],
         "liquidity": compact_liquidity,
         "macro": compact_macro,
         "official_news": {
