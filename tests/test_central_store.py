@@ -388,7 +388,8 @@ class CentralApiTests(unittest.TestCase):
         }
         first = store.save_manual_market_snapshot(data)
         second = store.save_manual_market_snapshot({
-            **data, "collected_at": "2026-12-28T18:01:00+00:00"
+            **data, "collected_at": "2026-12-28T18:01:00+00:00",
+            "rates": [{"time": 2000, "close": 1.1}],
         })
         self.assertEqual(first["created_at"], second["created_at"])
         latest = store.get_manual_market_snapshot("Quotex", "EURUSD_OTC", "1h")
@@ -412,7 +413,8 @@ class CentralApiTests(unittest.TestCase):
         store.save_manual_market_snapshot(data)
         with self.assertRaisesRegex(ValueError, "atrasada"):
             store.save_manual_market_snapshot({
-                **data, "collected_at": "2026-12-28T18:09:00+00:00"
+                **data, "collected_at": "2026-12-28T18:09:00+00:00",
+                "rates": [{"time": 900}],
             })
 
     def test_paper_trade_api_requires_evidence_and_risk_then_persists_close(self):
