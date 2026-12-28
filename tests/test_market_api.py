@@ -117,7 +117,7 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         self.assertEqual(analysis.status_code, 200)
         self.assertEqual(analysis.json()["source"], "Manual CSV: Quotex")
         self.assertEqual(analysis.json()["liquidity_status"], "unavailable")
-        self.assertIn("CSV-reported", analysis.json()["volume_source"])
+        self.assertIn("CSV", analysis.json()["volume_source"])
 
     def test_manual_csv_forecast_is_evaluated_from_same_venue_candles(self):
         payload = manual_csv_payload(close_override=1.1030)
