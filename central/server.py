@@ -1483,6 +1483,31 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "warning": "Memória histórica de previsões indisponível nesta consulta.",
             }
         review = generate_multi_agent_review(snapshot)
+        if data_source.startswith("Manual CSV:") and mt5_data.get("venue") in {"IQ Option", "Quotex"}:
+            policy_reason = (
+                "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
+                "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+            )
+            blocked_plan = {
+                "status": "sem_entrada", "direction": None, "entry": None,
+                "stop_loss": None, "take_profit": None, "risk_reward": None,
+                "reason": policy_reason,
+                "invalidation": "Habilitar somente após modelar payout, expiração, liquidação e validação do feed da plataforma.",
+            }
+            manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+            manager["trade_plan"] = blocked_plan
+            manager["finding"] = json.dumps({
+                "status": "sem_entrada", "direction": None, "entry": None,
+                "stop_loss": None, "take_profit": None, "reason": policy_reason,
+                "invalidation": blocked_plan["invalidation"],
+            }, ensure_ascii=False)
+            review["manager"] = manager
+            review["manager_report"] = manager["finding"]
+            review["trade_plan"] = blocked_plan
+            review["binary_options_policy"] = {
+                "mode": "directional_context_only", "trade_proposal_allowed": False,
+                "reason": policy_reason,
+            }
         review["market_data_source"] = data_source
         return snapshot, review
     except AgentRuntimeUnavailable as exc:
