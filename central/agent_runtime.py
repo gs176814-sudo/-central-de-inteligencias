@@ -206,7 +206,7 @@ def _extract_response_text(data: Any) -> str:
     elif isinstance(content, list):
         parts = [part["text"] for part in content
                  if isinstance(part, dict) and isinstance(part.get("text"), str)]
-        result = "\\n".join(parts).strip()
+        result = "\n".join(parts).strip()
     else:
         result = ""
     if not result:
