@@ -197,6 +197,44 @@ class CentralApiTests(unittest.TestCase):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["execution"], "disabled")
+        self.assertEqual(response.json()["database"], "not_checked")
+
+    def test_health_probe_does_not_wait_for_or_query_the_database(self):
+        with patch("central.server.configured_store", side_effect=AssertionError("database must not be queried")):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+
+    def test_health_requires_server_authentication_secret(self):
+        with patch.dict(os.environ, {"CENTRAL_API_TOKEN": ""}):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 503)
+
+    def test_authenticated_system_diagnostics_pings_database(self):
+        class HealthyStore:
+            def check_connection(self):
+                return None
+
+        self.assertEqual(self.client.get("/api/system/diagnostics").status_code, 401)
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        with patch("central.server.configured_store", return_value=HealthyStore()):
+            response = self.client.get("/api/system/diagnostics", headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["database"], "connected")
+        self.assertEqual(response.json()["execution"], "disabled")
+
+    def test_system_diagnostics_reports_database_failure_without_leaking_details(self):
+        class FailedStore:
+            def check_connection(self):
+                raise RuntimeError("private connection string")
+
+        headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        with patch("central.server.configured_store", return_value=FailedStore()):
+            response = self.client.get("/api/system/diagnostics", headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "degraded")
+        self.assertEqual(response.json()["database"], "error")
+        self.assertNotIn("private connection string", response.text)
 
     def test_data_routes_reject_missing_or_invalid_token(self):
         self.assertEqual(self.client.get("/api/tasks").status_code, 401)
