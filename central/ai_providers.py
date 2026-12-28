@@ -225,13 +225,17 @@ def call_compatible(provider: str, payload: bytes, role: str, model: str) -> dic
             if exc.code == 413 else
             f"O provedor retornou HTTP {exc.code}."
         )
+        retryable = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
         return {"agent": role, "status": "indisponível", "provider": config["label"],
-                "model": model, "finding": detail}
+                "model": model, "finding": detail, "retryable": retryable}
     except json.JSONDecodeError:
         detail = "O provedor retornou JSON inválido; nenhuma conclusão foi gerada."
+        retryable = False
     except (URLError, TimeoutError, OSError) as exc:
         detail = f"Falha de rede ({type(exc).__name__}); nenhuma conclusão foi gerada."
+        retryable = True
     except (ValueError, KeyError, TypeError, IndexError) as exc:
         detail = f"Resposta incompatível com o formato esperado ({str(exc)[:120]})."
+        retryable = False
     return {"agent": role, "status": "indisponível", "provider": config["label"],
-            "model": model, "finding": detail}
+            "model": model, "finding": detail, "retryable": retryable}
