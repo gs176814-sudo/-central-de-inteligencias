@@ -180,6 +180,18 @@ class CentralApiTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
+
+    def test_private_api_responses_are_not_cacheable_and_have_security_headers(self):
+        response = self.client.get("/api/session/status", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers.get("cache-control", ""))
+        self.assertIn("Authorization", response.headers.get("vary", ""))
+        self.assertEqual(response.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(response.headers.get("x-frame-options"), "DENY")
+        self.assertEqual(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin")
+        self.assertIn("camera=()", response.headers.get("permissions-policy", ""))
+        self.assertTrue(response.headers.get("strict-transport-security", "").startswith("max-age=31536000"))
+
     def test_health_does_not_require_authentication(self):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
