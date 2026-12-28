@@ -19,7 +19,8 @@ if env_path.exists():
             key, value = line.split("=", 1)
             values[key.strip()] = value.strip()
 
-values.setdefault("CENTRAL_URL", "https://central-de-inteligencias-2vea.onrender.com")
+if not values.get("CENTRAL_URL"):
+    values["CENTRAL_URL"] = "https://central-de-inteligencias-2vea.onrender.com"
 if len(values.get("MT5_BRIDGE_TOKEN", "")) < 32:
     values["MT5_BRIDGE_TOKEN"] = secrets.token_urlsafe(48)
 
