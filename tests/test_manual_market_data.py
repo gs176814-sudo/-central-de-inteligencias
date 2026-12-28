@@ -54,6 +54,17 @@ class ManualMarketDataTests(unittest.TestCase):
                 "csv_text": make_csv().replace("time,open", "time,account_balance,open", 1),
             })
 
+    def test_rejects_candle_spacing_that_does_not_match_timeframe(self):
+        lines = make_csv().splitlines()
+        parts = lines[2].split(",")
+        parts[0] = str(int(parts[0]) + 1800)
+        lines[2] = ",".join(parts)
+        with self.assertRaisesRegex(ValueError, "timestamps fora de ordem"):
+            parse_manual_market_csv({
+                "venue": "Other", "symbol": "EURUSD",
+                "timeframe": "1h", "csv_text": "\\n".join(lines),
+            })
+
     def test_rejects_too_few_rows_and_invalid_timestamp_timezone(self):
         short = "\n".join(make_csv().splitlines()[:20])
         with self.assertRaisesRegex(ValueError, "pelo menos 60"):
