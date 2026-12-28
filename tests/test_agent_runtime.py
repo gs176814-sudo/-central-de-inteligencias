@@ -274,5 +274,38 @@ class AgentRuntimeTests(unittest.TestCase):
 
 
 
+    @patch("central.agent_runtime.urlopen")
+    def test_retry_after_http_date_is_respected_and_rate_headers_are_captured(self, mocked):
+        class Response:
+            headers = {
+                "x-ratelimit-limit-requests": "100",
+                "x-ratelimit-remaining-requests": "90",
+                "x-ratelimit-limit-tokens": "8000",
+                "x-ratelimit-remaining-tokens": "7000",
+            }
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return json.dumps({"choices":[{"message":{"content":"Análise concluída."}}]}).encode()
+        retry_at = datetime.now(timezone.utc) + timedelta(seconds=2)
+        retry_header = retry_at.strftime("%a, %d %b %Y %H:%M:%S GMT")
+        rate_error = HTTPError(
+            "https://api.groq.com", 429, "Too Many Requests",
+            {"Retry-After": retry_header}, None
+        )
+        mocked.side_effect = [rate_error, Response()]
+        with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                with patch("central.agent_runtime.time.sleep") as sleep_mock:
+                    result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
+        self.assertEqual(result["status"], "concluído")
+        self.assertEqual(mocked.call_count, 2)
+        sleep_mock.assert_called_once()
+        self.assertGreater(sleep_mock.call_args.args[0], 0)
+        self.assertIn("x-ratelimit-remaining-tokens", result["rate_limits"])
+        self.assertEqual(result["rate_limits"]["x-ratelimit-remaining-requests"], "90")
+
+
+
 if __name__ == "__main__":
     unittest.main()
