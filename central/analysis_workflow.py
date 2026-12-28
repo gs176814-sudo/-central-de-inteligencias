@@ -113,6 +113,9 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
                         f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
                         f"Profundidade nocional até 1%: compra {liquidity['bid_depth_quote_1pct']:.8g}; venda {liquidity['ask_depth_quote_1pct']:.8g}.",
                         f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
+                        liquidity.get("spread_calculation", "Fórmula do spread não fornecida pela fonte."),
+                        liquidity.get("depth_calculation", "Fórmula de profundidade não fornecida pela fonte."),
+                        f"Origem do horário do livro: {liquidity.get('observed_at_source', 'não informada')}; diferença temporal é entre fechamento do candle e recebimento local do snapshot.",
                         *liquidity.get("limitations", []),
                     ] if liquidity else ["Livro de ofertas, spread e profundidade indisponíveis ou inválidos nesta consulta."]
                 ),
