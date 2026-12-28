@@ -279,6 +279,25 @@ class AgentRuntimeTests(unittest.TestCase):
                     _wait_for_provider_slot(1000)
         sleep_mock.assert_called_once_with(8.0)
 
+    def test_trade_plan_requires_independent_validation_and_all_review_gates(self):
+        snapshot = self._fresh_snapshot()
+        proposal = json.dumps({
+            "status": "proposta", "direction": "long", "entry": 101,
+            "stop_loss": 98, "take_profit": 107, "validation_status": "passed",
+            "reviewer_gate": "clear", "synthesis_gate": "clear",
+        })
+        validation = {"status": "passed"}
+        reviewer = {"status": "clear"}
+        synthesis = {"status": "clear"}
+        accepted = _validated_trade_plan(proposal, snapshot, validation, reviewer, synthesis)
+        self.assertEqual(accepted["status"], "proposta")
+        blocked = _validated_trade_plan(proposal, snapshot, {"status": "failed"}, reviewer, synthesis)
+        self.assertEqual(blocked["status"], "sem_entrada")
+        blocked = _validated_trade_plan(proposal, snapshot, validation, {"status": "blocked"}, synthesis)
+        self.assertEqual(blocked["status"], "sem_entrada")
+        blocked = _validated_trade_plan(proposal, snapshot, validation, reviewer, {"status": "blocked"})
+        self.assertEqual(blocked["status"], "sem_entrada")
+
     def test_trade_plan_accepts_valid_long_and_short_with_fresh_data(self):
         snapshot = self._fresh_snapshot()
         long_plan = _validated_trade_plan(json.dumps({
