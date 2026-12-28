@@ -170,6 +170,17 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
         mark_iv = _optional_number(mark.get("markIV"), nonnegative=True)
         bid_iv = _optional_number(mark.get("bidIV"), nonnegative=True)
         ask_iv = _optional_number(mark.get("askIV"), nonnegative=True)
+        greeks = {
+            "delta": _optional_number(mark.get("delta")),
+            "gamma": _optional_number(mark.get("gamma")),
+            "theta": _optional_number(mark.get("theta")),
+            "vega": _optional_number(mark.get("vega")),
+        }
+        mark_status = (
+            "available" if mark_price is not None and mark_iv is not None
+            and all(value is not None for value in greeks.values())
+            else "partial" if mark_price is not None else "unavailable"
+        )
         output.append({
             **contract,
             "moneyness_pct": (
@@ -183,11 +194,8 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             "bid_iv_pct": round(bid_iv * 100.0, 6) if bid_iv is not None else None,
             "ask_iv": ask_iv,
             "ask_iv_pct": round(ask_iv * 100.0, 6) if ask_iv is not None else None,
-            "delta": _optional_number(mark.get("delta")),
-            "gamma": _optional_number(mark.get("gamma")),
-            "theta": _optional_number(mark.get("theta")),
-            "vega": _optional_number(mark.get("vega")),
-            "mark_status": "available" if mark_price is not None else "unavailable",
+            **greeks,
+            "mark_status": mark_status,
         })
 
     if not output:
