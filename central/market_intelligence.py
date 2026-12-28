@@ -139,6 +139,16 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         "last_candle_close_time": datetime.fromtimestamp(closed_at / 1000, timezone.utc).isoformat(),
         "price": price,
         "volume": volumes[-1],
+        "calculation_audit": {
+            "candle_count": len(candles),
+            "sma20_close_values": closes[-20:],
+            "sma50_close_values": closes[-50:],
+            "rsi14_close_values": closes[-15:],
+            "levels_20_high_values": highs[-20:],
+            "levels_20_low_values": lows[-20:],
+            "volume_20_values": volumes[-20:],
+            "method": "SMA: média aritmética dos fechamentos; RSI14: média simples dos ganhos/perdas dos últimos 14 retornos; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último volume dividido pela média dos últimos 20."
+        },
         "indicators": {
             "sma20": round(sma20, 8),
             "sma50": round(sma50, 8),
