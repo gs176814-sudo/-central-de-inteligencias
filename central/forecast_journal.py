@@ -41,7 +41,14 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
     direction = plan.get("direction")
     entry = stop = target = rr = None
     if plan.get("status") == "proposta" and manager_complete and all_specialists_complete:
-        if reference_price is None or not timestamps_valid:
+        independent_validation = review.get("independent_validation") if isinstance(review.get("independent_validation"), dict) else {}
+        reviewer_gate = review.get("reviewer_gate") if isinstance(review.get("reviewer_gate"), dict) else {}
+        synthesis_gate = review.get("synthesis_gate") if isinstance(review.get("synthesis_gate"), dict) else {}
+        if (independent_validation.get("status") != "passed"
+                or reviewer_gate.get("status") != "clear"
+                or synthesis_gate.get("status") != "clear"):
+            decision_reason = "Plano bloqueado pelo diário: validação independente, Revisor Cético e Síntese precisam liberar a proposta."
+        elif reference_price is None or not timestamps_valid:
             decision_reason = "Plano rejeitado pelo diário: preço de referência ou timestamps ausentes/inválidos."
         else:
             try:
