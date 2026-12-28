@@ -41,7 +41,14 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
     direction = plan.get("direction")
     entry = stop = target = rr = None
     if plan.get("status") == "proposta" and manager_complete and all_specialists_complete:
-        if reference_price is None or not timestamps_valid:
+        independent_validation = review.get("independent_validation") if isinstance(review.get("independent_validation"), dict) else {}
+        reviewer_gate = review.get("reviewer_gate") if isinstance(review.get("reviewer_gate"), dict) else {}
+        synthesis_gate = review.get("synthesis_gate") if isinstance(review.get("synthesis_gate"), dict) else {}
+        if (independent_validation.get("status") != "passed"
+                or reviewer_gate.get("status") != "clear"
+                or synthesis_gate.get("status") != "clear"):
+            decision_reason = "Plano bloqueado pelo diário: validação independente, Revisor Cético e Síntese precisam liberar a proposta."
+        elif reference_price is None or not timestamps_valid:
             decision_reason = "Plano rejeitado pelo diário: preço de referência ou timestamps ausentes/inválidos."
         else:
             try:
@@ -79,6 +86,11 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
         "agent": str(x.get("agent", ""))[:100],
         "group": str(x.get("group", ""))[:100],
         "status": str(x.get("status", ""))[:30],
+        "provider": str(x.get("provider") or "")[:80] or None,
+        "model": str(x.get("model") or "")[:120] or None,
+        "fallback_from": str(x.get("fallback_from") or "")[:80] or None,
+        "fallback_reason": str(x.get("fallback_reason") or "")[:240] or None,
+        "fallback_attempt": str(x.get("fallback_attempt") or "")[:120] or None,
         "latency_ms": x.get("latency_ms"),
         "finding": str(x.get("finding", ""))[:700],
         "rate_limits": x.get("rate_limits") if isinstance(x.get("rate_limits"), dict) else {},
@@ -104,6 +116,9 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
             snapshot.get("calculation_audit")
             if isinstance(snapshot.get("calculation_audit"), dict) else {}
         ),
+"independent_validation": review.get("independent_validation") if isinstance(review.get("independent_validation"), dict) else {"status": "not_run"},
+        "reviewer_gate": review.get("reviewer_gate") if isinstance(review.get("reviewer_gate"), dict) else {"status": "not_run"},
+        "synthesis_gate": review.get("synthesis_gate") if isinstance(review.get("synthesis_gate"), dict) else {"status": "not_run"},
         "provider": str(review.get("provider") or "unknown")[:80],
         "model": str(review.get("model") or "unknown")[:120],
         "workflow": str(review.get("workflow") or "unknown")[:120],
