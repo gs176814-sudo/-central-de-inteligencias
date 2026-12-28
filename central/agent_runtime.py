@@ -317,85 +317,108 @@ def _call_agent_timed(role: str, task: str, context: dict[str, Any], prior: list
     return result
 
 
+def _run_agent_group(group_name: str, tasks: list[tuple[str, str]], snapshot: dict[str, Any],
+                     prior: list[dict] | None = None) -> list[dict]:
+    """Run a three-specialist group while respecting the shared provider semaphore."""
+    with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
+        futures = [
+            executor.submit(_call_agent_timed, role, task, snapshot, prior)
+            for role, task in tasks
+        ]
+        results = [future.result() for future in futures]
+    for result in results:
+        result["group"] = group_name
+    return results
+
+
 def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     status = runtime_status()
     if not status["configured"]:
         raise AgentRuntimeUnavailable("Configure uma chave gratuita Groq no Render para ativar os agentes de IA.")
     started_total = time.monotonic()
-    tasks = [
-        ("Orquestrador", "Avalie qualidade, completude, consistência temporal e lacunas do conjunto de dados."),
-        ("Macro e Notícias", "Analise exclusivamente as séries macro e os comunicados oficiais efetivamente presentes. Informe valores, unidades, datas e fontes. Não repita indicadores técnicos nem preço do BTC como conclusão macro. Separe fatos de hipóteses e explique um canal causal verificável para BTC ou declare evidência insuficiente."),
-        ("Analista Técnico", "Avalie tendência, médias, RSI, níveis e limitações da amostra. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; a referência convencional de sobrevenda é abaixo de 30. Compare numericamente preço e níveis antes de classificar rompimento ou proximidade. Se houver histórico de operações simuladas, compare apenas o mesmo ativo e timeframe e procure condições recorrentes sem generalizar amostras pequenas."),
-        ("Volume e Liquidez", "Avalie volume relativo, spread e profundidade; diferencie livro exibido de fluxo executado. Informe horário do livro e compare bid/ask depth com os demais dados disponíveis; não chame de liquidez alta apenas pelo spread e não infira slippage sem tamanho de ordem e estimativa de impacto."),
-        ("Gestão de Risco", "Identifique riscos, dados faltantes, cenários de invalidação e por que não há tamanho de posição responsável. Não infira slippage para ordem moderada sem tamanho, profundidade por faixa de preço e cálculo de impacto. Use resultados históricos líquidos de custos apenas como revisão retrospectiva, nunca como garantia."),
+
+    group1_tasks = [
+        ("Macro e Notícias", "Analise exclusivamente séries macro e comunicados oficiais presentes. Informe valores, unidades, datas e fontes. Separe fatos de hipóteses e demonstre o canal causal para o ativo ou declare evidência insuficiente."),
+        ("Analista Técnico", "Avalie tendência, estrutura, médias, RSI, suportes e resistências. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; referência convencional de sobrevenda abaixo de 30. Compare numericamente preço e níveis. Use histórico simulado apenas para mesmo ativo/timeframe e sinalize amostra pequena."),
+        ("Volume e Liquidez", "Avalie volume relativo, spread e profundidade. Diferencie livro exibido de fluxo executado. Confira timestamps, spread em bps e profundidade bid/ask; não infira slippage sem tamanho de ordem e estimativa de impacto."),
     ]
-    first = []
-    first_stage_started = time.monotonic()
-    # Two requests at most, globally, to reduce wall time without creating an
-    # uncontrolled burst against the free provider quota. Dependencies remain
-    # sequential: skeptic reviews first-stage output; synthesis reviews both.
-    for offset in range(0, len(tasks), MAX_AGENT_CONCURRENCY):
-        batch = tasks[offset:offset + MAX_AGENT_CONCURRENCY]
-        with ThreadPoolExecutor(max_workers=MAX_AGENT_CONCURRENCY) as executor:
-            futures = [
-                executor.submit(_call_agent_timed, role, task, snapshot)
-                for role, task in batch
-            ]
-            first.extend(future.result() for future in futures)
-        if offset + MAX_AGENT_CONCURRENCY < len(tasks):
-            time.sleep(1.5)
-    first_stage_ms = round((time.monotonic() - first_stage_started) * 1000)
+    group2_tasks = [
+        ("Gestão de Risco", "Audite exposição, risco-retorno, custos, dados ausentes e condições de invalidação. Explique por que não existe tamanho de posição responsável quando faltarem dados. Não recomende execução real."),
+        ("Revisor Cético", "Confronte as análises do Grupo 1 com o snapshot. Procure erros factuais, cálculos, unidades, timestamps, contradições, causalidade inventada e vieses. Liste pontos não comprovados e evidências contrárias; não faça resumo conciliador."),
+        ("Síntese e Relatórios", "Prepare uma pré-síntese para o Gerente-Geral: convergências, divergências, limitações, agentes indisponíveis e próximos testes. Não tome decisão final nem esconda discordâncias."),
+    ]
 
-    time.sleep(1.5)
-    skeptic_started = time.monotonic()
-    skeptic = _call_agent_timed(
-        "Revisor Cético",
-        "Faça auditoria adversarial das análises anteriores: confronte afirmações com o snapshot, procure erros de unidade/cálculo/tempo, contradições e causalidade inventada. Verifique spread em bps, timestamps, diferença candle/livro, slippage, suporte/resistência e RSI. Se houver histórico de operações simuladas do mesmo ativo/timeframe, identifique vieses ou erros recorrentes sem transformar amostra pequena em regra. Liste o que está errado ou não comprovado; não apenas resuma.",
-        snapshot,
-        first,
-    )
-    skeptic_ms = round((time.monotonic() - skeptic_started) * 1000)
+    group1_started = time.monotonic()
+    group1 = _run_agent_group("Grupo 1 • Inteligência de mercado", group1_tasks, snapshot)
+    group1_ms = round((time.monotonic() - group1_started) * 1000)
 
+    # Keep a short inter-stage pause to reduce burst pressure on the free provider.
     time.sleep(1.5)
-    synthesis_started = time.monotonic()
-    synthesis = _call_agent_timed(
-        "Síntese e Relatórios",
-        "Consolide somente o que foi sustentado. Separe convergências, divergências, limitações, agentes indisponíveis e próximos testes. Considere o histórico de operações simuladas apenas quando houver amostra comparável; destaque tamanho da amostra e custos. Não transforme hipótese em fato, não invente valores e não produza sinal operacional.",
+    group2_started = time.monotonic()
+    group2 = _run_agent_group("Grupo 2 • Validação e controle", group2_tasks, snapshot, group1)
+    group2_ms = round((time.monotonic() - group2_started) * 1000)
+
+    # The seventh role is the mandatory management gate. No specialist output is
+    # presented as the executive conclusion before this review is complete.
+    time.sleep(1.5)
+    manager_started = time.monotonic()
+    manager = _call_agent_timed(
+        "Gerente-Geral • Orquestrador",
+        "Você é o Gerente-Geral da Central. Recebeu os resultados dos dois grupos e responde exclusivamente ao CEO. "
+        "Audite as seis análises, compare afirmações com o snapshot original, destaque divergências não resolvidas, "
+        "separe fatos de interpretações e rejeite conclusões sem evidência. Entregue um único relatório executivo "
+        "com: conclusão, evidências verificáveis, consenso e discordâncias, confiança qualitativa (alta/média/baixa, "
+        "sem inventar probabilidade), riscos, condições que invalidam a hipótese, agentes indisponíveis e próximos "
+        "passos. Se houver falha ou conflito material, declare que não há conclusão confiável. Não gere ordem nem "
+        "sinal operacional. Nenhum especialista pode se comunicar diretamente com o CEO.",
         snapshot,
-        first + [skeptic],
+        group1 + group2,
     )
-    synthesis_ms = round((time.monotonic() - synthesis_started) * 1000)
-    roles = first + [skeptic, synthesis]
+    manager["group"] = "Gerência-Geral • entrega exclusiva ao CEO"
+    manager_ms = round((time.monotonic() - manager_started) * 1000)
+
+    roles = group1 + group2 + [manager]
     return {
-        "workflow": "independent_llm_multi_agent_review_v1",
-        "mode": "llm_assisted_read_only",
+        "workflow": "central_hierarchical_multi_agent_review_v2",
+        "mode": "two_groups_plus_general_manager_read_only",
         "provider": "Groq",
         "model": status["model"],
+        "groups": [
+            {"id": "market_intelligence", "name": "Grupo 1 • Inteligência de mercado",
+             "agents": [x["agent"] for x in group1], "completed": sum(x["status"] == "concluído" for x in group1), "total": 3},
+            {"id": "validation_control", "name": "Grupo 2 • Validação e controle",
+             "agents": [x["agent"] for x in group2], "completed": sum(x["status"] == "concluído" for x in group2), "total": 3},
+        ],
+        "manager": manager,
+        "manager_report": manager.get("finding", "Gerente-Geral indisponível; nenhuma conclusão executiva foi emitida."),
         "roles": roles,
         "completed": sum(x["status"] == "concluído" for x in roles),
-        "total": len(roles),
+        "total": 7,
         "performance": {
             "max_concurrency": MAX_AGENT_CONCURRENCY,
-            "first_stage_ms": first_stage_ms,
-            "skeptic_ms": skeptic_ms,
-            "synthesis_ms": synthesis_ms,
+            "group1_ms": group1_ms,
+            "group2_ms": group2_ms,
+            "manager_ms": manager_ms,
             "total_elapsed_ms": round((time.monotonic() - started_total) * 1000),
         },
         "decision": {
             "stance": "sem_sinal_operacional",
             "probability": None,
             "order_execution": "disabled",
-            "reason": "Revisão por IA auxilia a análise, mas não substitui validação humana nem fornece probabilidade calibrada.",
+            "approval_authority": "CEO",
+            "report_gate": "Gerente-Geral obrigatório",
+            "reason": "O Gerente-Geral consolida as seis análises; a aprovação humana continua obrigatória e nenhuma probabilidade é inventada.",
         },
         "limitations": [
-            "Os agentes são chamadas independentes ao mesmo provedor/modelo; não são sete especialistas humanos nem modelos estatisticamente independentes.",
-            "O histórico de paper trades é retrospectivo e dependente de amostra; não atualiza automaticamente regras nem comprova vantagem estatística.",
-            "Modelos podem errar ou inventar; valide cada evidência com as fontes originais.",
-            "A disponibilidade e a cota gratuita dependem da conta e podem mudar.",
+            "Os seis especialistas e o Gerente-Geral são chamadas com papéis diferentes ao mesmo modelo/provedor Groq; não são sete modelos independentes.",
+            "O Grupo 1 e o Grupo 2 têm três especialistas cada; o Gerente-Geral é a sétima chamada e a única camada de entrega executiva.",
+            "A concorrência efetiva permanece limitada globalmente a duas chamadas para reduzir pressão sobre a cota gratuita; cada grupo possui três integrantes, mas não necessariamente três chamadas simultâneas.",
+            "O histórico de paper trades é retrospectivo e dependente de amostra; não atualiza pesos do modelo nem comprova vantagem estatística.",
+            "A disponibilidade e a cota gratuita dependem do provedor e podem mudar.",
             "Nenhum agente possui ferramentas para enviar ordens ou alterar configurações.",
+            "O ChatGPT desta conversa pode atuar como coordenador estratégico externo; esta aplicação não chama a conta ChatGPT nem a API da OpenAI. O Gerente-Geral automatizado dentro do painel usa a integração Groq já configurada.",
         ],
     }
-
 
 def check_provider_connection() -> dict[str, Any]:
     """Verify the configured provider with one minimal, read-only model call."""
