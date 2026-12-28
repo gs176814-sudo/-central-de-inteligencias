@@ -44,6 +44,9 @@ def review():
         "provider": "Groq", "model": "test-model",
         "workflow": "test-workflow", "manager": manager,
         "trade_plan": manager["trade_plan"],
+        "independent_validation": {"status": "passed", "checks_passed": 10, "checks_failed": 0},
+        "reviewer_gate": {"status": "clear"},
+        "synthesis_gate": {"status": "clear"},
         "roles": specialists + [manager],
     }
 
@@ -80,6 +83,19 @@ class ForecastJournalTests(unittest.TestCase):
         self.assertEqual(record["specialists_completed"], 6)
         self.assertEqual(record["evaluation_status"], "pending")
         self.assertEqual(set(record["evaluation"]), {"1h", "4h", "12h", "24h"})
+
+    def test_blocks_proposal_when_independent_validation_or_review_gates_are_missing(self):
+        for key, value in (
+            ("independent_validation", {"status": "inconclusive"}),
+            ("reviewer_gate", {"status": "blocked"}),
+            ("synthesis_gate", {"status": "blocked"}),
+        ):
+            with self.subTest(gate=key):
+                result = review()
+                result[key] = value
+                record = build_market_forecast(snapshot(), result)
+                self.assertEqual(record["decision_status"], "sem_entrada")
+                self.assertIn("validação independente", record["decision"]["reason"])
 
     def test_blocks_proposal_when_any_specialist_is_unavailable(self):
         result = review()
