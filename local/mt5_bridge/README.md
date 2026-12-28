@@ -25,7 +25,7 @@ Ela não consulta conta, saldo, posições ou ordens e não contém chamadas de 
 
 ## Configuração inicial
 
-O arquivo `config.json` começa com EURUSD, GBPUSD, XAUUSD e BTCUSD nos períodos 5m, 15m, 1h e 4h. Remova símbolos que não existam no Market Watch do seu broker.
+O arquivo `config.json` começa com EURUSD, GBPUSD, XAUUSD e BTCUSD nos períodos 15m, 1h, 4h e 1d. Remova símbolos que não existam no Market Watch do seu broker.
 
 ## Segurança
 
