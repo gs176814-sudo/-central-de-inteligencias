@@ -367,6 +367,8 @@ class MarketApiRouteTests(unittest.TestCase):
         review = {
             "provider": "Groq", "model": "test-model", "workflow": "test",
             "manager": manager, "trade_plan": plan, "roles": specialists + [manager],
+            "independent_validation": {"status": "passed", "checks_passed": 10, "checks_failed": 0},
+            "reviewer_gate": {"status": "clear"}, "synthesis_gate": {"status": "clear"},
             "completed": 7, "total": 7, "decision": {"order_execution": "disabled"},
         }
         build_review.return_value = (market_snapshot(), review)
