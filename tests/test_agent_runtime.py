@@ -99,8 +99,9 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertFalse(result["connected"])
         self.assertEqual(result["status"],"not_configured")
 
+    @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
-    def test_generates_seven_distinct_roles(self, mocked):
+    def test_generates_seven_distinct_roles_serially(self, mocked, sleep_mock):
         def answer(role, task, context, prior=None):
             return {"agent":role,"status":"concluído","model":"test","finding":"Somente teste."}
         mocked.side_effect = answer
@@ -109,6 +110,8 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(result["total"], 7)
         self.assertEqual(len({x["agent"] for x in result["roles"]}), 7)
         self.assertEqual(result["decision"]["order_execution"], "disabled")
+        self.assertEqual(mocked.call_count, 7)
+        self.assertGreaterEqual(sleep_mock.call_count, 6)
 
 
 if __name__ == "__main__":
