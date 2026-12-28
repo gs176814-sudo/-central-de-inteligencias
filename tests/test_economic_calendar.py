@@ -28,7 +28,8 @@ class EconomicCalendarTests(unittest.TestCase):
         payload = b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270101\nSUMMARY:Holiday\nEND:VEVENT\nEND:VCALENDAR"
         event = parse_ics_calendar(payload)[0]
         self.assertTrue(event["all_day"])
-        self.assertEqual(event["starts_at"], "2027-01-01T00:00:00+00:00")
+        self.assertEqual(event["starts_at"], "2027-01-01T05:00:00+00:00")
+        self.assertEqual(event["source_timezone"], "America/New_York")
 
     def test_rejects_oversized_or_invalid_payload(self):
         with self.assertRaises(CalendarDataError):
