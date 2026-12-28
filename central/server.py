@@ -37,6 +37,36 @@ MAX_BODY_BYTES = 256_000
 bearer = HTTPBearer(auto_error=False)
 
 
+def _attach_market_data_consistency(snapshot: dict[str, Any], liquidity: dict[str, Any] | None) -> None:
+    """Expose, rather than hide, the time/price gap between closed candles and live depth."""
+    if not isinstance(liquidity, dict):
+        snapshot["liquidity"] = None
+        snapshot["liquidity_status"] = "unavailable"
+        return
+    try:
+        candle_time = datetime.fromisoformat(snapshot["last_candle_close_time"].replace("Z", "+00:00"))
+        book_time = datetime.fromisoformat(liquidity["observed_at"].replace("Z", "+00:00"))
+        reference_price = float(snapshot["price"])
+        book_mid = float(liquidity["mid_price"])
+        if reference_price <= 0 or book_mid <= 0:
+            raise ValueError("Preço de referência inválido.")
+        gap_seconds = (book_time - candle_time).total_seconds()
+        deviation_pct = abs(book_mid - reference_price) / reference_price * 100
+        liquidity["reference_time_gap_seconds"] = round(gap_seconds, 1)
+        liquidity["reference_price_deviation_pct"] = round(deviation_pct, 4)
+        warnings = []
+        if gap_seconds < 0:
+            warnings.append("Timestamp do livro antecede o fechamento do candle; revisar sincronização.")
+        if deviation_pct >= 0.20:
+            warnings.append("Preço médio do livro diverge pelo menos 0,20% do último fechamento; não tratar como preço simultâneo.")
+        liquidity["reference_consistency_warnings"] = warnings
+        snapshot["liquidity"] = liquidity
+        snapshot["liquidity_status"] = "available_with_reference_gap" if warnings else "available"
+    except (KeyError, TypeError, ValueError, OverflowError):
+        snapshot["liquidity"] = liquidity
+        snapshot["liquidity_status"] = "available_consistency_unverified"
+
+
 class RequestSizeLimitMiddleware:
     """Reject oversized HTTP request bodies before route processing."""
 
@@ -928,9 +958,10 @@ def run_multi_agent_market_review(
         candles = fetch_klines(symbol, interval, limit)
         snapshot = analyze_klines(symbol, interval, candles)
         try:
-            snapshot["liquidity"] = analyze_order_book(fetch_order_book(symbol))
+            _attach_market_data_consistency(snapshot, analyze_order_book(fetch_order_book(symbol)))
         except (MarketDataError, ValueError):
             snapshot["liquidity"] = None
+            snapshot["liquidity_status"] = "unavailable"
         try:
             snapshot["macro"] = fetch_brazil_macro_snapshot()
         except MacroDataError:
