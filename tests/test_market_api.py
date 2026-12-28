@@ -175,5 +175,52 @@ class MarketApiRouteTests(unittest.TestCase):
         review.assert_called_once()
 
 
+    @patch("central.server._build_market_agent_review")
+    def test_post_agent_route_persists_forecast_and_get_lists_it(self, build_review):
+        specialists = [
+            {"agent": name, "group": "Grupo 1" if i < 3 else "Grupo 2",
+             "status": "concluído", "latency_ms": 100, "finding": "Evidência de teste."}
+            for i, name in enumerate((
+                "Macro e Notícias", "Analista Técnico", "Volume e Liquidez",
+                "Gestão de Risco", "Revisor Cético", "Síntese e Relatórios",
+            ))
+        ]
+        plan = {
+            "status": "proposta", "direction": "long", "entry": 101,
+            "stop_loss": 98, "take_profit": 107, "risk_reward": 2.0,
+            "reason": "Estrutura validada.", "invalidation": "Perda do suporte.",
+        }
+        manager = {
+            "agent": "Gerente-Geral • Orquestrador", "status": "concluído",
+            "trade_plan": plan,
+        }
+        review = {
+            "provider": "Groq", "model": "test-model", "workflow": "test",
+            "manager": manager, "trade_plan": plan, "roles": specialists + [manager],
+            "completed": 7, "total": 7, "decision": {"order_execution": "disabled"},
+        }
+        build_review.return_value = (market_snapshot(), review)
+        response = self.client.post(
+            "/api/market/agents?symbol=BTCUSDT&interval=1h&limit=100",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["forecast_record"]["decision_status"], "proposta")
+        self.assertTrue(response.json()["forecast_record"]["id"])
+        listed = self.client.get("/api/market/forecasts?limit=10", headers=self.headers)
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.json()["summary"]["total"], 1)
+        self.assertEqual(listed.json()["summary"]["proposals"], 1)
+        self.assertEqual(listed.json()["items"][0]["decision"]["entry"], 101.0)
+        build_review.assert_called_once_with("BTCUSDT", "1h", 100)
+
+    def test_market_forecast_history_requires_ceo_authentication(self):
+        response = self.client.get("/api/market/forecasts")
+        self.assertEqual(response.status_code, 401)
+        response = self.client.post("/api/market/agents")
+        self.assertEqual(response.status_code, 401)
+
+
+
 if __name__ == "__main__":
     unittest.main()

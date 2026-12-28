@@ -134,6 +134,36 @@ class CentralStoreTests(unittest.TestCase):
             self.store.replace_snapshot(invalid, expected_revision=0)
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
+
+    def test_market_forecast_journal_persists_and_updates_without_touching_snapshot(self):
+        data = {
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "decision_status": "sem_entrada", "evaluation_status": "pending",
+            "evaluation": {"1h": {"status": "pending"}},
+        }
+        before_revision = self.store.get_snapshot_state()["revision"]
+        created = self.store.create_market_forecast(data)
+        reopened = CentralStore(self.store.database_path)
+        items = reopened.list_market_forecasts()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["id"], created["id"])
+        self.assertEqual(items[0]["decision_status"], "sem_entrada")
+        updated_data = {**data, "evaluation_status": "partial",
+                        "evaluation": {"1h": {"status": "evaluated", "return_pct": 0.5}}}
+        updated = reopened.update_market_forecast(created["id"], updated_data)
+        self.assertEqual(updated["evaluation_status"], "partial")
+        self.assertEqual(self.store.get_snapshot_state()["revision"], before_revision)
+        self.assertEqual(self.store.audit_events()[-1]["event"], "market_forecast_created")
+
+    def test_market_forecast_rejects_invalid_kind_and_non_finite_json(self):
+        with self.assertRaises(ValueError):
+            self.store.create_market_forecast({"kind": "paper_trade"})
+        with self.assertRaises(ValueError):
+            self.store.create_market_forecast({
+                "kind": "market_forecast", "reference_price": float("nan")
+            })
+
+
 class CentralApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

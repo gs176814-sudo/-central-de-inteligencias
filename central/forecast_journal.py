@@ -1,0 +1,112 @@
+"""Persistent journal of market-analysis decisions for later statistical evaluation."""
+from __future__ import annotations
+
+import math
+from datetime import datetime, timezone
+from typing import Any
+
+
+def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> dict[str, Any]:
+    """Build a compact, auditable forecast record; never upgrades a blocked plan."""
+    symbol = str(snapshot.get("symbol", "")).strip().upper()
+    interval = str(snapshot.get("interval", "")).strip()
+    try:
+        reference_price = float(snapshot.get("price"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Preço de referência ausente ou inválido para registrar a previsão.") from exc
+    if not symbol or not interval or not math.isfinite(reference_price) or reference_price <= 0:
+        raise ValueError("Snapshot insuficiente para registrar uma previsão.")
+    observed_at = snapshot.get("observed_at")
+    candle_close = snapshot.get("last_candle_close_time")
+    if not isinstance(observed_at, str) or not isinstance(candle_close, str):
+        raise ValueError("Timestamps ausentes; previsão não pode ser registrada.")
+
+    manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+    roles = review.get("roles") if isinstance(review.get("roles"), list) else []
+    specialists = [x for x in roles if isinstance(x, dict) and x.get("agent") != manager.get("agent")]
+    all_specialists_complete = len(specialists) == 6 and all(
+        x.get("status") == "concluído" for x in specialists
+    )
+    manager_complete = manager.get("status") == "concluído"
+    plan = review.get("trade_plan") if isinstance(review.get("trade_plan"), dict) else {}
+    if not plan and isinstance(manager.get("trade_plan"), dict):
+        plan = manager["trade_plan"]
+
+    decision_status = "sem_entrada"
+    decision_reason = str(plan.get("reason") or "Nenhuma proposta operacional validada.")[:500]
+    direction = plan.get("direction")
+    entry = stop = target = rr = None
+    if plan.get("status") == "proposta" and manager_complete and all_specialists_complete:
+        try:
+            entry, stop, target = (float(plan.get(k)) for k in ("entry", "stop_loss", "take_profit"))
+            risk = abs(entry - stop)
+            reward = abs(target - entry)
+            rr = reward / risk if risk else 0.0
+            valid_numbers = all(math.isfinite(x) and x > 0 for x in (entry, stop, target))
+            valid_direction = direction in {"long", "short"}
+            valid_geometry = (
+                stop < entry < target if direction == "long" else
+                target < entry < stop if direction == "short" else False
+            )
+            if valid_numbers and valid_direction and valid_geometry and rr >= 1.5:
+                decision_status = "proposta"
+                decision_reason = str(plan.get("reason") or "Plano validado pelo Gerente-Geral.")[:500]
+            else:
+                decision_reason = "Plano rejeitado pelo diário: níveis, direção ou risco-retorno inválidos."
+                entry = stop = target = rr = None
+        except (TypeError, ValueError, OverflowError):
+            decision_reason = "Plano rejeitado pelo diário: níveis numéricos ausentes ou inválidos."
+    elif plan.get("status") == "proposta" and not all_specialists_complete:
+        decision_reason = "Registro bloqueado: os seis especialistas não concluíram."
+    elif plan.get("status") == "proposta" and not manager_complete:
+        decision_reason = "Registro bloqueado: Gerente-Geral não concluiu."
+
+    role_audit = [{
+        "agent": str(x.get("agent", ""))[:100],
+        "group": str(x.get("group", ""))[:100],
+        "status": str(x.get("status", ""))[:30],
+        "latency_ms": x.get("latency_ms"),
+        "finding": str(x.get("finding", ""))[:700],
+        "rate_limits": x.get("rate_limits") if isinstance(x.get("rate_limits"), dict) else {},
+    } for x in roles if isinstance(x, dict)]
+
+    return {
+        "kind": "market_forecast",
+        "symbol": symbol,
+        "market": str(snapshot.get("market") or "Binance Spot"),
+        "interval": interval,
+        "source": str(snapshot.get("source") or "unknown")[:160],
+        "observed_at": observed_at,
+        "last_candle_close_time": candle_close,
+        "reference_price": reference_price,
+        "market_context": {
+            "bias": snapshot.get("bias"),
+            "indicators": snapshot.get("indicators") if isinstance(snapshot.get("indicators"), dict) else {},
+            "levels": snapshot.get("levels") if isinstance(snapshot.get("levels"), dict) else {},
+            "liquidity_status": snapshot.get("liquidity_status"),
+            "liquidity": snapshot.get("liquidity") if isinstance(snapshot.get("liquidity"), dict) else None,
+        },
+        "provider": str(review.get("provider") or "unknown")[:80],
+        "model": str(review.get("model") or "unknown")[:120],
+        "workflow": str(review.get("workflow") or "unknown")[:120],
+        "manager_status": str(manager.get("status") or "indisponível")[:30],
+        "specialists_total": len(specialists),
+        "specialists_completed": sum(x.get("status") == "concluído" for x in specialists),
+        "roles": role_audit,
+        "decision_status": decision_status,
+        "decision": {
+            "direction": direction if decision_status == "proposta" else None,
+            "entry": entry if decision_status == "proposta" else None,
+            "stop_loss": stop if decision_status == "proposta" else None,
+            "take_profit": target if decision_status == "proposta" else None,
+            "risk_reward": round(rr, 2) if decision_status == "proposta" else None,
+            "reason": decision_reason,
+            "invalidation": str(plan.get("invalidation") or "")[:500],
+        },
+        "evaluation_status": "pending",
+        "evaluation": {
+            horizon: {"status": "pending", "observed_price": None, "return_pct": None, "evaluated_at": None}
+            for horizon in ("1h", "4h", "12h", "24h")
+        },
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
