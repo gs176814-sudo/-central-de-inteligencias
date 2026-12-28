@@ -10,6 +10,7 @@ from central.agent_runtime import (
     AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status, _call_agent,
     MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES, _extract_response_text,
     _validated_trade_plan, _duration_seconds, _wait_for_provider_slot, _update_provider_quota,
+    _fallback_if_transient,
 )
 
 
@@ -278,6 +279,21 @@ class AgentRuntimeTests(unittest.TestCase):
                 with patch.object(runtime, "_PROVIDER_TOKENS_RESET_AT", 108.0):
                     _wait_for_provider_slot(1000)
         sleep_mock.assert_called_once_with(8.0)
+
+    def test_primary_auth_failure_uses_configured_openrouter_free_fallback(self):
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-openrouter"}):
+            with patch("central.agent_runtime.call_compatible", return_value={
+                "agent": "Gerente-Geral", "status": "concluído",
+                "provider": "OpenRouter (fallback)", "model": "openrouter/free",
+                "finding": "sem_entrada",
+            }) as fallback:
+                result = _fallback_if_transient({
+                    "agent": "Gerente-Geral", "status": "indisponível",
+                    "finding": "HTTP 401", "retryable": False, "fallback_eligible": True,
+                }, b"{}", "Gerente-Geral", "groq", "openai/gpt-oss-20b")
+        self.assertEqual(result["status"], "concluído")
+        self.assertEqual(result["provider"], "OpenRouter (fallback)")
+        fallback.assert_called_once()
 
     def test_trade_plan_requires_independent_validation_and_all_review_gates(self):
         snapshot = self._fresh_snapshot()
