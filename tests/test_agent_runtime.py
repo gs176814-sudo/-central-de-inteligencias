@@ -102,7 +102,9 @@ class AgentRuntimeTests(unittest.TestCase):
         }):
             result = check_provider_connection()
         self.assertFalse(result["connected"])
-        self.assertEqual(result["status"],"n    @patch("central.agent_runtime.time.sleep")
+        self.assertEqual(result["status"], "not_configured")
+
+    @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
     def test_generates_seven_roles_with_bounded_concurrency_and_timings(self, mocked, sleep_mock):
         active = 0
@@ -131,7 +133,6 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertIn("total_elapsed_ms", result["performance"])
         self.assertTrue(all(isinstance(x["latency_ms"], int) for x in result["roles"]))
         self.assertGreaterEqual(sleep_mock.call_count, 3)
-k.call_count, 6)
 
     def test_extracts_text_from_openai_compatible_content_parts(self):
         self.assertEqual(
