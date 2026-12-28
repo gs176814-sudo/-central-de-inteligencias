@@ -819,7 +819,7 @@ async function review(){
      const decision=await post('/api/market/proposals/'+encodeURIComponent(proposal.id)+'/decision',{approve});
      if(decision.dashboard){
       const x=decision.dashboard;
-      results.append(card('Painel da proposta aprovada',x.symbol+' • '+x.direction.toUpperCase()+' • '+x.interval+'\\nEntrada: '+x.entry+' • Stop: '+x.stop_loss+' • Alvo: '+x.take_profit+' • R:R: '+x.risk_reward+'\\nPreço revalidado: '+x.price_at_approval+' • Variação desde a proposta: '+x.price_drift_pct+'%\\nEstado: '+x.status+' • Ainda falta dimensionar patrimônio e risco para abrir a simulação.'));
+      results.append(card('Painel da proposta aprovada',x.symbol+' • '+x.direction.toUpperCase()+' • '+x.interval+'\nEntrada: '+x.entry+' • Stop: '+x.stop_loss+' • Alvo: '+x.take_profit+' • R:R: '+x.risk_reward+'\nPreço revalidado: '+x.price_at_approval+' • Variação desde a proposta: '+x.price_drift_pct+'%\nEstado: '+x.status+' • Ainda falta dimensionar patrimônio e risco para abrir a simulação.'));
      }else results.append(card('Proposta rejeitada','Decisão registrada pelo CEO. Nenhuma operação foi criada.'));
      status.textContent=decision.note||'Decisão registrada. Execução externa permanece desativada.';
      await loadProposalDashboard();
@@ -845,7 +845,7 @@ async function loadProposalDashboard(){
   if(!items.length){node.append(card('Sem propostas','As propostas aprovadas, rejeitadas, pendentes ou invalidadas aparecerão aqui.'));return;}
   items.forEach(p=>{
    const plan=p.trade_plan||{};
-   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\\n'+(p.decision_reason||'');
+   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\n'+(p.decision_reason||'');
    const el=card((p.symbol||'Ativo')+' • '+(p.status||'sem estado'),body);node.append(el);
   });
  }catch(e){$('guidedProposalItems').replaceChildren(card('Painel indisponível',e.message));}
