@@ -1,7 +1,7 @@
-"""Authenticated, persistent API for the Central de Inteligências MVP.
+"""Authenticated API and orchestration layer for Central de Inteligências.
 
-This service stores operational records only. It does not connect to brokers,
-invoke AI providers, or execute financial operations.
+Coordinates market-data connectors, multi-agent analysis, forecast journaling,
+audit and persistence. Financial execution remains disabled.
 """
 from __future__ import annotations
 
@@ -1297,7 +1297,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
         if data_source == "MetaTrader5":
             snapshot["market"] = "MetaTrader 5"
             snapshot["source"] = "MetaTrader5 local bridge"
-            snapshot["volume_source"] = "tick_volume"
+            snapshot["volume_source"] = "MetaTrader5 tick_volume (not exchange-traded volume)"
             snapshot["mt5_context"] = {
                 "status": "available", "collected_at": mt5_data["collected_at"],
                 "bar_count": len(mt5_data["rates"]), "tick": mt5_data["tick"],
