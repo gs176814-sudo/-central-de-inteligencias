@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hmac
 import hashlib
+import csv
+import io
 import json
 import os
 import re
@@ -511,6 +513,21 @@ class CentralStore:
                 CREATE INDEX IF NOT EXISTS idx_mt5_snapshots_updated
                 ON mt5_market_snapshots(updated_at DESC)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS manual_market_snapshots (
+                    venue TEXT NOT NULL,
+                    symbol TEXT NOT NULL,
+                    timeframe TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (venue, symbol, timeframe)
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_manual_market_snapshots_updated
+                ON manual_market_snapshots(symbol, timeframe, updated_at DESC)
+            """)
 
     @staticmethod
     def _resource(resource: str) -> None:
@@ -911,6 +928,126 @@ class CentralStore:
             })
         return summaries
 
+    def save_manual_market_snapshot(self, data: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(data, dict) or not str(data.get("source", "")).startswith("Manual CSV:"):
+            raise ValueError("Snapshot CSV manual inválido.")
+        self.initialize()
+        now = utc_now()
+        venue, symbol, timeframe = data["venue"], data["symbol"], data["timeframe"]
+        persisted_data = dict(data)
+        with self.session() as db:
+            existing = db.execute(
+                "SELECT data, created_at, updated_at FROM manual_market_snapshots "
+                "WHERE venue = ? AND symbol = ? AND timeframe = ?",
+                (venue, symbol, timeframe)
+            ).fetchone()
+            created_at = existing["created_at"] if existing else now
+            should_audit = existing is None
+            if existing:
+                try:
+                    previous_data = json.loads(existing["data"])
+                    previous_collected = datetime.fromisoformat(
+                        previous_data["collected_at"].replace("Z", "+00:00")
+                    )
+                    current_collected = datetime.fromisoformat(
+                        data["collected_at"].replace("Z", "+00:00")
+                    )
+                    previous_rates = previous_data.get("rates") or []
+                    current_rates = data.get("rates") or []
+                    previous_latest = int(previous_rates[-1]["time"]) if previous_rates else None
+                    current_latest = int(current_rates[-1]["time"]) if current_rates else None
+                    if (current_collected <= previous_collected
+                            or (previous_latest is not None and current_latest is not None
+                                and current_latest <= previous_latest)):
+                        raise ValueError("Importação CSV duplicada ou atrasada; a versão mais recente já está armazenada.")
+                    merged = {int(rate["time"]): rate for rate in previous_rates}
+                    merged.update({int(rate["time"]): rate for rate in current_rates})
+                    persisted_data = {
+                        **data,
+                        "rates": [merged[key] for key in sorted(merged)][-300:],
+                    }
+                    previous_updated = datetime.fromisoformat(
+                        existing["updated_at"].replace("Z", "+00:00")
+                    )
+                    should_audit = datetime.now(timezone.utc) - previous_updated >= timedelta(minutes=5)
+                except (KeyError, TypeError, ValueError) as exc:
+                    if isinstance(exc, ValueError) and "atrasada" in str(exc):
+                        raise
+                    should_audit = True
+                    persisted_data = dict(data)
+            encoded = json.dumps(
+                persisted_data, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            )
+            db.execute(
+                "INSERT INTO manual_market_snapshots(venue, symbol, timeframe, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(venue, symbol, timeframe) DO UPDATE SET "
+                "data = excluded.data, updated_at = excluded.updated_at",
+                (venue, symbol, timeframe, encoded, created_at, now)
+            )
+            if should_audit:
+                details = json.dumps({
+                    "venue": venue, "symbol": symbol, "timeframe": timeframe,
+                    "bars": len(persisted_data.get("rates", [])),
+                    "collected_at": persisted_data.get("collected_at"),
+                }, ensure_ascii=False, separators=(",", ":"))
+                db.execute(
+                    "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    ("manual_market_snapshot_received", "manual_market_snapshots",
+                     f"{venue}:{symbol}:{timeframe}", now, details)
+                )
+        return {**persisted_data, "created_at": created_at, "updated_at": now}
+
+    def get_manual_market_snapshot(
+        self, venue: str, symbol: str, timeframe: str
+    ) -> dict[str, Any] | None:
+        self.initialize()
+        with self.session() as db:
+            row = db.execute(
+                "SELECT data, created_at, updated_at FROM manual_market_snapshots "
+                "WHERE venue = ? AND symbol = ? AND timeframe = ?",
+                (venue, symbol.upper(), timeframe)
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            **json.loads(row["data"]),
+            "created_at": row["created_at"], "updated_at": row["updated_at"],
+        }
+
+    def list_manual_market_snapshots(
+        self, symbol: str | None = None, timeframe: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 200:
+            raise ValueError("O limite de snapshots manuais deve ficar entre 1 e 200.")
+        self.initialize()
+        clauses, params = [], []
+        if symbol:
+            clauses.append("UPPER(symbol) = UPPER(?)")
+            params.append(symbol)
+        if timeframe:
+            clauses.append("timeframe = ?")
+            params.append(timeframe)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        params.append(limit)
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT venue, symbol, timeframe, data, created_at, updated_at "
+                "FROM manual_market_snapshots" + where + " ORDER BY updated_at DESC LIMIT ?",
+                tuple(params)
+            ).fetchall()
+        summaries = []
+        for row in rows:
+            data = json.loads(row["data"])
+            summaries.append({
+                "venue": row["venue"], "symbol": row["symbol"],
+                "timeframe": row["timeframe"], "source": data.get("source"),
+                "collected_at": data.get("collected_at"),
+                "bar_count": len(data.get("rates", [])),
+                "created_at": row["created_at"], "updated_at": row["updated_at"],
+            })
+        return summaries
+
     def update_paper_trade_if_unchanged(
         self, record_id: str, expected: dict[str, Any], data: dict[str, Any]
     ) -> dict[str, Any] | None:
@@ -1117,6 +1254,8 @@ def market_analysis(
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
+        elif str(data_source).startswith("Manual CSV:"):
+            _attach_manual_context(snapshot, mt5_data)
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
@@ -1311,7 +1450,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["futures_context"] = fetch_futures_context(symbol)
             else:
-                raise FuturesDataError("Contexto Futures Binance não se aplica à fonte MT5.")
+                raise FuturesDataError("Contexto Futures Binance não se aplica a esta fonte de mercado.")
         except (FuturesDataError, ValueError) as exc:
             snapshot["futures_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1322,7 +1461,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["options_context"] = fetch_options_context(symbol)
             else:
-                raise OptionsDataError("Contexto Options Binance não se aplica à fonte MT5.")
+                raise OptionsDataError("Contexto Options Binance não se aplica a esta fonte de mercado.")
         except (OptionsDataError, ValueError) as exc:
             snapshot["options_context"] = {
                 "status": "unavailable", "underlying": symbol,
@@ -1333,7 +1472,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["margin_context"] = fetch_margin_context(symbol)
             else:
-                raise MarginDataError("Contexto Margin Binance não se aplica à fonte MT5.")
+                raise MarginDataError("Contexto Margin Binance não se aplica a esta fonte de mercado.")
         except (MarginDataError, ValueError) as exc:
             snapshot["margin_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1361,6 +1500,30 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "warning": "Memória histórica de previsões indisponível nesta consulta.",
             }
         review = generate_multi_agent_review(snapshot)
+        if data_source.startswith("Manual CSV:") and mt5_data.get("venue") in {"IQ Option", "Quotex"}:
+            policy_reason = (
+                "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
+                "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+            )
+            blocked_plan = {
+                "status": "sem_entrada", "direction": None, "entry": None,
+                "stop_loss": None, "take_profit": None, "risk_reward": None,
+                "reason": policy_reason,
+                "invalidation": "Habilitar somente após modelar payout, expiração, liquidação e validação do feed da plataforma.",
+            }
+            manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+            manager["trade_plan"] = blocked_plan
+            manager["policy_note"] = policy_reason
+            review["manager"] = manager
+            original_report = str(review.get("manager_report") or manager.get("finding") or "")
+            review["manager_report"] = (
+                original_report + "\n\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
+            ).strip()
+            review["trade_plan"] = blocked_plan
+            review["binary_options_policy"] = {
+                "mode": "directional_context_only", "trade_proposal_allowed": False,
+                "reason": policy_reason,
+            }
         review["market_data_source"] = data_source
         return snapshot, review
     except AgentRuntimeUnavailable as exc:
@@ -1458,6 +1621,21 @@ def evaluate_market_forecasts(
                 candles = _mt5_rates_to_klines(mt5_data)
                 evaluated = apply_forecast_evaluation(
                     item, candles, source_label="MetaTrader 5 closed candle"
+                )
+            elif str(item.get("source", "")).startswith("Manual CSV:"):
+                venue = str(item.get("source", "")).split(":", 1)[1].strip()
+                manual_data = store.get_manual_market_snapshot(
+                    venue, item.get("symbol", ""), item.get("interval", "")
+                )
+                if not manual_data:
+                    errors.append({
+                        "symbol": str(item.get("symbol", ""))[:20],
+                        "detail": "Snapshot CSV histórico não está disponível para avaliar este horizonte.",
+                    })
+                    continue
+                candles = _mt5_rates_to_klines(manual_data)
+                evaluated = apply_forecast_evaluation(
+                    item, candles, source_label="Manual CSV closed candle (" + venue + ")"
                 )
             else:
                 evaluated = evaluate_market_forecast(item)
@@ -1572,21 +1750,34 @@ def _load_market_candles(
             return candidate, interval, limit, candles, "Binance Spot", None
         except MarketDataError as spot_error:
             mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
-            if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
-                raise MarketDataError(
-                    "Binance Spot indisponível e não há snapshot MT5 recente para este símbolo/timeframe."
-                ) from spot_error
+            if mt5_data and _mt5_snapshot_fresh(mt5_data):
+                candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+                if len(candles) >= 60:
+                    return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+            manual_data = _latest_fresh_manual_snapshot(candidate, interval)
+            if manual_data:
+                candles = _mt5_rates_to_klines(manual_data)[-limit:]
+                if len(candles) >= 60:
+                    return candidate, interval, limit, candles, manual_data["source"], manual_data
+            raise MarketDataError(
+                "Binance Spot indisponível e não há snapshot MT5 ou CSV manual recente para este símbolo/timeframe."
+            ) from spot_error
     else:
         if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
-            raise ValueError("Símbolo com sufixo de broker exige timeframe MT5 suportado e limite entre 60 e 500.")
+            raise ValueError("Símbolo com sufixo de broker exige timeframe suportado e limite entre 60 e 500.")
         mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
-        if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
-            raise MarketDataError("Não há snapshot MT5 recente para este símbolo/timeframe.")
+        if mt5_data and _mt5_snapshot_fresh(mt5_data):
+            candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+            if len(candles) >= 60:
+                return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+        manual_data = _latest_fresh_manual_snapshot(candidate, interval)
+        if manual_data:
+            candles = _mt5_rates_to_klines(manual_data)[-limit:]
+            if len(candles) >= 60:
+                return candidate, interval, limit, candles, manual_data["source"], manual_data
+        raise MarketDataError("Não há snapshot MT5 ou CSV manual recente para este símbolo/timeframe.")
 
-    candles = _mt5_rates_to_klines(mt5_data)[-limit:]
-    if len(candles) < 60:
-        raise MarketDataError("O histórico MT5 disponível contém menos de 60 candles fechados.")
-    return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+    raise MarketDataError("Não foi possível carregar candles de uma fonte suportada.")
 
 
 def _attach_mt5_context(snapshot: dict[str, Any], mt5_data: dict[str, Any]) -> None:
@@ -1616,6 +1807,162 @@ def _attach_mt5_context(snapshot: dict[str, Any], mt5_data: dict[str, Any]) -> N
     snapshot["liquidity_status"] = "partial"
 
 
+MANUAL_MARKET_VENUES = {"IQ Option", "Quotex", "Other"}
+
+
+def _parse_market_timestamp(value: str) -> int:
+    raw = str(value or "").strip()
+    try:
+        numeric = float(raw)
+        if not math.isfinite(numeric) or numeric <= 0:
+            raise ValueError("Timestamp numérico inválido.")
+        if numeric > 1_000_000_000_000:
+            numeric /= 1000.0
+        if numeric < 1_000_000_000:
+            raise ValueError("Use Unix seconds, Unix milliseconds ou ISO-8601 com fuso.")
+        return int(numeric)
+    except ValueError as numeric_error:
+        if "Timestamp numérico" in str(numeric_error) or "Use Unix" in str(numeric_error):
+            raise
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("Timestamp ISO-8601 precisa incluir fuso horário.")
+        return int(parsed.timestamp())
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Timestamp CSV inválido; use Unix seconds/ms ou ISO-8601 com fuso.") from exc
+
+
+def parse_manual_market_csv(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict) or set(payload) != {"venue", "symbol", "timeframe", "csv_text"}:
+        raise ValueError("Envie somente venue, symbol, timeframe e csv_text.")
+    venue = str(payload.get("venue", "")).strip()
+    symbol = str(payload.get("symbol", "")).strip().upper()
+    timeframe = str(payload.get("timeframe", "")).strip().lower()
+    csv_text = payload.get("csv_text")
+    if venue not in MANUAL_MARKET_VENUES:
+        raise ValueError("Origem CSV não permitida.")
+    if not MT5_SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValueError("Símbolo CSV inválido.")
+    if timeframe not in MT5_TIMEFRAME_SECONDS:
+        raise ValueError("Timeframe CSV não permitido.")
+    if not isinstance(csv_text, str) or not csv_text.strip() or len(csv_text.encode("utf-8")) > 200_000:
+        raise ValueError("CSV vazio ou maior que 200 KB.")
+
+    text_value = csv_text.lstrip("\ufeff").strip()
+    first_line = text_value.splitlines()[0] if text_value.splitlines() else ""
+    delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+    reader = csv.DictReader(io.StringIO(text_value), delimiter=delimiter, strict=True)
+    headers = [str(name or "").strip().lower() for name in (reader.fieldnames or [])]
+    aliases = {"timestamp": "time", "datetime": "time", "date": "time",
+               "vol": "volume", "tick_volume": "volume"}
+    normalized = [aliases.get(name, name) for name in headers]
+    required = {"time", "open", "high", "low", "close", "volume"}
+    optional = {"spread", "real_volume"}
+    if len(set(normalized)) != len(normalized) or not required.issubset(set(normalized)):
+        raise ValueError("Cabeçalho CSV obrigatório: time,open,high,low,close,volume.")
+    if set(normalized) - required - optional:
+        raise ValueError("CSV contém colunas não suportadas.")
+    reader.fieldnames = normalized
+    try:
+        csv_rows = list(reader)
+    except csv.Error as exc:
+        raise ValueError("CSV malformado.") from exc
+
+    rates = []
+    previous_time = 0
+    duration = MT5_TIMEFRAME_SECONDS[timeframe]
+    for row in csv_rows:
+        if not row or not any(str(value or "").strip() for value in row.values()):
+            continue
+        if None in row:
+            raise ValueError("Linha CSV contém colunas extras.")
+        try:
+            candle_time = _parse_market_timestamp(row["time"])
+            numeric = {}
+            for key in ("open", "high", "low", "close", "volume"):
+                raw = str(row[key]).strip()
+                if delimiter == ";" and raw.count(",") == 1 and "." not in raw:
+                    raw = raw.replace(",", ".")
+                numeric[key] = float(raw)
+            spread_raw = str(row.get("spread") or "0").strip()
+            if delimiter == ";" and spread_raw.count(",") == 1 and "." not in spread_raw:
+                spread_raw = spread_raw.replace(",", ".")
+            spread = int(float(spread_raw))
+            real_raw = str(row.get("real_volume") or "0").strip()
+            if delimiter == ";" and real_raw.count(",") == 1 and "." not in real_raw:
+                real_raw = real_raw.replace(",", ".")
+            real_volume = float(real_raw)
+            opened, high, low, close = (
+                numeric[key] for key in ("open", "high", "low", "close")
+            )
+            volume = numeric["volume"]
+            values = (opened, high, low, close, volume, real_volume)
+            interval_gap = candle_time - previous_time if previous_time else duration
+            if (candle_time <= previous_time or interval_gap < duration or interval_gap % duration != 0
+                    or not all(math.isfinite(value) for value in values)
+                    or min(opened, high, low, close) <= 0
+                    or high < max(opened, close, low) or low > min(opened, close, high)
+                    or volume < 0 or spread < 0 or real_volume < 0):
+                raise ValueError("OHLCV inválido ou timestamps fora de ordem.")
+            previous_time = candle_time
+            rates.append({
+                "time": candle_time, "open": opened, "high": high, "low": low,
+                "close": close, "tick_volume": volume, "spread": spread,
+                "real_volume": real_volume,
+            })
+            if len(rates) > 300:
+                raise ValueError("Importe no máximo 300 candles por vez.")
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Linha CSV inválida: " + str(exc)) from exc
+    if len(rates) < 60:
+        raise ValueError("Importe pelo menos 60 candles válidos.")
+    return {
+        "schema_version": 1, "source": "Manual CSV: " + venue, "venue": venue,
+        "symbol": symbol, "timeframe": timeframe,
+        "collected_at": utc_now(), "rates": rates,
+    }
+
+
+def _manual_snapshot_fresh(snapshot: dict[str, Any]) -> bool:
+    try:
+        duration = MT5_TIMEFRAME_SECONDS[snapshot["timeframe"]]
+        latest_close = int(snapshot["rates"][-1]["time"]) + duration
+        age = datetime.now(timezone.utc).timestamp() - latest_close
+        return -30 <= age <= max(duration * 2, 900)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return False
+
+
+def _latest_fresh_manual_snapshot(symbol: str, timeframe: str) -> dict[str, Any] | None:
+    store = configured_store()
+    for item in store.list_manual_market_snapshots(symbol, timeframe, limit=20):
+        snapshot = store.get_manual_market_snapshot(item["venue"], symbol, timeframe)
+        if snapshot and _manual_snapshot_fresh(snapshot):
+            return snapshot
+    return None
+
+
+def _attach_manual_context(snapshot: dict[str, Any], manual_data: dict[str, Any]) -> None:
+    venue = manual_data.get("venue", "Other")
+    snapshot["market"] = "Manual feed (" + str(venue) + ")"
+    snapshot["source"] = manual_data["source"]
+    snapshot["volume_source"] = "Volume reportado no CSV; significado e origem não verificados independentemente"
+    snapshot["manual_market_data"] = {
+        "status": "available", "venue": venue,
+        "imported_at": manual_data["collected_at"],
+        "bar_count": len(manual_data.get("rates", [])),
+        "latest_bar_time": manual_data.get("rates", [])[-1].get("time") if manual_data.get("rates") else None,
+        "limitations": [
+            "Dados fornecidos manualmente; origem e integridade externa não são verificadas pela Central.",
+            "Volume CSV é reportado pela fonte e não foi validado como volume negociado.",
+            "Não há tick bid/ask nem profundidade de livro nesta importação.",
+        ],
+    }
+    snapshot["liquidity"] = None
+    snapshot["liquidity_status"] = "unavailable"
+
+
 def _verify_mt5_bridge(request: Request) -> None:
     expected = os.getenv("MT5_BRIDGE_TOKEN", "").strip()
     if len(expected) < 32:
@@ -1642,6 +1989,63 @@ def receive_mt5_snapshot(payload: dict[str, Any], request: Request) -> dict[str,
         }
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/market/import/csv")
+def import_manual_market_csv(
+    payload: dict[str, Any], _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Import broker-exported candles; never authenticates to or controls the broker."""
+    try:
+        clean = parse_manual_market_csv(payload)
+        if not _manual_snapshot_fresh(clean):
+            raise ValueError("CSV histórico ou desatualizado: atualize os candles mais recentes antes de importar.")
+        saved = configured_store().save_manual_market_snapshot(clean)
+        duration = MT5_TIMEFRAME_SECONDS[saved["timeframe"]]
+        latest_close = int(saved["rates"][-1]["time"]) + duration
+        return {
+            "status": "imported", "venue": saved["venue"],
+            "source": saved["source"], "symbol": saved["symbol"],
+            "timeframe": saved["timeframe"], "bars": len(saved["rates"]),
+            "latest_bar_close_time": datetime.fromtimestamp(
+                latest_close, timezone.utc
+            ).isoformat(),
+            "fresh_for_analysis": _manual_snapshot_fresh(saved),
+            "execution": "disabled",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/market/manual/snapshots")
+def list_manual_market_snapshots(
+    symbol: str | None = Query(default=None, max_length=32),
+    timeframe: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    if symbol and not MT5_SYMBOL_PATTERN.fullmatch(symbol.strip().upper()):
+        raise HTTPException(status_code=422, detail="Símbolo inválido.")
+    timeframe = timeframe.strip().lower() if timeframe else None
+    if timeframe and timeframe not in MT5_TIMEFRAME_SECONDS:
+        raise HTTPException(status_code=422, detail="Timeframe não suportado.")
+    store = configured_store()
+    items = store.list_manual_market_snapshots(
+        symbol.strip().upper() if symbol else None, timeframe, limit
+    )
+    for item in items:
+        data = store.get_manual_market_snapshot(
+            item["venue"], item["symbol"], item["timeframe"]
+        )
+        item["fresh_for_analysis"] = bool(data and _manual_snapshot_fresh(data))
+        item["latest_bar_close_time"] = (
+            datetime.fromtimestamp(
+                int(data["rates"][-1]["time"]) + MT5_TIMEFRAME_SECONDS[data["timeframe"]],
+                timezone.utc,
+            ).isoformat()
+            if data and data.get("rates") else None
+        )
+    return {"items": items, "execution": "disabled"}
 
 
 @app.get("/api/market/mt5/latest")
