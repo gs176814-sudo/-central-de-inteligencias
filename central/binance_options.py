@@ -134,6 +134,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             index_price = None
 
     expiry_dates = sorted({item["expiry_ms"] for item in active})[:3]
+    selection_basis = "underlying_index_price" if index_price is not None else "median_strike_proxy_without_index"
     selected = []
     for expiry in expiry_dates:
         contracts = [item for item in active if item["expiry_ms"] == expiry]
@@ -142,7 +143,8 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             if index_price is not None:
                 same_side.sort(key=lambda item: abs(item["strike_price"] - index_price))
             else:
-                same_side.sort(key=lambda item: item["strike_price"])
+                median_strike = sorted(item["strike_price"] for item in same_side)[len(same_side) // 2]
+                same_side.sort(key=lambda item: abs(item["strike_price"] - median_strike))
             selected.extend(same_side[:max(1, max_contracts // 6)])
     selected = selected[:max_contracts]
 
@@ -176,7 +178,9 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             "mark_iv": mark_iv,
             "mark_iv_pct": round(mark_iv * 100.0, 6) if mark_iv is not None else None,
             "bid_iv": bid_iv,
+            "bid_iv_pct": round(bid_iv * 100.0, 6) if bid_iv is not None else None,
             "ask_iv": ask_iv,
+            "ask_iv_pct": round(ask_iv * 100.0, 6) if ask_iv is not None else None,
             "delta": _optional_number(mark.get("delta")),
             "gamma": _optional_number(mark.get("gamma")),
             "theta": _optional_number(mark.get("theta")),
@@ -195,6 +199,8 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
         "O preço de índice do subjacente e os contratos de opções pertencem a mercados distintos do Spot e dos USD-M Futures.",
         "Não foram consultados posições, saldo, ordens, margem ou dados privados da conta.",
     ]
+    if index_price is None:
+        limitations.append("Sem preço de índice, a seleção usa a mediana dos strikes listados como aproximação; não representa ATM confirmado.")
     if errors:
         limitations.append("Uma ou mais fontes públicas falharam: " + " | ".join(errors))
     return {
@@ -207,6 +213,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
         "underlying_index_time": index_time,
         "active_contract_count": len(active),
         "selected_contract_count": len(output),
+        "selection_basis": selection_basis,
         "selected_expiries": [
             datetime.fromtimestamp(value / 1000, timezone.utc).isoformat()
             for value in expiry_dates
