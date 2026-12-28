@@ -18,7 +18,7 @@ Funcionalidades já implementadas no código:
 - Relatório determinístico com sete papéis de análise, incluindo revisão cética.
 - Contexto macroeconômico brasileiro via séries públicas do Banco Central do Brasil e notícias de bancos centrais (Federal Reserve e BCE).
 - Calendário econômico oficial: reuniões e decisões do Copom e FOMC, além das divulgações do BLS via ICS; horários com fuso de origem e conversão para Brasília, com impacto heurístico explicitamente identificado.
-- Importação manual de candles por CSV para IQ Option, Quotex e outras fontes, com validação de OHLCV, timestamps, timeframe e frescor; sem login, scraping ou execução. Para IQ Option/Quotex, a Central fornece contexto direcional e bloqueia propostas CALL/PUT até modelar payout, expiração e liquidação. Consulte [instruções](docs/MANUAL_MARKET_DATA_IMPORT.md).
+- Contexto público Binance USD-M Futures e Binance Options; contexto Cross Margin somente leitura (dependente de chave MARKET_DATA); ponte local MetaTrader 5 somente leitura e importação manual de candles por CSV para IQ Option, Quotex e outras fontes, com validação de OHLCV, timestamps, timeframe e frescor; sem login, scraping ou execução. Para IQ Option/Quotex, a Central fornece contexto direcional e bloqueia propostas CALL/PUT até modelar payout, expiração e liquidação. Consulte [instruções](docs/MANUAL_MARKET_DATA_IMPORT.md).
 - Equipe hierárquica de sete papéis LLM em dois grupos de três, seguida obrigatoriamente pelo Gerente-Geral; roteamento por função para Gemini, Groq, SambaNova e OpenRouter Free, conforme chaves e disponibilidade configuradas.
 - Validador determinístico independente recalcula SMA20, SMA50, RSI14, suporte/resistência, volume relativo, spread, profundidade e atualidade das fontes. Revisor Cético e Síntese usam gates estruturados; qualquer falha, inconclusão ou divergência bloqueia proposta e força `sem_entrada`.
 - Gemini usa `gemini-3.5-flash-lite` por padrão; o Google restringiu o acesso aos modelos 2.5 para projetos que já os utilizavam e recomenda 3.5 Flash-Lite ou 3.8 Flash para novos projetos. Falhas HTTP 401/402/403/404 e erros transitórios elegíveis acionam o fallback OpenRouter Free, sem ativar cobrança.
@@ -28,24 +28,28 @@ Funcionalidades já implementadas no código:
 
 ## O que ainda não está validado ou implementado
 
-- **Persistência em uso real (verificação de 27/12/2026):** o Neon production está acessível e contém 9 registros em `public.records` (7 agentes e 2 projetos), revisão do snapshot = 1, além de 1 evento de auditoria. O deploy ativo consulta o banco no endpoint `/health`. A sincronização da instalação atual do navegador ainda precisa de confirmação autenticada, comparando os nove registros locais com o snapshot remoto. A contagem no banco, isoladamente, não prova que os dados locais deste aparelho são idênticos.
+- **Persistência em produção:** conexão PostgreSQL/Neon confirmada em 28/12/2026. O banco contém os registros-base do painel e o diário `public.market_forecasts`. Uma execução real de BTCUSDT/1h foi persistida com os sete papéis concluídos, validação independente aprovada (17 verificações, zero falhas), revisor e síntese liberados. A sincronização do snapshot local do navegador continua sendo uma verificação separada e não deve ser presumida apenas pela existência dos forecasts.
 - A conexão de conta Binance depende de chaves configuradas pelo usuário e de permissões efetivamente somente leitura. O conector não envia ordens.
 - A disponibilidade e a qualidade das fontes externas podem variar; falhas de notícias, macro ou livro de ofertas devem ser tratadas como dados ausentes, não como sinal de mercado.
 - O calendário cobre Copom, FOMC e BLS, não todos os eventos globais; datas futuras do FOMC são provisórias, e as categorias de impacto são heurísticas editoriais da Central, não previsões de volatilidade.
 - O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
 - O ciclo de aprendizado registra e mede hipóteses históricas; não treina automaticamente um modelo preditivo nem altera regras de operação.
 - As sete funções LLM são análises consultivas. Não possuem acesso a corretoras, contas privadas ou ferramentas de execução.
-- **Execução LLM em produção:** o fluxo hierárquico, os gates independentes e o fallback OpenRouter Free estão publicados, mas a execução autenticada completa dos sete papéis e a persistência do forecast no Neon ainda exigem validação pelo CEO no painel.
+- **Execução LLM em produção:** validada em 28/12/2026 após correção de compactação do payload do Gerente-Geral. O ciclo concluiu 7/7 papéis e gravou o forecast no Neon. A validação comprova funcionamento do fluxo, não acurácia preditiva nem rentabilidade.
 - Integrações operacionais com MetaTrader, IQ Option, Quotex, margem, futuros e opções ainda não estão validadas.
 - Não existe execução de ordens financeiras.
+
+Consulte também a [matriz de integrações](docs/PLATFORM_INTEGRATION_MATRIX.md) e a [lista de ações pendentes do CEO](docs/CEO_ACTIONS_PENDING.md) para separar recursos implementados, integrações condicionais e tarefas manuais.
 
 ## Arquitetura de segurança e decisão
 
 1. **Inteligência e sinais:** análises e cenários para decisão e execução manual pelo CEO.
 2. **Operações sob aprovação:** qualquer futura integração de execução deverá exigir autorização específica antes de cada ordem, com controles e auditoria próprios.
 3. A aprovação administrativa registrada no painel não é, por si só, autorização técnica para enviar uma ordem.
-4. O código atualmente implantado não oferece endpoints de envio de ordens e mantém a execução externa desativada.
-5. Nunca inserir tokens, chaves privadas ou connection strings no frontend, em commits ou em mensagens. Segredos ficam somente nas variáveis de ambiente do servidor.
+4. A imagem de produção usa `Dockerfile.central`, copia somente `central/` e inicia `central.server:app`; ela não inclui o executor legado da raiz.
+5. **Atenção ao código legado:** o repositório também mantém arquivos antigos na raiz, como `main.py` e `executor.py`, de outro bot que possui lógica própria de ordens. Eles não fazem parte da Central implantada e não devem ser executados como se fossem o backend atual. Permanecem isolados até auditoria e decisão específica.
+6. O backend da Central não oferece endpoints de envio de ordens e mantém a execução externa desativada.
+7. Nunca inserir tokens, chaves privadas ou connection strings no frontend, em commits ou em mensagens. Segredos ficam somente nas variáveis de ambiente do servidor.
 
 ## Sincronização segura dos dados
 
@@ -74,18 +78,8 @@ Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, m
 O serviço web usa Dockerfile.central e requirements-central.txt. Os testes automatizados são executados pelo GitHub Actions com Python 3.12:
 
 ```bash
-python -m pip install -r requirements-central.txt "httpx>=0.27.0"
-python -m unittest discover -s tests -p "test_central_*.py" -v
-python -m unittest discover -s tests -p "test_market_intelligence.py" -v
-python -m unittest discover -s tests -p "test_analysis_workflow.py" -v
-python -m unittest discover -s tests -p "test_order_book.py" -v
-python -m unittest discover -s tests -p "test_learning_engine.py" -v
-python -m unittest discover -s tests -p "test_macro_intelligence.py" -v
-python -m unittest discover -s tests -p "test_backtesting.py" -v
-python -m unittest discover -s tests -p "test_global_news.py" -v
-python -m unittest discover -s tests -p "test_paper_trading.py" -v
-python -m unittest discover -s tests -p "test_agent_runtime.py" -v
-python -m unittest discover -s tests -p "test_binance_account.py" -v
+python -m pip install -r requirements.txt -r requirements-central.txt "httpx>=0.27.0"
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 ## Restrições do projeto
