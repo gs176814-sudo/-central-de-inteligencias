@@ -41,6 +41,14 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["source"], "Binance public market-data API")
         self.assertGreater(result["indicators"]["sma20"], result["indicators"]["sma50"])
         self.assertIn("limitations", result)
+        audit = result["calculation_audit"]
+        self.assertEqual(len(audit["rsi14_gains"]), 14)
+        self.assertEqual(len(audit["rsi14_losses"]), 14)
+        self.assertIn("não a suavização de Wilder", audit["method"])
+        gains = sum(audit["rsi14_gains"]) / 14
+        losses = sum(audit["rsi14_losses"]) / 14
+        expected_rsi = 100 - 100 / (1 + gains / losses) if losses else 100
+        self.assertAlmostEqual(result["indicators"]["rsi14"], round(expected_rsi, 2))
         self.assertNotIn("order", result)
 
     @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
