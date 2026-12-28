@@ -285,7 +285,25 @@ def _build_request_payload(model: str, role: str, task: str,
                            context: dict[str, Any], prior: list[dict] | None,
                            system: str) -> bytes:
     compact_context = _compact_snapshot(context)
-    compact_prior = _compact_prior(prior)
+    is_manager = role.startswith("Gerente-Geral")
+    compact_prior = _compact_prior(prior, finding_limit=240 if is_manager else 650)
+    if is_manager:
+        # The manager receives conclusions and validation outcomes, not raw audit vectors
+        # already checked independently. This prevents the seventh role from exceeding
+        # the provider request ceiling after all six specialists have completed.
+        audit = compact_context.get("calculation_audit")
+        if isinstance(audit, dict):
+            compact_context["calculation_audit"] = {
+                key: value for key, value in audit.items()
+                if not isinstance(value, (list, dict))
+            }
+        validation = compact_context.get("independent_validation")
+        if isinstance(validation, dict):
+            compact_context["independent_validation"] = {
+                key: value for key, value in validation.items() if key != "checks"
+            }
+        compact_context["official_news"]["items"] = []
+        compact_context["limitations"] = compact_context.get("limitations", [])[:3]
 
     def encode_user(snapshot: dict[str, Any], reviews: list[dict]) -> str:
         user = {
@@ -311,7 +329,10 @@ def _build_request_payload(model: str, role: str, task: str,
     if len(user_json.encode("utf-8")) > MAX_USER_CONTENT_BYTES:
         compact_context["official_news"]["items"] = []
         compact_context["limitations"] = []
-        compact_prior = []
+        compact_prior = _compact_prior(prior, finding_limit=120) if is_manager else []
+        if is_manager:
+            compact_context["rationale"] = _short(compact_context.get("rationale"), 100)
+            compact_context["macro"] = {}
         user_json = encode_user(compact_context, compact_prior)
     payload = json.dumps({
         "model": model,
