@@ -61,7 +61,25 @@ def mt5_payload(symbol="EURUSD", timeframe="1h", now=None, rates=None):
     }
 
 
-class MarketApiRouteTests(unittest.TestCase):
+
+
+def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=None, close_override=None):
+    now = now or datetime.now(timezone.utc)
+    floor = int(now.timestamp()) // 3600 * 3600
+    start = floor - 60 * 3600
+    lines = ["time,open,high,low,close,volume"]
+    for index in range(60):
+        candle_time = start + index * 3600
+        close = close_override if index == 58 and close_override is not None else 1.1005
+        high = max(1.1010, close + 0.001)
+        lines.append(
+            f"{candle_time},1.1000,{high:.6f},1.0990,{close:.6f},{120 + index}"
+        )
+    return {
+        "venue": venue, "symbol": symbol, "timeframe": timeframe,
+        "csv_text": "\n".join(lines),
+    }
+\n\nclass MarketApiRouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {
@@ -76,6 +94,120 @@ class MarketApiRouteTests(unittest.TestCase):
         self.client.close()
         self.env.stop()
         self.temp.cleanup()
+
+    def test_manual_csv_import_and_market_analysis_fallback(self):
+        payload = manual_csv_payload()
+        imported = self.client.post(
+            "/api/market/import/csv", json=payload, headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        self.assertEqual(imported.json()["source"], "Manual CSV: Quotex")
+        self.assertTrue(imported.json()["fresh_for_analysis"])
+        listed = self.client.get(
+            "/api/market/manual/snapshots?symbol=EURUSD_otc&timeframe=1h",
+            headers=self.headers,
+        )
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.json()["items"][0]["venue"], "Quotex")
+        with patch("central.server.analyze_klines", return_value=market_snapshot()):
+            analysis = self.client.get(
+                "/api/market/analysis?symbol=EURUSD_otc&interval=1h&limit=100",
+                headers=self.headers,
+            )
+        self.assertEqual(analysis.status_code, 200)
+        self.assertEqual(analysis.json()["source"], "Manual CSV: Quotex")
+        self.assertEqual(analysis.json()["liquidity_status"], "unavailable")
+        self.assertIn("CSV", analysis.json()["volume_source"])
+
+    def test_manual_binary_options_feed_never_produces_an_entry_plan(self):
+        imported = self.client.post(
+            "/api/market/import/csv", json=manual_csv_payload(), headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        proposed_review = {
+            "manager": {"trade_plan": {"status": "proposta"}, "finding": "proposal"},
+            "trade_plan": {"status": "proposta", "direction": "long"},
+            "decision": {"stance": "proposta"},
+        }
+        with (
+            patch("central.server.runtime_status", return_value={"configured": True}),
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"status": "ok"}),
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": []}),
+            patch("central.server.generate_multi_agent_review", return_value=proposed_review),
+        ):
+            snapshot, review = _build_market_agent_review("EURUSD_otc", "1h", 100)
+        self.assertEqual(snapshot["source"], "Manual CSV: Quotex")
+        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertFalse(review["binary_options_policy"]["trade_proposal_allowed"])
+        self.assertEqual(review["manager"]["trade_plan"]["status"], "sem_entrada")
+        self.assertIn("proposal", review["manager_report"])
+        self.assertIn("POLÍTICA DE EXECUÇÃO", review["manager_report"])
+
+    def test_manual_csv_forecast_is_evaluated_from_same_venue_candles(self):
+        payload = manual_csv_payload(close_override=1.1030)
+        imported = self.client.post(
+            "/api/market/import/csv", json=payload, headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        now = datetime.now(timezone.utc)
+        hour_floor = int(now.timestamp()) // 3600 * 3600
+        anchor_open = hour_floor - 3 * 3600
+        anchor_close = datetime.fromtimestamp(
+            (anchor_open + 3600) - 0.001, timezone.utc
+        ).isoformat()
+        forecast = {
+            "kind": "market_forecast", "symbol": "EURUSD_OTC",
+            "market": "Manual feed (Quotex)", "source": "Manual CSV: Quotex",
+            "interval": "1h", "observed_at": anchor_close,
+            "last_candle_close_time": anchor_close, "reference_price": 1.1,
+            "decision_status": "proposta", "decision": {"direction": "long"},
+            "evaluation_status": "pending",
+            "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
+        }
+        configured_store().create_market_forecast(forecast)
+        response = self.client.post(
+            "/api/market/forecasts/evaluate?limit=3", headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["updated"], 1)
+        listed = self.client.get("/api/market/forecasts?limit=20", headers=self.headers)
+        evaluation = listed.json()["items"][0]["evaluation"]["1h"]
+        self.assertEqual(evaluation["status"], "evaluated")
+        self.assertEqual(evaluation["source"], "Manual CSV closed candle (Quotex)")
+
+    def test_manual_csv_is_used_after_binance_and_mt5_are_unavailable(self):
+        payload = manual_csv_payload(symbol="EURUSD")
+        imported = self.client.post(
+            "/api/market/import/csv", json=payload, headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        with (
+            patch("central.server.fetch_klines", side_effect=MarketDataError("symbol unavailable")),
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=EURUSD&interval=1h&limit=100",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["source"], "Manual CSV: Quotex")
+
+    def test_manual_csv_import_rejects_stale_data_and_bad_auth(self):
+        payload = manual_csv_payload()
+        lines = payload["csv_text"].splitlines()
+        shifted = [lines[0]]
+        for line in lines[1:]:
+            parts = line.split(",")
+            parts[0] = str(int(parts[0]) - 24 * 3600)
+            shifted.append(",".join(parts))
+        stale = {**payload, "csv_text": "\n".join(shifted)}
+        bad_auth = self.client.post("/api/market/import/csv", json=payload)
+        self.assertEqual(bad_auth.status_code, 401)
+        stale_response = self.client.post(
+            "/api/market/import/csv", json=stale, headers=self.headers
+        )
+        self.assertEqual(stale_response.status_code, 422)
 
     def test_mt5_bridge_requires_a_separate_configured_token(self):
         payload = mt5_payload()
