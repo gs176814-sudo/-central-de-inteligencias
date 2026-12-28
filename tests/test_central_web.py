@@ -43,6 +43,11 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("if(token)headers.Authorization='Bearer '+token", paper_script)
         self.assertNotIn("if(!token)throw Error", paper_script)
 
+
+    def test_docker_entrypoint_forwards_termination_to_uvicorn(self):
+        dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile.central").read_text(encoding="utf-8")
+        self.assertIn('exec uvicorn central.server:app', dockerfile)
+
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)
         self.assertNotIn('<link rel="stylesheet" href="http', self.html)
