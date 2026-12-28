@@ -5,7 +5,7 @@ A ponte conecta o Python ao terminal MT5 instalado no Windows e envia para a Cen
 - último tick (bid/ask/last e timestamp);
 - símbolo, timeframe e horário de coleta.
 
-Ela não consulta conta, saldo, posições ou ordens e não contém chamadas de envio de ordens. O código usa `symbol_select`, `symbol_info_tick` e `copy_rates_from_pos`; o índice inicial 1 pula o candle ainda em formação.
+Ela não consulta conta, saldo, posições ou ordens e não contém chamadas de envio de ordens. O código usa `symbol_select`, `symbol_info_tick` e `copy_rates_from_pos`; o índice inicial 1 pula o candle ainda em formação. Consulte a [documentação oficial da MetaQuotes](https://www.mql5.com/pt/docs/python_metatrader5).
 
 ## Pré-requisitos
 
