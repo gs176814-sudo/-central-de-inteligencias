@@ -32,5 +32,6 @@ jobs:
           python -m unittest discover -s tests -p "test_forecast_evaluation.py" -v
           python -m unittest discover -s tests -p "test_binance_futures.py" -v
           python -m unittest discover -s tests -p "test_binance_options.py" -v
+          python -m unittest discover -s tests -p "test_binance_options.py" -v
           python -m unittest discover -s tests -p "test_binance_account.py" -v
           python -m unittest discover -s tests -p "test_global_news.py" -v
