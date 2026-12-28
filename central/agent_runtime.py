@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from typing import Any
@@ -16,6 +18,8 @@ GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 MAX_USER_CONTENT_BYTES = 8_000
 MAX_REQUEST_BYTES = 16_000
+MAX_AGENT_CONCURRENCY = 2
+PROVIDER_CALL_LIMIT = BoundedSemaphore(MAX_AGENT_CONCURRENCY)
 
 
 class AgentRuntimeUnavailable(RuntimeError):
@@ -264,8 +268,9 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
     )
     for attempt in range(3):
         try:
-            with urlopen(request, timeout=25) as response:
-                data = json.loads(response.read().decode("utf-8"))
+            with PROVIDER_CALL_LIMIT:
+                with urlopen(request, timeout=25) as response:
+                    data = json.loads(response.read().decode("utf-8"))
             finding = _extract_response_text(data)
             return {"agent": role, "status": "concluído", "model": model, "finding": finding}
         except HTTPError as exc:
@@ -297,39 +302,68 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
             "finding": "Limite de tentativas do provedor atingido."}
 
 
+def _call_agent_timed(role: str, task: str, context: dict[str, Any], prior: list[dict] | None = None) -> dict:
+    started = time.monotonic()
+    try:
+        result = _call_agent(role, task, context, prior)
+    except Exception as exc:
+        result = {
+            "agent": role, "status": "indisponível",
+            "model": os.getenv("CENTRAL_AI_MODEL", DEFAULT_MODEL),
+            "finding": f"Falha interna controlada ({type(exc).__name__}); nenhuma conclusão foi gerada.",
+        }
+    result["latency_ms"] = round((time.monotonic() - started) * 1000)
+    return result
+
+
 def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     status = runtime_status()
     if not status["configured"]:
         raise AgentRuntimeUnavailable("Configure uma chave gratuita Groq no Render para ativar os agentes de IA.")
+    started_total = time.monotonic()
     tasks = [
         ("Orquestrador", "Avalie qualidade, completude, consistência temporal e lacunas do conjunto de dados."),
         ("Macro e Notícias", "Analise exclusivamente as séries macro e os comunicados oficiais efetivamente presentes. Informe valores, unidades, datas e fontes. Não repita indicadores técnicos nem preço do BTC como conclusão macro. Separe fatos de hipóteses e explique um canal causal verificável para BTC ou declare evidência insuficiente."),
-        ("Analista Técnico", "Avalie tendência, médias, RSI, níveis e limitações da amostra. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; a referência convencional de sobrevenda é abaixo de 30. Compare numericamente preço e níveis antes de classificar rompimento ou proximidade."),
+        ("Analista Técnico", "Avalie tendência, médias, RSI, níveis e limitações da amostra. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; a referência convencional de sobrevenda é abaixo de 30. Compare numericamente preço e níveis antes de classificar rompimento ou proximidade. Se houver histórico de operações simuladas, compare apenas o mesmo ativo e timeframe e procure condições recorrentes sem generalizar amostras pequenas."),
         ("Volume e Liquidez", "Avalie volume relativo, spread e profundidade; diferencie livro exibido de fluxo executado. Informe horário do livro e compare bid/ask depth com os demais dados disponíveis; não chame de liquidez alta apenas pelo spread e não infira slippage sem tamanho de ordem e estimativa de impacto."),
-        ("Gestão de Risco", "Identifique riscos, dados faltantes, cenários de invalidação e por que não há tamanho de posição responsável. Não infira slippage para ordem moderada sem tamanho, profundidade por faixa de preço e cálculo de impacto."),
+        ("Gestão de Risco", "Identifique riscos, dados faltantes, cenários de invalidação e por que não há tamanho de posição responsável. Não infira slippage para ordem moderada sem tamanho, profundidade por faixa de preço e cálculo de impacto. Use resultados históricos líquidos de custos apenas como revisão retrospectiva, nunca como garantia."),
     ]
-    # Free-tier providers commonly enforce request-per-minute limits. Serialize
-    # calls instead of launching five simultaneous requests; pause briefly between
-    # requests to avoid a burst. A 429 remains an explicit unavailable result.
     first = []
-    for index, (role, task) in enumerate(tasks):
-        if index:
+    first_stage_started = time.monotonic()
+    # Two requests at most, globally, to reduce wall time without creating an
+    # uncontrolled burst against the free provider quota. Dependencies remain
+    # sequential: skeptic reviews first-stage output; synthesis reviews both.
+    for offset in range(0, len(tasks), MAX_AGENT_CONCURRENCY):
+        batch = tasks[offset:offset + MAX_AGENT_CONCURRENCY]
+        with ThreadPoolExecutor(max_workers=MAX_AGENT_CONCURRENCY) as executor:
+            futures = [
+                executor.submit(_call_agent_timed, role, task, snapshot)
+                for role, task in batch
+            ]
+            first.extend(future.result() for future in futures)
+        if offset + MAX_AGENT_CONCURRENCY < len(tasks):
             time.sleep(1.5)
-        first.append(_call_agent(role, task, snapshot))
+    first_stage_ms = round((time.monotonic() - first_stage_started) * 1000)
+
     time.sleep(1.5)
-    skeptic = _call_agent(
+    skeptic_started = time.monotonic()
+    skeptic = _call_agent_timed(
         "Revisor Cético",
-        "Faça auditoria adversarial das análises anteriores: confronte afirmações com o snapshot, procure erros de unidade/cálculo/tempo, contradições e causalidade inventada. Verifique spread em bps, timestamps, diferença candle/livro, slippage, suporte/resistência e RSI. Liste o que está errado ou não comprovado; não apenas resuma.",
+        "Faça auditoria adversarial das análises anteriores: confronte afirmações com o snapshot, procure erros de unidade/cálculo/tempo, contradições e causalidade inventada. Verifique spread em bps, timestamps, diferença candle/livro, slippage, suporte/resistência e RSI. Se houver histórico de operações simuladas do mesmo ativo/timeframe, identifique vieses ou erros recorrentes sem transformar amostra pequena em regra. Liste o que está errado ou não comprovado; não apenas resuma.",
         snapshot,
         first,
     )
+    skeptic_ms = round((time.monotonic() - skeptic_started) * 1000)
+
     time.sleep(1.5)
-    synthesis = _call_agent(
+    synthesis_started = time.monotonic()
+    synthesis = _call_agent_timed(
         "Síntese e Relatórios",
-        "Consolide somente o que foi sustentado. Separe convergências, divergências, limitações, agentes indisponíveis e próximos testes. Não transforme hipótese em fato, não invente valores e não produza sinal operacional.",
+        "Consolide somente o que foi sustentado. Separe convergências, divergências, limitações, agentes indisponíveis e próximos testes. Considere o histórico de operações simuladas apenas quando houver amostra comparável; destaque tamanho da amostra e custos. Não transforme hipótese em fato, não invente valores e não produza sinal operacional.",
         snapshot,
         first + [skeptic],
     )
+    synthesis_ms = round((time.monotonic() - synthesis_started) * 1000)
     roles = first + [skeptic, synthesis]
     return {
         "workflow": "independent_llm_multi_agent_review_v1",
@@ -339,6 +373,13 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "roles": roles,
         "completed": sum(x["status"] == "concluído" for x in roles),
         "total": len(roles),
+        "performance": {
+            "max_concurrency": MAX_AGENT_CONCURRENCY,
+            "first_stage_ms": first_stage_ms,
+            "skeptic_ms": skeptic_ms,
+            "synthesis_ms": synthesis_ms,
+            "total_elapsed_ms": round((time.monotonic() - started_total) * 1000),
+        },
         "decision": {
             "stance": "sem_sinal_operacional",
             "probability": None,
@@ -347,6 +388,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         "limitations": [
             "Os agentes são chamadas independentes ao mesmo provedor/modelo; não são sete especialistas humanos nem modelos estatisticamente independentes.",
+            "O histórico de paper trades é retrospectivo e dependente de amostra; não atualiza automaticamente regras nem comprova vantagem estatística.",
             "Modelos podem errar ou inventar; valide cada evidência com as fontes originais.",
             "A disponibilidade e a cota gratuita dependem da conta e podem mudar.",
             "Nenhum agente possui ferramentas para enviar ordens ou alterar configurações.",
