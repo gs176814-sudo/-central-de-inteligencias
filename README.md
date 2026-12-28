@@ -17,6 +17,7 @@ Funcionalidades já implementadas no código:
 - Dados públicos da Binance Spot: candles, indicadores técnicos descritivos, níveis recentes e livro de ofertas quando disponível.
 - Relatório determinístico com sete papéis de análise, incluindo revisão cética.
 - Contexto macroeconômico brasileiro via séries públicas do Banco Central do Brasil e notícias de bancos centrais (Federal Reserve e BCE).
+- Calendário econômico oficial: reuniões e decisões do Copom e FOMC, além das divulgações do BLS via ICS; horários com fuso de origem e conversão para Brasília, com impacto heurístico explicitamente identificado.
 - Equipe opcional de sete papéis com chamadas LLM via Groq, se GROQ_API_KEY estiver configurada. Os papéis usam o mesmo provedor/modelo configurado; não são sete modelos independentes.
 - Backtest histórico SMA20/SMA50 long-only, com taxas, slippage, curva de patrimônio, drawdown e comparação buy-and-hold.
 - Paper trading Spot long-only persistente, sem envio de ordens à corretora.
@@ -27,6 +28,7 @@ Funcionalidades já implementadas no código:
 - **Persistência em uso real (verificação de 27/12/2026):** o Neon production está acessível e contém 9 registros em `public.records` (7 agentes e 2 projetos), revisão do snapshot = 1, além de 1 evento de auditoria. O deploy ativo consulta o banco no endpoint `/health`. A sincronização da instalação atual do navegador ainda precisa de confirmação autenticada, comparando os nove registros locais com o snapshot remoto. A contagem no banco, isoladamente, não prova que os dados locais deste aparelho são idênticos.
 - A conexão de conta Binance depende de chaves configuradas pelo usuário e de permissões efetivamente somente leitura. O conector não envia ordens.
 - A disponibilidade e a qualidade das fontes externas podem variar; falhas de notícias, macro ou livro de ofertas devem ser tratadas como dados ausentes, não como sinal de mercado.
+- O calendário cobre Copom, FOMC e BLS, não todos os eventos globais; datas futuras do FOMC são provisórias, e as categorias de impacto são heurísticas editoriais da Central, não previsões de volatilidade.
 - O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
 - O ciclo de aprendizado registra e mede hipóteses históricas; não treina automaticamente um modelo preditivo nem altera regras de operação.
 - As sete funções LLM são análises consultivas. Não possuem acesso a corretoras, contas privadas ou ferramentas de execução.
