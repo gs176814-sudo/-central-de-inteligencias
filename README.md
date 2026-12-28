@@ -20,6 +20,7 @@ Funcionalidades já implementadas no código:
 - Calendário econômico oficial: reuniões e decisões do Copom e FOMC, além das divulgações do BLS via ICS; horários com fuso de origem e conversão para Brasília, com impacto heurístico explicitamente identificado.
 - Equipe hierárquica de sete papéis LLM em dois grupos de três, seguida obrigatoriamente pelo Gerente-Geral; roteamento por função para Gemini, Groq, SambaNova e OpenRouter Free, conforme chaves e disponibilidade configuradas.
 - Validador determinístico independente recalcula SMA20, SMA50, RSI14, suporte/resistência, volume relativo, spread, profundidade e atualidade das fontes. Revisor Cético e Síntese usam gates estruturados; qualquer falha, inconclusão ou divergência bloqueia proposta e força `sem_entrada`.
+- Gemini usa `gemini-3.5-flash-lite` por padrão; o modelo antigo `gemini-2.5-flash` foi descontinuado em 1º de dezembro de 2026. Falhas HTTP 401/402/403/404 e erros transitórios elegíveis acionam o fallback OpenRouter Free, sem ativar cobrança.
 - Backtest histórico SMA20/SMA50 long-only, com taxas, slippage, curva de patrimônio, drawdown e comparação buy-and-hold.
 - Paper trading Spot long-only persistente, sem envio de ordens à corretora.
 - Conector opcional de conta Binance Spot para leitura de saldos, por chave privada configurada somente no servidor e com permissão de leitura.

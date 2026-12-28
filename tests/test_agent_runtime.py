@@ -280,20 +280,35 @@ class AgentRuntimeTests(unittest.TestCase):
                     _wait_for_provider_slot(1000)
         sleep_mock.assert_called_once_with(8.0)
 
-    def test_primary_auth_failure_uses_configured_openrouter_free_fallback(self):
+    def test_primary_auth_or_payment_failure_uses_openrouter_free_fallback(self):
         with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-openrouter"}):
-            with patch("central.agent_runtime.call_compatible", return_value={
-                "agent": "Gerente-Geral", "status": "concluído",
-                "provider": "OpenRouter (fallback)", "model": "openrouter/free",
-                "finding": "sem_entrada",
-            }) as fallback:
-                result = _fallback_if_transient({
-                    "agent": "Gerente-Geral", "status": "indisponível",
-                    "finding": "HTTP 401", "retryable": False, "fallback_eligible": True,
-                }, b"{}", "Gerente-Geral", "groq", "openai/gpt-oss-20b")
-        self.assertEqual(result["status"], "concluído")
-        self.assertEqual(result["provider"], "OpenRouter (fallback)")
-        fallback.assert_called_once()
+            for code in (401, 402, 403, 404):
+                with self.subTest(http_status=code):
+                    with patch("central.agent_runtime.call_compatible", return_value={
+                        "agent": "Gestão de Risco", "status": "concluído",
+                        "provider": "OpenRouter (fallback)", "model": "openrouter/free",
+                        "finding": "sem_entrada",
+                    }) as fallback:
+                        result = _fallback_if_transient({
+                            "agent": "Gestão de Risco", "status": "indisponível",
+                            "finding": f"HTTP {code}", "retryable": False, "fallback_eligible": True,
+                        }, b"{}", "Gestão de Risco", "sambanova", "Meta-Llama-3.3-70B-Instruct")
+                    self.assertEqual(result["status"], "concluído")
+                    self.assertEqual(result["provider"], "OpenRouter (fallback)")
+                    fallback.assert_called_once()
+
+    @patch("central.ai_providers.urlopen")
+    def test_sambanova_payment_required_is_openrouter_fallback_eligible(self, mocked):
+        from central.ai_providers import call_compatible
+        mocked.side_effect = HTTPError("https://api.sambanova.ai/v1/chat/completions", 402, "Payment Required", {}, None)
+        with patch.dict(os.environ, {"SAMBANOVA_API_KEY": "test-sambanova"}):
+            result = call_compatible("sambanova", json.dumps({"messages": [{"role": "user", "content": "OK"}]}).encode(), "Gestão de Risco", "Meta-Llama-3.3-70B-Instruct")
+        self.assertEqual(result["status"], "indisponível")
+        self.assertTrue(result["fallback_eligible"])
+
+    def test_gemini_default_uses_current_flash_lite_model(self):
+        from central.ai_providers import PROVIDERS
+        self.assertEqual(PROVIDERS["gemini"]["default_model"], "gemini-3.5-flash-lite")
 
     def test_trade_plan_requires_independent_validation_and_all_review_gates(self):
         snapshot = self._fresh_snapshot()
