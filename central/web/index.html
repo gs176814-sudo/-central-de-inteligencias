@@ -814,21 +814,40 @@ function renderCandidates(items){
 }
 async function scan(){
  if($('guidedPlatform').value!=='binance'){status.textContent='O radar multiactivo está disponível nesta etapa somente para Binance Spot.';return;}
- status.textContent='Consultando dados públicos de '+symbols.length+' pares. Nenhum agente será chamado nesta triagem inicial.';
+ status.textContent='Consultando dados públicos de '+symbols.length+' pares em lotes controlados. Nenhum agente será chamado nesta triagem inicial.';
  results.replaceChildren();$('guidedScan').disabled=true;
  try{
   const interval=$('guidedInterval').value==='best'?'1h':$('guidedInterval').value;
-  const settled=await Promise.allSettled(symbols.map(async symbol=>{
-   const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}));
-   return {symbol:d.symbol,price:Number(d.price),bias:d.bias,rsi:Number(d.indicators?.rsi14),volume:Number(d.indicators?.volume_vs_avg20),sma20:Number(d.indicators?.sma20),sma50:Number(d.indicators?.sma50)};
-  }));
-  const found=settled.filter(x=>x.status==='fulfilled').map(x=>x.value).filter(x=>Number.isFinite(x.price)&&x.price>0);
-  found.sort((a,b)=>(Number.isFinite(b.volume)?b.volume:0)-(Number.isFinite(a.volume)?a.volume:0));
+  const settled=[];
+  // Limit concurrency to reduce bursts against the public market-data endpoint.
+  for(let offset=0;offset<symbols.length;offset+=2){
+   const batch=await Promise.allSettled(symbols.slice(offset,offset+2).map(async symbol=>{
+    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}));
+    const price=Number(d.price);
+    if(!Number.isFinite(price)||price<=0)throw Error('Resposta sem preço válido.');
+    return {symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,sma20:Number.isFinite(Number(d.indicators?.sma20))?Number(d.indicators.sma20):null,sma50:Number.isFinite(Number(d.indicators?.sma50))?Number(d.indicators.sma50):null};
+   }));
+   settled.push(...batch);
+  }
+  const found=settled.filter(x=>x.status==='fulfilled').map(x=>x.value);
+  found.sort((a,b)=>(b.volume??-1)-(a.volume??-1));
+  const failed=settled.map((x,i)=>x.status==='rejected'?{symbol:symbols[i],reason:String(x.reason?.message||x.reason||'Falha desconhecida')}:null).filter(Boolean);
+  if(!found.length){
+   const reasons=failed.slice(0,4).map(x=>x.symbol+': '+x.reason).join(' • ');
+   results.append(card('Coleta de dados indisponível','Nenhum dos '+symbols.length+' ativos retornou dados válidos. '+(reasons||'A fonte não retornou detalhes do erro.')+' Não é possível concluir que não existam oportunidades.'));
+   status.textContent='RADAR INDISPONÍVEL — 0/'+symbols.length+' ativos consultados com sucesso. Verifique os motivos exibidos; não avance com uma seleção presumida.';
+   return;
+  }
   renderCandidates(found);
-  const failures=settled.length-found.length;
-  status.textContent='Triagem concluída: '+found.length+' pares com dados; '+failures+' indisponíveis. Ordenação por volume relativo, sem probabilidade ou promessa de entrada. Selecione um ativo para a revisão completa.';
- }catch(e){status.textContent=e.message;}
- finally{$('guidedScan').disabled=false;}
+  const failures=failed.length;
+  if(failures){
+   results.append(card('Ativos não consultados',failed.map(x=>x.symbol+': '+x.reason).join(' • ')));
+  }
+  status.textContent='Triagem concluída: '+found.length+'/'+symbols.length+' pares com dados válidos; '+failures+' indisponíveis. Ordenação por volume relativo, sem probabilidade ou promessa de entrada. Selecione um ativo para a revisão completa.';
+ }catch(e){
+  results.append(card('Falha no radar',String(e.message||e)));
+  status.textContent='A triagem foi interrompida por uma falha. Nenhum candidato será presumido.';
+ }finally{$('guidedScan').disabled=false;}
 }
 function timeframeScore(d){
  const p=Number(d.price),a=Number(d.indicators?.sma20),b=Number(d.indicators?.sma50),r=Number(d.indicators?.rsi14),v=Number(d.indicators?.volume_vs_avg20);
