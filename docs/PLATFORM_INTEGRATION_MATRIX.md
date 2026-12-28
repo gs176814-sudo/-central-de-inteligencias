@@ -75,9 +75,6 @@ Fontes oficiais:
 
 ## Quotex
 
-A documentação oficial consultada contém restrições explícitas:
-- As Regras de Operações de Negociação, seção 2.5.2, proíbem mecanismos automatizados, algoritmos e softwares especializados que permitam reali## Quotex
-
 As regras oficiais consultadas restringem mecanismos automatizados que realizem operações sem participação direta do cliente. O contrato também declara que o servidor da própria Quotex é a fonte de referência para suas cotações.
 
 **Alternativa implementada:** importação manual de CSV exportado pelo CEO a partir da própria plataforma, para análise externa e decisão manual. Não implementamos bot de execução, automação de cliques, scraping do terminal, login programático ou integração de ordens.
