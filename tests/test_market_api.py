@@ -214,6 +214,31 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(listed.json()["items"][0]["decision"]["entry"], 101.0)
         build_review.assert_called_once_with("BTCUSDT", "1h", 100)
 
+    @patch("central.server.evaluate_market_forecast")
+    def test_forecast_evaluation_route_updates_only_the_journal(self, evaluate):
+        from central.server import configured_store
+        data = {
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "observed_at": "2026-12-27T12:00:00+00:00", "reference_price": 100.0,
+            "decision_status": "sem_entrada", "evaluation_status": "pending",
+            "decision": {"direction": None},
+            "evaluation": {"1h": {"status": "pending"}},
+        }
+        created = configured_store().create_market_forecast(data)
+        evaluated = {**data, "evaluation_status": "completed",
+                     "evaluation": {"1h": {"status": "evaluated", "return_pct": 1.0}}}
+        evaluate.return_value = evaluated
+        response = self.client.post("/api/market/forecasts/evaluate?limit=20", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["updated"], 1)
+        listed = self.client.get("/api/market/forecasts?limit=20", headers=self.headers)
+        self.assertEqual(listed.json()["items"][0]["evaluation_status"], "completed")
+        self.assertEqual(listed.json()["items"][0]["id"], created["id"])
+
+    def test_forecast_evaluation_route_requires_ceo_authentication(self):
+        response = self.client.post("/api/market/forecasts/evaluate")
+        self.assertEqual(response.status_code, 401)
+
     def test_market_forecast_history_requires_ceo_authentication(self):
         response = self.client.get("/api/market/forecasts")
         self.assertEqual(response.status_code, 401)
