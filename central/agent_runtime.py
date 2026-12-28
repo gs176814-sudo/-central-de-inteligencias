@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -20,22 +21,69 @@ GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 MAX_USER_CONTENT_BYTES = 8_000
 MAX_REQUEST_BYTES = 16_000
-MAX_AGENT_CONCURRENCY = 2
+MAX_AGENT_CONCURRENCY = 1
 PROVIDER_CALL_LIMIT = BoundedSemaphore(MAX_AGENT_CONCURRENCY)
 # Conservative ceiling of roughly 9.8 request starts/minute; actual quotas are account-specific.
 MIN_PROVIDER_REQUEST_INTERVAL_SECONDS = 6.1
 _PROVIDER_RATE_LOCK = Lock()
 _LAST_PROVIDER_REQUEST_AT = 0.0
+_PROVIDER_TOKENS_REMAINING: float | None = None
+_PROVIDER_TOKENS_RESET_AT: float | None = None
 
 
-def _wait_for_provider_slot() -> None:
-    global _LAST_PROVIDER_REQUEST_AT
+def _duration_seconds(value: Any) -> float | None:
+    if value is None:
+        return None
+    parts = re.findall(r"(\\d+(?:\\.\\d+)?)(ms|s|m|h)", str(value).strip())
+    if not parts:
+        return None
+    factors = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
+    return sum(float(amount) * factors[unit] for amount, unit in parts)
+
+
+def _update_provider_quota(headers: Any) -> None:
+    global _PROVIDER_TOKENS_REMAINING, _PROVIDER_TOKENS_RESET_AT
+    limits = _provider_rate_limit_headers(headers)
+    try:
+        remaining = float(limits["x-ratelimit-remaining-tokens"])
+    except (KeyError, TypeError, ValueError):
+        remaining = None
+    reset = _duration_seconds(limits.get("x-ratelimit-reset-tokens"))
     with _PROVIDER_RATE_LOCK:
-        now = time.monotonic()
-        delay = MIN_PROVIDER_REQUEST_INTERVAL_SECONDS - (now - _LAST_PROVIDER_REQUEST_AT)
-        if delay > 0:
+        if remaining is not None:
+            _PROVIDER_TOKENS_REMAINING = max(0.0, remaining)
+        if reset is not None:
+            _PROVIDER_TOKENS_RESET_AT = time.monotonic() + max(0.0, reset)
+
+
+def _wait_for_provider_slot(estimated_tokens: int = 0) -> None:
+    global _LAST_PROVIDER_REQUEST_AT, _PROVIDER_TOKENS_REMAINING, _PROVIDER_TOKENS_RESET_AT
+    with _PROVIDER_RATE_LOCK:
+        while True:
+            now = time.monotonic()
+            if _PROVIDER_TOKENS_RESET_AT is not None and now >= _PROVIDER_TOKENS_RESET_AT:
+                _PROVIDER_TOKENS_REMAINING = None
+                _PROVIDER_TOKENS_RESET_AT = None
+            rpm_delay = max(0.0, MIN_PROVIDER_REQUEST_INTERVAL_SECONDS - (now - _LAST_PROVIDER_REQUEST_AT))
+            token_delay = 0.0
+            if (_PROVIDER_TOKENS_REMAINING is not None
+                    and _PROVIDER_TOKENS_REMAINING < estimated_tokens):
+                token_delay = (
+                    max(0.0, _PROVIDER_TOKENS_RESET_AT - now)
+                    if _PROVIDER_TOKENS_RESET_AT is not None else 60.0
+                )
+            delay = max(rpm_delay, token_delay)
+            if delay <= 0:
+                break
             time.sleep(delay)
         _LAST_PROVIDER_REQUEST_AT = time.monotonic()
+        if _PROVIDER_TOKENS_REMAINING is not None:
+            _PROVIDER_TOKENS_REMAINING = max(0.0, _PROVIDER_TOKENS_REMAINING - estimated_tokens)
+
+
+def _estimate_request_tokens(payload: bytes) -> int:
+    # Prompt bytes/4 plus a conservative output allowance; provider headers correct the estimate.
+    return max(350, len(payload) // 4 + 350)
 
 
 def _retry_after_seconds(value: Any) -> float | None:
@@ -293,7 +341,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         "Compare timestamps e preços de referência; sinalize divergências e não misture candle fechado com livro atual. "
         "Para spread, copie o campo spread_bps exatamente e confira com (best_ask - best_bid) / mid_price * 10000; bps não é percentual nem fração decimal. "
         "Não substitua spread_bps por spread absoluto, spread percentual ou outro campo. Se os números não fecharem, declare divergência e mostre os operandos. "
-        "Para RSI, informe que o método é média simples dos últimos 14 retornos (não Wilder) e use os vetores de ganhos/perdas fornecidos; não invente método ou valores. "
+        "Para RSI14, informe que o método é suavização de Wilder: seed pela média simples dos primeiros 14 retornos e depois RMA recursiva (média anterior * 13 + ganho/perda atual) / 14; use a auditoria completa fornecida e não invente método ou valores. "
         "A diferença temporal do livro é candle-close-to-local-receipt, não timestamp de evento fornecido pela exchange. "
         "Dados macro futuros ou posteriores à observação do mercado são inválidos; notícias de bancos centrais não são catalisadores de cripto sem canal causal demonstrado. "
         "Limite a resposta a 180 palavras."
@@ -316,18 +364,26 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
     for attempt in range(3):
         try:
             with PROVIDER_CALL_LIMIT:
-                _wait_for_provider_slot()
+                _wait_for_provider_slot(_estimate_request_tokens(payload))
                 with urlopen(request, timeout=25) as response:
-                    rate_limits = _provider_rate_limit_headers(getattr(response, "headers", None))
+                    response_headers = getattr(response, "headers", None)
+                    rate_limits = _provider_rate_limit_headers(response_headers)
+                    _update_provider_quota(response_headers)
                     data = json.loads(response.read().decode("utf-8"))
             finding = _extract_response_text(data)
+            usage = data.get("usage") if isinstance(data, dict) else {}
+            token_usage = {
+                key: usage.get(key) for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                if isinstance(usage, dict) and isinstance(usage.get(key), int)
+            }
             return {"agent": role, "status": "concluído", "model": model,
-                    "finding": finding, "rate_limits": rate_limits}
+                    "finding": finding, "rate_limits": rate_limits, "token_usage": token_usage}
         except HTTPError as exc:
             if exc.code == 413:
                 detail = "A Groq recusou o tamanho da requisição (HTTP 413), mesmo após compactação. A análise não foi concluída."
             elif exc.code == 429:
                 rate_limits = _provider_rate_limit_headers(exc.headers)
+                _update_provider_quota(exc.headers)
                 retry_after = _retry_after_seconds(
                     exc.headers.get("Retry-After") if exc.headers is not None else None
                 )
