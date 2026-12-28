@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from central.ai_providers import (
-    call_compatible, configured_provider_names, provider_status, resolve_provider,
+    call_compatible, configured_provider_names, provider_status, resolve_provider, provider_model,
 )
 
 
@@ -21,6 +21,14 @@ class AIProviderRegistryTests(unittest.TestCase):
             "OPENROUTER_API_KEY": "private-test-key",
         }, clear=True):
             self.assertEqual(resolve_provider("Gerente-Geral • Orquestrador"), "groq")
+
+    def test_risk_management_routes_to_gemini_when_configured(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
+            self.assertEqual(resolve_provider("Gestão de Risco"), "gemini")
+
+    def test_gemini_default_uses_current_free_tier_flash_lite(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
+            self.assertEqual(provider_model("gemini"), "gemini-3.5-flash-lite")
 
     def test_volume_and_liquidity_routes_to_gemini_when_configured(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
@@ -51,14 +59,14 @@ class AIProviderRegistryTests(unittest.TestCase):
         mocked.return_value = Response()
         secret = "private-test-key"
         payload = json.dumps({
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.5-flash-lite",
             "max_completion_tokens": 1200,
             "reasoning_effort": "low",
             "include_reasoning": False,
             "messages": [{"role": "user", "content": "Teste"}],
         }).encode("utf-8")
         with patch.dict(os.environ, {"GEMINI_API_KEY": secret}, clear=True):
-            result = call_compatible("gemini", payload, "Macro e Notícias", "gemini-2.5-flash")
+            result = call_compatible("gemini", payload, "Macro e Notícias", "gemini-3.5-flash-lite")
         self.assertEqual(result["status"], "concluído")
         self.assertEqual(result["provider"], "Google Gemini")
         self.assertNotIn(secret, json.dumps(result))
