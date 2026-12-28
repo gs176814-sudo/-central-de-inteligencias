@@ -97,6 +97,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(payload["decision"]["stance"], "sem_sinal_operacional")
         self.assertEqual(payload["decision"]["order_execution"], "disabled")
         self.assertEqual(payload["mode"], "rules_based_read_only")
+        self.assertIn("reference_time_gap_seconds", payload["snapshot"]["liquidity"])
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
