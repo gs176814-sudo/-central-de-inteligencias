@@ -60,6 +60,7 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(len(result), 60)
         self.assertTrue(all(int(row[6]) < now_ms for row in result))
         request = mocked_urlopen.call_args.args[0]
+        self.assertEqual(urlparse(request.full_url).hostname, "data-api.binance.vision")
         self.assertEqual(parse_qs(urlparse(request.full_url).query)["limit"], ["61"])
 
     @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
