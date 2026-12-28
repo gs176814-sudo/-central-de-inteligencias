@@ -10,7 +10,7 @@ from central.agent_runtime import (
     AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status, _call_agent,
     MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES, _extract_response_text,
     _validated_trade_plan, _duration_seconds, _wait_for_provider_slot, _update_provider_quota,
-    _fallback_if_transient,
+    _fallback_if_transient, _build_request_payload,
 )
 
 
@@ -34,6 +34,49 @@ class AgentRuntimeTests(unittest.TestCase):
                 result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
         self.assertEqual(result["status"], "concluído")
         self.assertNotIn("test-secret", json.dumps(result))
+
+    def test_manager_payload_compacts_raw_audit_vectors_but_keeps_gate_results(self):
+        checks = [{"name": f"check_{i}", "detail": "x" * 180, "status": "passed"}
+                  for i in range(17)]
+        snapshot = {
+            "symbol": "BTCUSDT", "market": "Binance Spot", "interval": "1h",
+            "observed_at": "2026-12-28T19:44:00Z", "price": 48463.52,
+            "indicators": {"sma20": 48512.8, "sma50": 49168.2, "rsi14": 42.08,
+                           "volume_vs_avg20": 0.5},
+            "calculation_audit": {
+                "candle_count": 100, "method": "Wilder",
+                "sma20_close_values": [float(i) for i in range(20)],
+                "sma50_close_values": [float(i) for i in range(50)],
+                "rsi14_changes": [float(i) for i in range(99)],
+                "volume_20_values": [float(i) for i in range(20)],
+            },
+            "independent_validation": {
+                "status": "passed", "checks_passed": 17, "checks_failed": 0,
+                "checks_inconclusive": 0, "checks": checks,
+            },
+            "reviewer_gate": {"status": "clear"},
+            "synthesis_gate": {"status": "clear"},
+            "official_news": {"available_sources": 5, "items": [
+                {"source": "Fed", "title": "N" * 500, "summary": "S" * 500}
+                for _ in range(4)
+            ]},
+        }
+        prior = [{"agent": f"Especialista {i}", "status": "concluído",
+                  "finding": "Conclusão fundamentada. " * 60} for i in range(6)]
+        payload = _build_request_payload(
+            "openai/gpt-oss-20b", "Gerente-Geral • Orquestrador",
+            "Consolide os seis pareceres.", snapshot, prior, "Instruções do gerente."
+        )
+        self.assertLessEqual(len(payload), MAX_REQUEST_BYTES)
+        body = json.loads(payload)
+        user = json.loads(body["messages"][1]["content"])
+        compact = user["snapshot_publico"]
+        self.assertEqual(compact["independent_validation"]["status"], "passed")
+        self.assertEqual(compact["reviewer_gate"]["status"], "clear")
+        self.assertEqual(compact["synthesis_gate"]["status"], "clear")
+        self.assertNotIn("sma50_close_values", compact["calculation_audit"])
+        self.assertNotIn("checks", compact["independent_validation"])
+        self.assertEqual(len(user["revisoes_anteriores"]), 6)
 
     @patch("central.agent_runtime.urlopen")
     def test_large_snapshot_is_compacted_below_request_limit(self, mocked):
