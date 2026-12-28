@@ -49,6 +49,25 @@ def review():
 
 
 class ForecastJournalTests(unittest.TestCase):
+    def test_persists_provider_fallback_and_independent_gate_metadata(self):
+        result = review()
+        result["roles"][0].update({
+            "provider": "Google Gemini", "model": "gemini-3.5-flash-lite",
+            "fallback_from": "Google Gemini", "fallback_reason": "HTTP 404",
+            "fallback_attempt": "OpenRouter Free",
+        })
+        result["independent_validation"] = {"status": "passed", "checks_passed": 10, "checks_failed": 0}
+        result["reviewer_gate"] = {"status": "clear"}
+        result["synthesis_gate"] = {"status": "clear"}
+        record = build_market_forecast(snapshot(), result)
+        role = record["roles"][0]
+        self.assertEqual(role["provider"], "Google Gemini")
+        self.assertEqual(role["model"], "gemini-3.5-flash-lite")
+        self.assertEqual(role["fallback_attempt"], "OpenRouter Free")
+        self.assertEqual(record["independent_validation"]["status"], "passed")
+        self.assertEqual(record["reviewer_gate"]["status"], "clear")
+        self.assertEqual(record["synthesis_gate"]["status"], "clear")
+
     def test_builds_complete_proposal_with_market_and_agent_audit(self):
         record = build_market_forecast(snapshot(), review())
         self.assertEqual(record["kind"], "market_forecast")
