@@ -106,7 +106,7 @@ class AgentRuntimeTests(unittest.TestCase):
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
-    def test_generates_seven_roles_with_bounded_concurrency_and_timings(self, mocked, sleep_mock):
+    def test_generates_two_groups_of_three_and_manager_gate(self, mocked, sleep_mock):
         active = 0
         max_active = 0
         lock = threading.Lock()
@@ -126,13 +126,19 @@ class AgentRuntimeTests(unittest.TestCase):
             result = generate_multi_agent_review({"symbol":"BTCUSDT"})
         self.assertEqual(result["total"], 7)
         self.assertEqual(len({x["agent"] for x in result["roles"]}), 7)
+        self.assertEqual([len(x["agents"]) for x in result["groups"]], [3, 3])
+        self.assertEqual(result["manager"]["agent"], "Gerente-Geral • Orquestrador")
+        self.assertEqual(result["roles"][-1]["agent"], "Gerente-Geral • Orquestrador")
         self.assertEqual(result["decision"]["order_execution"], "disabled")
+        self.assertEqual(result["decision"]["report_gate"], "Gerente-Geral obrigatório")
         self.assertEqual(mocked.call_count, 7)
         self.assertEqual(max_active, 2)
         self.assertEqual(result["performance"]["max_concurrency"], 2)
         self.assertIn("total_elapsed_ms", result["performance"])
         self.assertTrue(all(isinstance(x["latency_ms"], int) for x in result["roles"]))
-        self.assertGreaterEqual(sleep_mock.call_count, 3)
+        self.assertGreaterEqual(sleep_mock.call_count, 2)
+        self.assertEqual([x["group"] for x in result["roles"][:3]], ["Grupo 1 • Inteligência de mercado"] * 3)
+        self.assertEqual([x["group"] for x in result["roles"][3:6]], ["Grupo 2 • Validação e controle"] * 3)
 
     def test_extracts_text_from_openai_compatible_content_parts(self):
         self.assertEqual(
