@@ -28,14 +28,14 @@ Funcionalidades já implementadas no código:
 
 ## O que ainda não está validado ou implementado
 
-- **Persistência em uso real (verificação de 27/12/2026):** o Neon production está acessível e contém 9 registros em `public.records` (7 agentes e 2 projetos), revisão do snapshot = 1, além de 1 evento de auditoria. O deploy ativo consulta o banco no endpoint `/health`. A sincronização da instalação atual do navegador ainda precisa de confirmação autenticada, comparando os nove registros locais com o snapshot remoto. A contagem no banco, isoladamente, não prova que os dados locais deste aparelho são idênticos.
+- **Persistência em produção:** conexão PostgreSQL/Neon confirmada em 28/12/2026. O banco contém os registros-base do painel e o diário `public.market_forecasts`. Uma execução real de BTCUSDT/1h foi persistida com os sete papéis concluídos, validação independente aprovada (17 verificações, zero falhas), revisor e síntese liberados. A sincronização do snapshot local do navegador continua sendo uma verificação separada e não deve ser presumida apenas pela existência dos forecasts.
 - A conexão de conta Binance depende de chaves configuradas pelo usuário e de permissões efetivamente somente leitura. O conector não envia ordens.
 - A disponibilidade e a qualidade das fontes externas podem variar; falhas de notícias, macro ou livro de ofertas devem ser tratadas como dados ausentes, não como sinal de mercado.
 - O calendário cobre Copom, FOMC e BLS, não todos os eventos globais; datas futuras do FOMC são provisórias, e as categorias de impacto são heurísticas editoriais da Central, não previsões de volatilidade.
 - O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
 - O ciclo de aprendizado registra e mede hipóteses históricas; não treina automaticamente um modelo preditivo nem altera regras de operação.
 - As sete funções LLM são análises consultivas. Não possuem acesso a corretoras, contas privadas ou ferramentas de execução.
-- **Execução LLM em produção:** o fluxo hierárquico, os gates independentes e o fallback OpenRouter Free estão publicados, mas a execução autenticada completa dos sete papéis e a persistência do forecast no Neon ainda exigem validação pelo CEO no painel.
+- **Execução LLM em produção:** validada em 28/12/2026 após correção de compactação do payload do Gerente-Geral. O ciclo concluiu 7/7 papéis e gravou o forecast no Neon. A validação comprova funcionamento do fluxo, não acurácia preditiva nem rentabilidade.
 - Integrações operacionais com MetaTrader, IQ Option, Quotex, margem, futuros e opções ainda não estão validadas.
 - Não existe execução de ordens financeiras.
 
@@ -75,17 +75,7 @@ O serviço web usa Dockerfile.central e requirements-central.txt. Os testes auto
 
 ```bash
 python -m pip install -r requirements-central.txt "httpx>=0.27.0"
-python -m unittest discover -s tests -p "test_central_*.py" -v
-python -m unittest discover -s tests -p "test_market_intelligence.py" -v
-python -m unittest discover -s tests -p "test_analysis_workflow.py" -v
-python -m unittest discover -s tests -p "test_order_book.py" -v
-python -m unittest discover -s tests -p "test_learning_engine.py" -v
-python -m unittest discover -s tests -p "test_macro_intelligence.py" -v
-python -m unittest discover -s tests -p "test_backtesting.py" -v
-python -m unittest discover -s tests -p "test_global_news.py" -v
-python -m unittest discover -s tests -p "test_paper_trading.py" -v
-python -m unittest discover -s tests -p "test_agent_runtime.py" -v
-python -m unittest discover -s tests -p "test_binance_account.py" -v
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 ## Restrições do projeto
