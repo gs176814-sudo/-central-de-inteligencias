@@ -35,10 +35,30 @@ class BinanceAccountTests(unittest.TestCase):
     @patch("central.binance_account.urlopen")
     def test_rejects_exchange_auth_failure(self, mocked):
         from urllib.error import HTTPError
-        mocked.side_effect=HTTPError("https://api.binance.com",401,"unauthorized",{},None)
+        mocked.side_effect=HTTPError("https://api-gcp.binance.com",401,"unauthorized",{},None)
         with patch.dict(os.environ, {"BINANCE_API_KEY":"key","BINANCE_API_SECRET":"secret"}):
-            with self.assertRaises(BinanceAccountUnavailable):
+            with self.assertRaises(BinanceAccountUnavailable) as raised:
                 fetch_spot_account()
+        self.assertIn("HTTP 401", str(raised.exception))
+
+    @patch("central.binance_account.urlopen")
+    def test_451_exposes_sanitized_exchange_reason(self, mocked):
+        from urllib.error import HTTPError
+        from io import BytesIO
+        body = json.dumps({
+            "code": 0,
+            "msg": "Service unavailable from a restricted location"
+        }).encode()
+        mocked.side_effect=HTTPError(
+            "https://api-gcp.binance.com",451,"Unavailable For Legal Reasons",{},
+            BytesIO(body)
+        )
+        with patch.dict(os.environ, {"BINANCE_API_KEY":"key","BINANCE_API_SECRET":"secret"}):
+            with self.assertRaises(BinanceAccountUnavailable) as raised:
+                fetch_spot_account()
+        self.assertIn("HTTP 451", str(raised.exception))
+        self.assertIn("restricted location", str(raised.exception))
+        self.assertNotIn("signature", str(raised.exception))
 
 
 if __name__ == "__main__":
