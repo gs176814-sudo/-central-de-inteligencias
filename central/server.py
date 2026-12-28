@@ -31,6 +31,7 @@ from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_
 from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
+from central.economic_calendar import fetch_economic_calendar
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -943,6 +944,18 @@ def run_multi_agent_market_review(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/market/calendar")
+def economic_calendar(
+    days: int = Query(default=90, ge=1, le=365),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Return official BCB/Fed policy dates and the official BLS release calendar."""
+    try:
+        return fetch_economic_calendar(days=days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/market/news")
