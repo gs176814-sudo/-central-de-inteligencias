@@ -119,6 +119,38 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         self.assertEqual(analysis.json()["liquidity_status"], "unavailable")
         self.assertIn("CSV-reported", analysis.json()["volume_source"])
 
+    def test_manual_csv_forecast_is_evaluated_from_same_venue_candles(self):
+        payload = manual_csv_payload(close_override=1.1030)
+        imported = self.client.post(
+            "/api/market/import/csv", json=payload, headers=self.headers
+        )
+        self.assertEqual(imported.status_code, 200)
+        now = datetime.now(timezone.utc)
+        hour_floor = int(now.timestamp()) // 3600 * 3600
+        anchor_open = hour_floor - 3 * 3600
+        anchor_close = datetime.fromtimestamp(
+            (anchor_open + 3600) - 0.001, timezone.utc
+        ).isoformat()
+        forecast = {
+            "kind": "market_forecast", "symbol": "EURUSD_OTC",
+            "market": "Manual feed (Quotex)", "source": "Manual CSV: Quotex",
+            "interval": "1h", "observed_at": anchor_close,
+            "last_candle_close_time": anchor_close, "reference_price": 1.1,
+            "decision_status": "proposta", "decision": {"direction": "long"},
+            "evaluation_status": "pending",
+            "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
+        }
+        configured_store().create_market_forecast(forecast)
+        response = self.client.post(
+            "/api/market/forecasts/evaluate?limit=3", headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["updated"], 1)
+        listed = self.client.get("/api/market/forecasts?limit=20", headers=self.headers)
+        evaluation = listed.json()["items"][0]["evaluation"]["1h"]
+        self.assertEqual(evaluation["status"], "evaluated")
+        self.assertEqual(evaluation["source"], "Manual CSV closed candle (Quotex)")
+
     def test_manual_csv_import_rejects_stale_data_and_bad_auth(self):
         payload = manual_csv_payload()
         lines = payload["csv_text"].splitlines()
