@@ -358,7 +358,7 @@ def _extract_response_text(data: Any) -> str:
 
 def _fallback_if_transient(result: dict, payload: bytes, role: str,
                            primary_provider: str, primary_model: str) -> dict:
-    """Use OpenRouter's free router only for transient primary-provider failures."""
+    """Use OpenRouter Free after transient or recoverable auth/model failures."""
     retryable = bool(result.pop("retryable", False))
     fallback_eligible = bool(result.pop("fallback_eligible", retryable))
     if (result.get("status") == "concluído" or not fallback_eligible
@@ -367,9 +367,10 @@ def _fallback_if_transient(result: dict, payload: bytes, role: str,
         return result
     fallback = call_compatible("openrouter", payload, role, "openrouter/free")
     fallback.pop("retryable", None)
+    fallback.pop("fallback_eligible", None)
     if fallback.get("status") == "concluído":
         fallback["fallback_from"] = PROVIDERS[primary_provider]["label"]
-        fallback["fallback_reason"] = "Falha transitória no provedor principal; roteado para OpenRouter Free."
+        fallback["fallback_reason"] = "Falha no provedor principal; roteado para OpenRouter Free."
         return fallback
     result["fallback_attempt"] = (
         "OpenRouter Free também indisponível: " + str(fallback.get("finding", "falha não especificada"))[:180]
