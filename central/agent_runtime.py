@@ -350,6 +350,26 @@ def _extract_response_text(data: Any) -> str:
     return result
 
 
+def _fallback_if_transient(result: dict, payload: bytes, role: str,
+                           primary_provider: str, primary_model: str) -> dict:
+    """Use OpenRouter's free router only for transient primary-provider failures."""
+    retryable = bool(result.pop("retryable", False))
+    if (result.get("status") == "concluído" or not retryable
+            or primary_provider == "openrouter"
+            or not os.getenv("OPENROUTER_API_KEY", "").strip()):
+        return result
+    fallback = call_compatible("openrouter", payload, role, "openrouter/free")
+    fallback.pop("retryable", None)
+    if fallback.get("status") == "concluído":
+        fallback["fallback_from"] = PROVIDERS[primary_provider]["label"]
+        fallback["fallback_reason"] = "Falha transitória no provedor principal; roteado para OpenRouter Free."
+        return fallback
+    result["fallback_attempt"] = (
+        "OpenRouter Free também indisponível: " + str(fallback.get("finding", "falha não especificada"))[:180]
+    )
+    return result
+
+
 def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict] | None = None) -> dict:
     provider = resolve_provider(role)
     if provider is None:
@@ -382,7 +402,8 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         return {"agent": role, "status": "indisponível", "model": model,
                 "finding": str(exc)}
     if provider != "groq":
-        return call_compatible(provider, payload, role, model)
+        result = call_compatible(provider, payload, role, model)
+        return _fallback_if_transient(result, payload, role, provider, model)
     if not api_key:
         return {"agent": role, "status": "indisponível", "model": model,
                 "finding": "GROQ_API_KEY não configurada no servidor."}
@@ -400,8 +421,10 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         try:
             with PROVIDER_CALL_LIMIT:
                 if not _wait_for_provider_slot(_estimate_request_tokens(payload)):
-                    return {"agent": role, "status": "indisponível", "model": model,
-                            "finding": "Cota diária de requisições do provedor esgotada; análise interrompida sem proposta."}
+                    result = {"agent": role, "status": "indisponível", "model": model,
+                              "finding": "Cota diária de requisições do provedor esgotada; análise interrompida sem proposta.",
+                              "retryable": True}
+                    return _fallback_if_transient(result, payload, role, provider, model)
                 with urlopen(request, timeout=25) as response:
                     response_headers = getattr(response, "headers", None)
                     rate_limits = _provider_rate_limit_headers(response_headers)
@@ -433,13 +456,16 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
             result = {"agent": role, "status": "indisponível", "model": model, "finding": detail}
             if exc.code == 429:
                 result["rate_limits"] = rate_limits
-            return result
+            result["retryable"] = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
+            return _fallback_if_transient(result, payload, role, provider, model)
         except json.JSONDecodeError:
             return {"agent": role, "status": "indisponível", "model": model,
                     "finding": "O provedor retornou conteúdo que não pôde ser interpretado como JSON; nenhuma conclusão foi gerada."}
         except (URLError, TimeoutError, OSError) as exc:
-            return {"agent": role, "status": "indisponível", "model": model,
-                    "finding": f"Falha de rede ({type(exc).__name__}); nenhuma conclusão foi gerada."}
+            result = {"agent": role, "status": "indisponível", "model": model,
+                      "finding": f"Falha de rede ({type(exc).__name__}); nenhuma conclusão foi gerada.",
+                      "retryable": True}
+            return _fallback_if_transient(result, payload, role, provider, model)
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             return {"agent": role, "status": "indisponível", "model": model,
                     "finding": f"Resposta incompatível com o formato esperado ({str(exc)[:140]}); nenhuma conclusão foi gerada."}
