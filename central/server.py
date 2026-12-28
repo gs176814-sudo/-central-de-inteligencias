@@ -1835,7 +1835,7 @@ def parse_manual_market_csv(payload: dict[str, Any]) -> dict[str, Any]:
     text_value = csv_text.lstrip("\ufeff").strip()
     first_line = text_value.splitlines()[0] if text_value.splitlines() else ""
     delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
-    reader = csv.DictReader(io.StringIO(text_value), delimiter=delimiter)
+    reader = csv.DictReader(io.StringIO(text_value), delimiter=delimiter, strict=True)
     headers = [str(name or "").strip().lower() for name in (reader.fieldnames or [])]
     aliases = {"timestamp": "time", "datetime": "time", "date": "time",
                "vol": "volume", "tick_volume": "volume"}
@@ -1847,11 +1847,15 @@ def parse_manual_market_csv(payload: dict[str, Any]) -> dict[str, Any]:
     if set(normalized) - required - optional:
         raise ValueError("CSV contém colunas não suportadas.")
     reader.fieldnames = normalized
+    try:
+        csv_rows = list(reader)
+    except csv.Error as exc:
+        raise ValueError("CSV malformado.") from exc
 
     rates = []
     previous_time = 0
     duration = MT5_TIMEFRAME_SECONDS[timeframe]
-    for row in reader:
+    for row in csv_rows:
         if not row or not any(str(value or "").strip() for value in row.values()):
             continue
         if None in row:
