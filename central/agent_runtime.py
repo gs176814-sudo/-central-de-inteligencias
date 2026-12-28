@@ -671,6 +671,8 @@ def check_provider_connection() -> dict[str, Any]:
     if not status["configured"]:
         return {
             "provider": status["provider"],
+            "providers": status.get("providers", []),
+            "missing_requirements": status.get("missing_requirements", []),
             "configured": False,
             "connected": False,
             "status": "not_configured",
@@ -689,6 +691,8 @@ def check_provider_connection() -> dict[str, Any]:
     connected = result.get("status") == "concluído"
     return {
         "provider": status["provider"],
+        "providers": status.get("providers", []),
+        "missing_requirements": status.get("missing_requirements", []),
         "configured": True,
         "connected": connected,
         "status": "connected" if connected else "unavailable",
