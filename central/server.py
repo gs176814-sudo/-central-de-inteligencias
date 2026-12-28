@@ -831,16 +831,29 @@ class CentralStore:
         symbol, timeframe = data["symbol"], data["timeframe"]
         with self.session() as db:
             existing = db.execute(
-                "SELECT created_at, updated_at FROM mt5_market_snapshots "
+                "SELECT data, created_at, updated_at FROM mt5_market_snapshots "
                 "WHERE symbol = ? AND timeframe = ?", (symbol, timeframe)
             ).fetchone()
             created_at = existing["created_at"] if existing else now
             should_audit = existing is None
             if existing:
                 try:
-                    previous = datetime.fromisoformat(existing["updated_at"].replace("Z", "+00:00"))
-                    should_audit = datetime.now(timezone.utc) - previous >= timedelta(minutes=5)
-                except (TypeError, ValueError):
+                    previous_data = json.loads(existing["data"])
+                    previous_collected = datetime.fromisoformat(
+                        previous_data["collected_at"].replace("Z", "+00:00")
+                    )
+                    current_collected = datetime.fromisoformat(
+                        data["collected_at"].replace("Z", "+00:00")
+                    )
+                    if current_collected < previous_collected:
+                        raise ValueError("Snapshot MT5 atrasado; a versão mais recente já está armazenada.")
+                    previous_updated = datetime.fromisoformat(
+                        existing["updated_at"].replace("Z", "+00:00")
+                    )
+                    should_audit = datetime.now(timezone.utc) - previous_updated >= timedelta(minutes=5)
+                except (KeyError, TypeError, ValueError) as exc:
+                    if isinstance(exc, ValueError) and "atrasado" in str(exc):
+                        raise
                     should_audit = True
             db.execute(
                 "INSERT INTO mt5_market_snapshots(symbol, timeframe, data, created_at, updated_at) "
