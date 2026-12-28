@@ -235,6 +235,29 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(listed.json()["items"][0]["evaluation_status"], "completed")
         self.assertEqual(listed.json()["items"][0]["id"], created["id"])
 
+    @patch("central.server.evaluate_market_forecast")
+    def test_evaluation_skips_newest_immature_forecasts_to_process_older_matured_one(self, evaluate):
+        from datetime import datetime, timedelta, timezone
+        from central.server import configured_store
+        store = configured_store()
+        now = datetime.now(timezone.utc)
+        old = {
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "observed_at": (now - timedelta(hours=2)).isoformat(),
+            "reference_price": 100.0, "decision_status": "sem_entrada",
+            "evaluation_status": "pending", "decision": {"direction": None},
+            "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
+        }
+        old_created = store.create_market_forecast(old)
+        for _ in range(3):
+            recent = {**old, "observed_at": (now - timedelta(minutes=20)).isoformat()}
+            store.create_market_forecast(recent)
+        evaluate.side_effect = lambda item: item
+        response = self.client.post("/api/market/forecasts/evaluate?limit=3", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["checked"], 1)
+        self.assertEqual(evaluate.call_args.args[0]["id"], old_created["id"])
+
     def test_forecast_evaluation_route_requires_ceo_authentication(self):
         response = self.client.post("/api/market/forecasts/evaluate")
         self.assertEqual(response.status_code, 401)
