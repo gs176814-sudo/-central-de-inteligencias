@@ -75,6 +75,50 @@ class LearningEngineTests(unittest.TestCase):
         self.assertEqual(summary["resolved"], 1)
 
 
+    def test_forecast_feedback_is_grouped_by_horizon_and_source(self):
+        forecasts = []
+        for index in range(35):
+            forecasts.append({
+                "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+                "source": "Binance Spot public candles",
+                "created_at": f"2026-12-28T00:{index:02d}:00+00:00",
+                "reference_price": 100.0, "decision": {"direction": "long"},
+                "evaluation": {
+                    "1h": {"status": "evaluated", "direction_correct": index < 20,
+                           "directional_return_pct": 1.0 if index < 20 else -1.0,
+                           "observed_price": 101.0 if index < 20 else 99.0},
+                    "4h": {"status": "evaluated", "direction_correct": index < 8,
+                           "directional_return_pct": 0.5 if index < 8 else -0.5},
+                },
+            })
+        forecasts.append({
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "source": "MetaTrader5 local bridge",
+            "evaluation": {"1h": {"status": "evaluated", "direction_correct": True,
+                                  "directional_return_pct": 1.0}},
+        })
+        summary = summarize_forecast_feedback(
+            forecasts, "BTCUSDT", "1h", "Binance Spot public candles"
+        )
+        self.assertEqual(summary["status"], "available")
+        self.assertEqual(summary["forecast_count"], 35)
+        self.assertEqual(summary["by_horizon"]["1h"]["evaluated"], 35)
+        self.assertAlmostEqual(summary["by_horizon"]["1h"]["directional_accuracy_pct"], 57.14)
+        self.assertEqual(summary["by_horizon"]["1h"]["sample_quality"], "descriptive_only")
+        self.assertEqual(summary["by_horizon"]["4h"]["evaluated"], 35)
+        self.assertTrue(all(x["source"] == "Binance Spot public candles" for x in summary["recent_examples"]))
+
+    def test_forecast_feedback_marks_small_samples_insufficient(self):
+        summary = summarize_forecast_feedback([{
+            "kind": "market_forecast", "symbol": "EURUSD", "interval": "1h",
+            "source": "MetaTrader5 local bridge",
+            "evaluation": {"1h": {"status": "evaluated", "direction_correct": True,
+                                  "directional_return_pct": 0.2}},
+        }], "EURUSD", "1h", "MetaTrader5 local bridge")
+        self.assertEqual(summary["by_horizon"]["1h"]["evaluated"], 1)
+        self.assertEqual(summary["by_horizon"]["1h"]["sample_quality"], "insufficient")
+        self.assertIn("probabilidade", summary["warning"])
+
     def test_trade_feedback_uses_only_matching_closed_symbol_and_interval(self):
         from central.learning_engine import summarize_trade_feedback
 
