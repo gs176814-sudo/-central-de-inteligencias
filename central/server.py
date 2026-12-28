@@ -1343,14 +1343,21 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             snapshot["paper_trade_feedback"] = summarize_trade_feedback(
                 configured_store().list_paper_trades(limit=500), symbol, interval
             )
+        except (RuntimeError, ValueError, TypeError):
+            snapshot["paper_trade_feedback"] = {
+                "status": "unavailable", "symbol": symbol, "interval": interval,
+                "sample_size": 0, "warning": "Histórico de operações simuladas indisponível nesta consulta.",
+            }
+        try:
             snapshot["historical_forecast_feedback"] = summarize_forecast_feedback(
                 configured_store().list_market_forecasts(limit=500),
                 symbol, interval, snapshot.get("source")
             )
         except (RuntimeError, ValueError, TypeError):
-            snapshot["paper_trade_feedback"] = {
+            snapshot["historical_forecast_feedback"] = {
                 "status": "unavailable", "symbol": symbol, "interval": interval,
-                "sample_size": 0, "warning": "Histórico de operações simuladas indisponível nesta consulta.",
+                "forecast_count": 0,
+                "warning": "Memória histórica de previsões indisponível nesta consulta.",
             }
         review = generate_multi_agent_review(snapshot)
         review["market_data_source"] = data_source
