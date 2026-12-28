@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+import math
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -33,10 +35,19 @@ def fetch_sgs_series(code: int, limit: int = 5) -> list[dict]:
         raise MacroDataError(f"A série SGS {code} não retornou observações.")
     result = []
     try:
+        today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+        previous_date = None
         for row in payload:
             value = float(row["valor"])
             date = str(row["data"])
-            datetime.strptime(date, "%d/%m/%Y")
+            parsed_date = datetime.strptime(date, "%d/%m/%Y").date()
+            if not math.isfinite(value):
+                raise ValueError("Valor não finito.")
+            if parsed_date > today:
+                raise ValueError("A série SGS contém observação futura em relação à data de consulta.")
+            if previous_date is not None and parsed_date <= previous_date:
+                raise ValueError("A série SGS não está em ordem cronológica estrita.")
+            previous_date = parsed_date
             result.append({"date": date, "value": value})
     except (KeyError, TypeError, ValueError) as exc:
         raise MacroDataError(f"Formato inválido na série SGS {code}.") from exc

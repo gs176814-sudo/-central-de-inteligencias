@@ -19,6 +19,7 @@ def market_snapshot():
         "interval": "1h",
         "source": "Binance public market-data API",
         "observed_at": "2026-12-27T12:00:00+00:00",
+        "last_candle_close_time": "2026-12-27T11:59:59+00:00",
         "price": 100.0,
         "volume": 120.0,
         "indicators": {
@@ -74,6 +75,7 @@ class MarketApiRouteTests(unittest.TestCase):
     })
     @patch("central.server.analyze_order_book", return_value={
         "spread_bps": 2.5, "depth_side_bias": "equilibrada",
+        "observed_at": "2026-12-27T12:00:10+00:00", "mid_price": 100.0,
         "best_bid": 99.9, "best_ask": 100.1,
         "bid_depth_quote_1pct": 1000, "ask_depth_quote_1pct": 1000,
         "depth_imbalance": 0.0, "limitations": []
@@ -94,6 +96,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(payload["decision"]["stance"], "sem_sinal_operacional")
         self.assertEqual(payload["decision"]["order_execution"], "disabled")
         self.assertEqual(payload["mode"], "rules_based_read_only")
+        self.assertIn("reference_time_gap_seconds", payload["snapshot"]["liquidity"])
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
@@ -143,6 +146,7 @@ class MarketApiRouteTests(unittest.TestCase):
     })
     @patch("central.server.analyze_order_book", return_value={
         "spread_bps": 2.5, "depth_side_bias": "equilibrada",
+        "observed_at": "2026-12-27T12:00:10+00:00", "mid_price": 100.0,
         "best_bid": 99.9, "best_ask": 100.1,
         "bid_depth_quote_1pct": 1000, "ask_depth_quote_1pct": 1000,
         "depth_imbalance": 0.0, "limitations": []
@@ -161,6 +165,7 @@ class MarketApiRouteTests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["provider"], "Groq")
         self.assertEqual(payload["decision"]["order_execution"], "disabled")
+        self.assertIn("reference_time_gap_seconds", review.call_args.args[0]["liquidity"])
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
