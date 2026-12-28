@@ -18,7 +18,7 @@ Funcionalidades já implementadas no código:
 - Relatório determinístico com sete papéis de análise, incluindo revisão cética.
 - Contexto macroeconômico brasileiro via séries públicas do Banco Central do Brasil e notícias de bancos centrais (Federal Reserve e BCE).
 - Calendário econômico oficial: reuniões e decisões do Copom e FOMC, além das divulgações do BLS via ICS; horários com fuso de origem e conversão para Brasília, com impacto heurístico explicitamente identificado.
-- Importação manual de candles por CSV para IQ Option, Quotex e outras fontes, com validação de OHLCV, timestamps, timeframe e frescor; sem login, scraping ou execução. Para IQ Option/Quotex, a Central fornece contexto direcional e bloqueia propostas CALL/PUT até modelar payout, expiração e liquidação. Consulte [instruções](docs/MANUAL_MARKET_DATA_IMPORT.md).
+- Contexto público Binance USD-M Futures e Binance Options; contexto Cross Margin somente leitura (dependente de chave MARKET_DATA); ponte local MetaTrader 5 somente leitura e importação manual de candles por CSV para IQ Option, Quotex e outras fontes, com validação de OHLCV, timestamps, timeframe e frescor; sem login, scraping ou execução. Para IQ Option/Quotex, a Central fornece contexto direcional e bloqueia propostas CALL/PUT até modelar payout, expiração e liquidação. Consulte [instruções](docs/MANUAL_MARKET_DATA_IMPORT.md).
 - Equipe hierárquica de sete papéis LLM em dois grupos de três, seguida obrigatoriamente pelo Gerente-Geral; roteamento por função para Gemini, Groq, SambaNova e OpenRouter Free, conforme chaves e disponibilidade configuradas.
 - Validador determinístico independente recalcula SMA20, SMA50, RSI14, suporte/resistência, volume relativo, spread, profundidade e atualidade das fontes. Revisor Cético e Síntese usam gates estruturados; qualquer falha, inconclusão ou divergência bloqueia proposta e força `sem_entrada`.
 - Gemini usa `gemini-3.5-flash-lite` por padrão; o Google restringiu o acesso aos modelos 2.5 para projetos que já os utilizavam e recomenda 3.5 Flash-Lite ou 3.8 Flash para novos projetos. Falhas HTTP 401/402/403/404 e erros transitórios elegíveis acionam o fallback OpenRouter Free, sem ativar cobrança.
@@ -38,6 +38,8 @@ Funcionalidades já implementadas no código:
 - **Execução LLM em produção:** validada em 28/12/2026 após correção de compactação do payload do Gerente-Geral. O ciclo concluiu 7/7 papéis e gravou o forecast no Neon. A validação comprova funcionamento do fluxo, não acurácia preditiva nem rentabilidade.
 - Integrações operacionais com MetaTrader, IQ Option, Quotex, margem, futuros e opções ainda não estão validadas.
 - Não existe execução de ordens financeiras.
+
+Consulte também a [matriz de integrações](docs/PLATFORM_INTEGRATION_MATRIX.md) e a [lista de ações pendentes do CEO](docs/CEO_ACTIONS_PENDING.md) para separar recursos implementados, integrações condicionais e tarefas manuais.
 
 ## Arquitetura de segurança e decisão
 
@@ -74,7 +76,7 @@ Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, m
 O serviço web usa Dockerfile.central e requirements-central.txt. Os testes automatizados são executados pelo GitHub Actions com Python 3.12:
 
 ```bash
-python -m pip install -r requirements-central.txt "httpx>=0.27.0"
+python -m pip install -r requirements-central.txt "httpx>=0.27.0" "python-telegram-bot>=21.0" "pymysql>=1.1.0" "ccxt>=4.4.0"
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
