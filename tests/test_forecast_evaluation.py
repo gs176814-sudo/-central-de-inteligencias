@@ -11,7 +11,7 @@ def forecast(direction="long", reference=100.0):
     observed = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
     return {
         "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
-        "observed_at": observed.isoformat(), "reference_price": reference,
+        "observed_at": observed.isoformat(), "last_candle_close_time": observed.isoformat(), "reference_price": reference,
         "decision": {"direction": direction},
         "evaluation_status": "pending",
         "evaluation": {
