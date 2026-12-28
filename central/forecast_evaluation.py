@@ -75,7 +75,7 @@ def fetch_evaluation_candles(
         headers={"User-Agent": "CentralDeInteligencias/0.3"},
     )
     try:
-        with urlopen(request, timeout=8) as response:
+        with urlopen(request, timeout=6) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         raise MarketDataError(
@@ -178,6 +178,7 @@ def apply_forecast_evaluation(
                 directional_return > 0 if directional_return is not None else None
             ),
             "source": "Binance Spot public 5m candle close",
+            "return_basis": "Gross price change; excludes fees, spread, funding and slippage.",
             "evaluated_at": current.isoformat(),
         }
 
