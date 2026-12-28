@@ -11,18 +11,20 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("<title>Central de Inteligências</title>", self.html)
         self.assertIn("localStorage", self.html)
 
-    def test_multi_agent_market_review_uses_read_only_get_route(self):
+    def test_multi_agent_market_review_persists_forecast(self):
         server_path = Path(__file__).resolve().parents[1] / "central" / "server.py"
         server = server_path.read_text(encoding="utf-8")
-        self.assertIn('@app.get("/api/market/agents")', server)
-        self.assertIn("api('/api/market/agents?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval),{method:'GET'})", self.html)
-        self.assertNotIn("api('/api/market/agents?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval),{method:'POST'})", self.html)
+        self.assertIn('@app.post("/api/market/agents")', server)
+        self.assertIn("stored = configured_store().create_market_forecast(forecast)", server)
+        self.assertIn("api('/api/market/agents?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval),{method:'POST'})", self.html)
+        self.assertNotIn("api('/api/market/agents?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval),{method:'GET'})", self.html)
+        self.assertIn("d.forecast_record", self.html)
 
     def test_external_execution_is_explicitly_disabled(self):
         self.assertIn("Nenhuma ordem ou operação é enviada", self.html)
         self.assertIn("não autentica o CEO", self.html)
         self.assertIn("provedores de IA independentes", self.html)
-        self.assertIn("Testar conexão real", self.html)
+        self.assertIn("Testar conexão Groq", self.html)
         self.assertIn("/api/agents/ai-status/check", self.html)
 
     def test_core_workflows_are_present(self):
