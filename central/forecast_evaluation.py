@@ -189,8 +189,10 @@ def apply_forecast_evaluation(
     ]
     if any(value == "pending" for value in statuses):
         updated["evaluation_status"] = "pending"
-    elif any(value == "evaluated" for value in statuses):
+    elif all(value == "evaluated" for value in statuses):
         updated["evaluation_status"] = "completed"
+    elif any(value == "evaluated" for value in statuses):
+        updated["evaluation_status"] = "partial"
     else:
         updated["evaluation_status"] = "unavailable"
     updated["evaluation_last_checked_at"] = current.isoformat()
