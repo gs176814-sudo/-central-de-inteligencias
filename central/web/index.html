@@ -553,7 +553,7 @@ const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigi
 $('#loadMt5Status').addEventListener('click',async()=>{
  const b=$('#loadMt5Status');b.disabled=true;$('#mt5BridgeResult').textContent='Consultando último snapshot da ponte...';
  try{
-  const symbol=document.getElementById('marketSymbol').value.trim();
+  const symbol=document.getElementById('marketSymbol').value.trim().toUpperCase();
   const timeframe=$('#mt5Timeframe').value;
   const token=window.centralGetApiToken?.();if(!token)throw Error('Conecte o backend pelo botão no topo.');
   const query='symbol='+encodeURIComponent(symbol)+'&timeframe='+encodeURIComponent(timeframe);
