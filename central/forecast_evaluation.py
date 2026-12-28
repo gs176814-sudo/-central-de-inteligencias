@@ -180,7 +180,8 @@ def apply_forecast_evaluation(
                 round(directional_return, 6) if directional_return is not None else None
             ),
             "direction_correct": (
-                directional_return > 0 if directional_return is not None else None
+                None if directional_return is None or abs(directional_return) <= 1e-9
+                else directional_return > 0
             ),
             "source": "Binance Spot public 5m candle close",
             "return_basis": "Gross price change; excludes fees, spread, funding and slippage.",
