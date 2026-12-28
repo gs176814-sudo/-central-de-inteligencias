@@ -77,7 +77,7 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
         )
     return {
         "venue": venue, "symbol": symbol, "timeframe": timeframe,
-        "csv_text": "\\n".join(lines),
+        "csv_text": "\n".join(lines),
     }
 \n\nclass MarketApiRouteTests(unittest.TestCase):
     def setUp(self):
@@ -201,7 +201,7 @@ def manual_csv_payload(venue="Quotex", symbol="EURUSD_otc", timeframe="1h", now=
             parts = line.split(",")
             parts[0] = str(int(parts[0]) - 24 * 3600)
             shifted.append(",".join(parts))
-        stale = {**payload, "csv_text": "\\n".join(shifted)}
+        stale = {**payload, "csv_text": "\n".join(shifted)}
         bad_auth = self.client.post("/api/market/import/csv", json=payload)
         self.assertEqual(bad_auth.status_code, 401)
         stale_response = self.client.post(
