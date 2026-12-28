@@ -162,7 +162,7 @@ def validate_mt5_snapshot(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("O snapshot contém campos não permitidos.")
     if payload.get("schema_version") != 1 or payload.get("source") != "MetaTrader5":
         raise ValueError("Versão ou fonte do snapshot MT5 inválida.")
-    symbol = str(payload.get("symbol", "")).strip()
+    symbol = str(payload.get("symbol", "")).strip().upper()
     timeframe = str(payload.get("timeframe", "")).strip().lower()
     if not MT5_SYMBOL_PATTERN.fullmatch(symbol):
         raise ValueError("Símbolo MT5 inválido.")
@@ -832,7 +832,7 @@ class CentralStore:
         with self.session() as db:
             existing = db.execute(
                 "SELECT data, created_at, updated_at FROM mt5_market_snapshots "
-                "WHERE UPPER(symbol) = UPPER(?) AND timeframe = ?", (symbol, timeframe)
+                "WHERE symbol = ? AND timeframe = ?", (symbol, timeframe)
             ).fetchone()
             created_at = existing["created_at"] if existing else now
             should_audit = existing is None
