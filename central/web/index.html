@@ -407,7 +407,7 @@ $('#loadGlobalNews').addEventListener('click',async()=>{
 const panel=document.getElementById('economicCalendarPanel');if(!panel)return;
 const $=s=>panel.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const brDate=value=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(value));
+const brDate=x=>new Intl.DateTimeFormat('pt-BR',x.all_day?{timeZone:x.source_timezone||'America/New_York',dateStyle:'short'}:{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(x.starts_at));
 $('#loadEconomicCalendar').addEventListener('click',async()=>{
  const token=window.centralGetApiToken?.();
  if(!token){$('#economicCalendarResult').innerHTML='<div class="notice">Conecte o banco/token no topo antes de consultar.</div>';return;}
@@ -420,7 +420,7 @@ $('#loadEconomicCalendar').addEventListener('click',async()=>{
   const sources=d.sources||[];
   $('#economicCalendarSources').innerHTML=sources.map(s=>'<span class="tag '+(s.status==='available'?'green':'yellow')+'">'+esc(s.name)+': '+(s.status==='available'?'disponível':'indisponível')+'</span> ').join('');
   const events=d.events||[];
-  $('#economicCalendarResult').innerHTML=events.map(x=>'<article class="item"><div class="item-head"><strong>'+esc(x.title)+'</strong><span class="tag '+(x.impact==='high'?'red':x.impact==='medium'?'yellow':'')+'">'+esc(x.impact||'não classificado')+'</span></div><p>'+esc(x.source)+' • '+esc(brDate(x.starts_at))+' (Brasília) • Origem: '+esc(x.source_timezone)+'</p>'+(x.note?'<p class="small">'+esc(x.note)+'</p>':'')+'<p class="small muted">'+esc(x.impact_basis||'')+'</p><p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Fonte oficial</a></p></article>').join('')||'<div class="empty">Nenhum evento encontrado neste horizonte. Isso não significa ausência de risco macroeconômico.</div>';
+  $('#economicCalendarResult').innerHTML=events.map(x=>'<article class="item"><div class="item-head"><strong>'+esc(x.title)+'</strong><span class="tag '+(x.impact==='high'?'red':x.impact==='medium'?'yellow':'')+'">'+esc(x.impact||'não classificado')+'</span></div><p>'+esc(x.source)+' • '+esc(brDate(x))+(x.all_day?' (dia inteiro)':' (Brasília)')+' • Origem: '+esc(x.source_timezone)+'</p>'+(x.note?'<p class="small">'+esc(x.note)+'</p>':'')+'<p class="small muted">'+esc(x.impact_basis||'')+'</p><p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Fonte oficial</a></p></article>').join('')||'<div class="empty">Nenhum evento encontrado neste horizonte. Isso não significa ausência de risco macroeconômico.</div>';
   if(d.limitations?.length)$('#economicCalendarResult').insertAdjacentHTML('beforeend','<p class="small muted">'+d.limitations.map(esc).join(' ')+'</p>');
  }catch(e){$('#economicCalendarResult').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
  finally{b.disabled=false;b.textContent='Atualizar calendário';}
