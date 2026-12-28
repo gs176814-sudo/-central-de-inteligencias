@@ -52,11 +52,15 @@ def _attach_market_data_consistency(snapshot: dict[str, Any], liquidity: dict[st
             raise ValueError("Preço de referência inválido.")
         gap_seconds = (book_time - candle_time).total_seconds()
         deviation_pct = abs(book_mid - reference_price) / reference_price * 100
+        # This is candle-close-to-local-receipt age, not an exchange-provided
+        # order-book event timestamp. Keep the legacy key for API compatibility.
+        liquidity["candle_close_to_book_receipt_seconds"] = round(gap_seconds, 1)
         liquidity["reference_time_gap_seconds"] = round(gap_seconds, 1)
+        liquidity["book_timestamp_source"] = liquidity.get("observed_at_source", "unknown")
         liquidity["reference_price_deviation_pct"] = round(deviation_pct, 4)
         warnings = []
         if gap_seconds < 0:
-            warnings.append("Timestamp do livro antecede o fechamento do candle; revisar sincronização.")
+            warnings.append("A observação local do livro antecede o fechamento do candle; revisar sincronização.")
         if deviation_pct >= 0.20:
             warnings.append("Preço médio do livro diverge pelo menos 0,20% do último fechamento; não tratar como preço simultâneo.")
         liquidity["reference_consistency_warnings"] = warnings

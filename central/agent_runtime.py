@@ -53,8 +53,10 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             "best_bid", "best_ask", "mid_price", "spread_bps",
             "bid_depth_quote_1pct", "ask_depth_quote_1pct",
             "depth_imbalance", "depth_side_bias", "observed_at",
-            "reference_time_gap_seconds", "reference_price_deviation_pct",
-            "reference_consistency_warnings",
+            "reference_time_gap_seconds", "candle_close_to_book_receipt_seconds",
+            "book_timestamp_source", "reference_price_deviation_pct",
+            "reference_consistency_warnings", "spread_calculation",
+            "depth_calculation", "method",
         )
         compact_liquidity = {key: liquidity[key] for key in keys if key in liquidity}
 
@@ -103,7 +105,9 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             key: snapshot.get("calculation_audit", {}).get(key)
             for key in (
                 "candle_count", "sma20_close_values", "sma50_close_values",
-                "rsi14_close_values", "levels_20_high_values",
+                "rsi14_close_values", "rsi14_changes", "rsi14_gains",
+                "rsi14_losses", "rsi14_average_gain", "rsi14_average_loss",
+                "rsi14_relative_strength", "rsi14_formula", "levels_20_high_values",
                 "levels_20_low_values", "volume_20_values", "method",
             )
             if isinstance(snapshot.get("calculation_audit"), dict)
@@ -236,6 +240,10 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         "Síntese e Relatórios: separe convergências, divergências, agentes indisponíveis, limitações e próximos testes; não complete lacunas com suposições. "
         "Volume relativo alto indica atividade, nunca direção por si só; não chame de pressão compradora ou vendedora sem evidência de agressão/fluxo executado. "
         "Compare timestamps e preços de referência; sinalize divergências e não misture candle fechado com livro atual. "
+        "Para spread, copie o campo spread_bps exatamente e confira com (best_ask - best_bid) / mid_price * 10000; bps não é percentual nem fração decimal. "
+        "Não substitua spread_bps por spread absoluto, spread percentual ou outro campo. Se os números não fecharem, declare divergência e mostre os operandos. "
+        "Para RSI, informe que o método é média simples dos últimos 14 retornos (não Wilder) e use os vetores de ganhos/perdas fornecidos; não invente método ou valores. "
+        "A diferença temporal do livro é candle-close-to-local-receipt, não timestamp de evento fornecido pela exchange. "
         "Dados macro futuros ou posteriores à observação do mercado são inválidos; notícias de bancos centrais não são catalisadores de cripto sem canal causal demonstrado. "
         "Limite a resposta a 180 palavras."
     )

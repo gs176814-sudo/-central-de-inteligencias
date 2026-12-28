@@ -13,6 +13,9 @@ class OrderBookTests(unittest.TestCase):
         self.assertGreater(result["depth_imbalance"], 0)
         self.assertEqual(result["depth_side_bias"], "maior profundidade compradora")
         self.assertIn("observed_at", result)
+        self.assertEqual(result["observed_at_source"], "local_receipt_time")
+        self.assertIn("best_ask - best_bid", result["spread_calculation"])
+        self.assertIn("imbalance =", result["depth_calculation"])
 
     def test_rejects_crossed_book(self):
         with self.assertRaises(ValueError):
