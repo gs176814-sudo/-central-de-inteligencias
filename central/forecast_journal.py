@@ -86,6 +86,10 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
             "liquidity_status": snapshot.get("liquidity_status"),
             "liquidity": snapshot.get("liquidity") if isinstance(snapshot.get("liquidity"), dict) else None,
         },
+        "calculation_audit": (
+            snapshot.get("calculation_audit")
+            if isinstance(snapshot.get("calculation_audit"), dict) else {}
+        ),
         "provider": str(review.get("provider") or "unknown")[:80],
         "model": str(review.get("model") or "unknown")[:120],
         "workflow": str(review.get("workflow") or "unknown")[:120],
