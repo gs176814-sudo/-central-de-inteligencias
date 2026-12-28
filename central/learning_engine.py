@@ -264,6 +264,7 @@ def summarize_forecast_feedback(
                 "directional_return_pct": evaluation.get("directional_return_pct"),
             })
 
+    all_examples.sort(key=lambda item: item.get("created_at", ""))
     return {
         "status": "available" if any_evaluated else "no_matching_evaluated_forecasts",
         "symbol": normalized_symbol,
