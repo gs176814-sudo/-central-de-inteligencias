@@ -226,8 +226,10 @@ def call_compatible(provider: str, payload: bytes, role: str, model: str) -> dic
             f"O provedor retornou HTTP {exc.code}."
         )
         retryable = exc.code in {408, 425, 429} or 500 <= exc.code <= 599
+        fallback_eligible = retryable or exc.code in {401, 403, 404}
         return {"agent": role, "status": "indisponível", "provider": config["label"],
-                "model": model, "finding": detail, "retryable": retryable}
+                "model": model, "finding": detail, "retryable": retryable,
+                "fallback_eligible": fallback_eligible}
     except json.JSONDecodeError:
         detail = "O provedor retornou JSON inválido; nenhuma conclusão foi gerada."
         retryable = False
