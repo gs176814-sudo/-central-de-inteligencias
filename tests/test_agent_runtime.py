@@ -61,6 +61,10 @@ class AgentRuntimeTests(unittest.TestCase):
         request = mocked.call_args.args[0]
         self.assertLessEqual(len(request.data), MAX_REQUEST_BYTES)
         body = json.loads(request.data)
+        self.assertEqual(body["max_completion_tokens"], 1200)
+        self.assertEqual(body["reasoning_effort"], "low")
+        self.assertFalse(body["include_reasoning"])
+        self.assertNotIn("max_tokens", body)
         user = json.loads(body["messages"][1]["content"])
         self.assertLessEqual(len(body["messages"][1]["content"].encode("utf-8")),
                              MAX_USER_CONTENT_BYTES)
