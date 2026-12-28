@@ -42,14 +42,29 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertGreater(result["indicators"]["sma20"], result["indicators"]["sma50"])
         self.assertIn("limitations", result)
         audit = result["calculation_audit"]
-        self.assertEqual(len(audit["rsi14_gains"]), 14)
-        self.assertEqual(len(audit["rsi14_losses"]), 14)
-        self.assertIn("não a suavização de Wilder", audit["method"])
-        gains = sum(audit["rsi14_gains"]) / 14
-        losses = sum(audit["rsi14_losses"]) / 14
-        expected_rsi = 100 - 100 / (1 + gains / losses) if losses else 100
+        self.assertEqual(len(audit["rsi14_gains"]), len(closes) - 1)
+        self.assertEqual(len(audit["rsi14_losses"]), len(closes) - 1)
+        self.assertIn("suavização de Wilder", audit["method"])
+        gains, losses = audit["rsi14_gains"], audit["rsi14_losses"]
+        average_gain = sum(gains[:14]) / 14
+        average_loss = sum(losses[:14]) / 14
+        self.assertAlmostEqual(average_gain, audit["rsi14_seed_average_gain"])
+        self.assertAlmostEqual(average_loss, audit["rsi14_seed_average_loss"])
+        for gain, loss in zip(gains[14:], losses[14:]):
+            average_gain = ((average_gain * 13) + gain) / 14
+            average_loss = ((average_loss * 13) + loss) / 14
+        expected_rsi = 100 - 100 / (1 + average_gain / average_loss) if average_loss else 100
+        self.assertAlmostEqual(audit["rsi14_average_gain"], average_gain)
+        self.assertAlmostEqual(audit["rsi14_average_loss"], average_loss)
         self.assertAlmostEqual(result["indicators"]["rsi14"], round(expected_rsi, 2))
         self.assertNotIn("order", result)
+
+
+    def test_wilder_rsi_handles_flat_and_one_directional_series(self):
+        from central.market_intelligence import _rsi
+        self.assertEqual(_rsi([100.0] * 50), 50.0)
+        self.assertEqual(_rsi([float(i) for i in range(50)]), 100.0)
+        self.assertEqual(_rsi([float(100 - i) for i in range(50)]), 0.0)
 
     @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
     @patch("central.market_intelligence.urlopen")

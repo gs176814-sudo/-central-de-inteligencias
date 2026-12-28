@@ -12,14 +12,18 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
     interval = str(snapshot.get("interval", "")).strip()
     try:
         reference_price = float(snapshot.get("price"))
-    except (TypeError, ValueError) as exc:
-        raise ValueError("Preço de referência ausente ou inválido para registrar a previsão.") from exc
-    if not symbol or not interval or not math.isfinite(reference_price) or reference_price <= 0:
-        raise ValueError("Snapshot insuficiente para registrar uma previsão.")
+        if not math.isfinite(reference_price) or reference_price <= 0:
+            reference_price = None
+    except (TypeError, ValueError):
+        reference_price = None
+    if not symbol or not interval:
+        raise ValueError("Ativo ou intervalo ausente para registrar a previsão.")
     observed_at = snapshot.get("observed_at")
     candle_close = snapshot.get("last_candle_close_time")
-    if not isinstance(observed_at, str) or not isinstance(candle_close, str):
-        raise ValueError("Timestamps ausentes; previsão não pode ser registrada.")
+    timestamps_valid = (
+        isinstance(observed_at, str) and bool(observed_at.strip())
+        and isinstance(candle_close, str) and bool(candle_close.strip())
+    )
 
     manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
     roles = review.get("roles") if isinstance(review.get("roles"), list) else []
@@ -37,25 +41,35 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
     direction = plan.get("direction")
     entry = stop = target = rr = None
     if plan.get("status") == "proposta" and manager_complete and all_specialists_complete:
-        try:
-            entry, stop, target = (float(plan.get(k)) for k in ("entry", "stop_loss", "take_profit"))
-            risk = abs(entry - stop)
-            reward = abs(target - entry)
-            rr = reward / risk if risk else 0.0
-            valid_numbers = all(math.isfinite(x) and x > 0 for x in (entry, stop, target))
-            valid_direction = direction in {"long", "short"}
-            valid_geometry = (
-                stop < entry < target if direction == "long" else
-                target < entry < stop if direction == "short" else False
-            )
-            if valid_numbers and valid_direction and valid_geometry and rr >= 1.5:
-                decision_status = "proposta"
-                decision_reason = str(plan.get("reason") or "Plano validado pelo Gerente-Geral.")[:500]
-            else:
-                decision_reason = "Plano rejeitado pelo diário: níveis, direção ou risco-retorno inválidos."
-                entry = stop = target = rr = None
-        except (TypeError, ValueError, OverflowError):
-            decision_reason = "Plano rejeitado pelo diário: níveis numéricos ausentes ou inválidos."
+        if reference_price is None or not timestamps_valid:
+            decision_reason = "Plano rejeitado pelo diário: preço de referência ou timestamps ausentes/inválidos."
+        else:
+            try:
+                entry, stop, target = (float(plan.get(k)) for k in ("entry", "stop_loss", "take_profit"))
+                plan_reference = float(plan.get("reference_price", reference_price))
+                risk = abs(entry - stop)
+                reward = abs(target - entry)
+                rr = reward / risk if risk else 0.0
+                valid_numbers = all(math.isfinite(x) and x > 0 for x in (entry, stop, target, plan_reference))
+                valid_direction = direction in {"long", "short"}
+                valid_geometry = (
+                    stop < entry < target if direction == "long" else
+                    target < entry < stop if direction == "short" else False
+                )
+                stop_correct_side = (
+                    stop < reference_price if direction == "long" else
+                    stop > reference_price if direction == "short" else False
+                )
+                reference_matches = math.isclose(plan_reference, reference_price, rel_tol=1e-8, abs_tol=1e-8)
+                if (valid_numbers and valid_direction and valid_geometry and stop_correct_side
+                        and reference_matches and rr >= 1.5):
+                    decision_status = "proposta"
+                    decision_reason = str(plan.get("reason") or "Plano validado pelo Gerente-Geral.")[:500]
+                else:
+                    decision_reason = "Plano rejeitado pelo diário: níveis, referência, direção ou risco-retorno inválidos."
+                    entry = stop = target = rr = None
+            except (TypeError, ValueError, OverflowError):
+                decision_reason = "Plano rejeitado pelo diário: níveis numéricos ausentes ou inválidos."
     elif plan.get("status") == "proposta" and not all_specialists_complete:
         decision_reason = "Registro bloqueado: os seis especialistas não concluíram."
     elif plan.get("status") == "proposta" and not manager_complete:
@@ -86,6 +100,10 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
             "liquidity_status": snapshot.get("liquidity_status"),
             "liquidity": snapshot.get("liquidity") if isinstance(snapshot.get("liquidity"), dict) else None,
         },
+        "calculation_audit": (
+            snapshot.get("calculation_audit")
+            if isinstance(snapshot.get("calculation_audit"), dict) else {}
+        ),
         "provider": str(review.get("provider") or "unknown")[:80],
         "model": str(review.get("model") or "unknown")[:120],
         "workflow": str(review.get("workflow") or "unknown")[:120],

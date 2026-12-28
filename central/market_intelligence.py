@@ -10,6 +10,7 @@ import math
 import re
 import time
 from datetime import datetime, timezone
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -72,15 +73,34 @@ def _sma(values: list[float], period: int) -> float:
     return sum(values[-period:]) / period
 
 
-def _rsi(values: list[float], period: int = 14) -> float:
+def _rsi_components(values: list[float], period: int = 14) -> dict[str, Any]:
     changes = [values[i] - values[i - 1] for i in range(1, len(values))]
-    window = changes[-period:]
-    gains = sum(max(change, 0.0) for change in window) / period
-    losses = sum(max(-change, 0.0) for change in window) / period
-    if losses == 0:
-        return 100.0 if gains > 0 else 50.0
-    relative_strength = gains / losses
-    return 100.0 - (100.0 / (1.0 + relative_strength))
+    if len(changes) < period:
+        raise ValueError(f"RSI requer pelo menos {period + 1} fechamentos.")
+    gains = [max(change, 0.0) for change in changes]
+    losses = [max(-change, 0.0) for change in changes]
+    seed_average_gain = sum(gains[:period]) / period
+    seed_average_loss = sum(losses[:period]) / period
+    average_gain, average_loss = seed_average_gain, seed_average_loss
+    for gain, loss in zip(gains[period:], losses[period:]):
+        average_gain = ((average_gain * (period - 1)) + gain) / period
+        average_loss = ((average_loss * (period - 1)) + loss) / period
+    relative_strength = average_gain / average_loss if average_loss > 0 else None
+    if average_loss == 0:
+        rsi = 100.0 if average_gain > 0 else 50.0
+    else:
+        rsi = 100.0 - (100.0 / (1.0 + relative_strength))
+    return {
+        "changes": changes, "gains": gains, "losses": losses,
+        "seed_average_gain": seed_average_gain,
+        "seed_average_loss": seed_average_loss,
+        "average_gain": average_gain, "average_loss": average_loss,
+        "relative_strength": relative_strength, "rsi": rsi,
+    }
+
+
+def _rsi(values: list[float], period: int = 14) -> float:
+    return _rsi_components(values, period)["rsi"]
 
 
 def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
@@ -113,7 +133,8 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     price = closes[-1]
     sma20 = _sma(closes, 20)
     sma50 = _sma(closes, 50)
-    rsi14 = _rsi(closes)
+    rsi_audit = _rsi_components(closes, 14)
+    rsi14 = rsi_audit["rsi"]
     recent_high = max(highs[-20:])
     recent_low = min(lows[-20:])
     average_volume20 = _sma(volumes, 20)
@@ -143,26 +164,23 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "candle_count": len(candles),
             "sma20_close_values": closes[-20:],
             "sma50_close_values": closes[-50:],
-            "rsi14_close_values": closes[-15:],
-            "rsi14_changes": [round(closes[i] - closes[i - 1], 12) for i in range(len(closes) - 14, len(closes))],
-            "rsi14_gains": [round(max(closes[i] - closes[i - 1], 0.0), 12) for i in range(len(closes) - 14, len(closes))],
-            "rsi14_losses": [round(max(closes[i - 1] - closes[i], 0.0), 12) for i in range(len(closes) - 14, len(closes))],
-            "rsi14_average_gain": round(sum(max(closes[i] - closes[i - 1], 0.0) for i in range(len(closes) - 14, len(closes))) / 14, 12),
-            "rsi14_average_loss": round(sum(max(closes[i - 1] - closes[i], 0.0) for i in range(len(closes) - 14, len(closes))) / 14, 12),
+            "rsi14_close_values": closes,
+            "rsi14_changes": [round(x, 12) for x in rsi_audit["changes"]],
+            "rsi14_gains": [round(x, 12) for x in rsi_audit["gains"]],
+            "rsi14_losses": [round(x, 12) for x in rsi_audit["losses"]],
+            "rsi14_seed_average_gain": round(rsi_audit["seed_average_gain"], 12),
+            "rsi14_seed_average_loss": round(rsi_audit["seed_average_loss"], 12),
+            "rsi14_average_gain": round(rsi_audit["average_gain"], 12),
+            "rsi14_average_loss": round(rsi_audit["average_loss"], 12),
             "rsi14_relative_strength": (
-                round(
-                    sum(max(closes[i] - closes[i - 1], 0.0) for i in range(len(closes) - 14, len(closes))) /
-                    sum(max(closes[i - 1] - closes[i], 0.0) for i in range(len(closes) - 14, len(closes))),
-                    12
-                )
-                if sum(max(closes[i - 1] - closes[i], 0.0) for i in range(len(closes) - 14, len(closes))) > 0
-                else None
+                round(rsi_audit["relative_strength"], 12)
+                if rsi_audit["relative_strength"] is not None else None
             ),
             "levels_20_high_values": highs[-20:],
             "levels_20_low_values": lows[-20:],
             "volume_20_values": volumes[-20:],
-            "method": "SMA: média aritmética dos fechamentos; RSI14: variante de média simples (SMA) dos ganhos e perdas dos últimos 14 retornos, não a suavização de Wilder; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último volume dividido pela média dos últimos 20.",
-            "rsi14_formula": "RSI = 100 - 100/(1 + RS); RS = média simples dos ganhos positivos / média simples das perdas absolutas nos últimos 14 retornos. Os vetores rsi14_gains e rsi14_losses permitem reproduzir o cálculo."
+            "method": "SMA: média aritmética dos fechamentos; RSI14: suavização de Wilder, inicializada pela média simples dos primeiros 14 retornos e atualizada recursivamente; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último volume dividido pela média dos últimos 20.",
+            "rsi14_formula": "Seed: média dos ganhos/perdas dos primeiros 14 retornos. Depois, média_Wilder_t = (média_Wilder_(t-1) * 13 + valor_t) / 14. RSI = 100 - 100/(1 + RS), RS = média_Wilder_ganhos / média_Wilder_perdas. Os vetores completos e as médias iniciais/finais permitem reproduzir o cálculo."
         },
         "indicators": {
             "sma20": round(sma20, 8),

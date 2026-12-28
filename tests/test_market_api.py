@@ -186,7 +186,7 @@ class MarketApiRouteTests(unittest.TestCase):
             ))
         ]
         plan = {
-            "status": "proposta", "direction": "long", "entry": 101,
+            "status": "proposta", "direction": "long", "entry": 101, "reference_price": 100,
             "stop_loss": 98, "take_profit": 107, "risk_reward": 2.0,
             "reason": "Estrutura validada.", "invalidation": "Perda do suporte.",
         }
