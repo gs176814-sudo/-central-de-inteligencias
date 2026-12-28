@@ -29,6 +29,7 @@ from central.forecast_journal import build_market_forecast
 from central.forecast_evaluation import evaluate_market_forecast, matured_pending_horizons
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
+from central.binance_margin import MarginDataError, fetch_margin_context
 from central.backtesting import run_sma_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
@@ -1101,6 +1102,14 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "execution": "disabled",
             }
         try:
+            snapshot["margin_context"] = fetch_margin_context(symbol)
+        except (MarginDataError, ValueError) as exc:
+            snapshot["margin_context"] = {
+                "status": "unavailable", "symbol": symbol,
+                "limitations": [str(exc)[:200]],
+                "execution": "disabled",
+            }
+        try:
             snapshot["paper_trade_feedback"] = summarize_trade_feedback(
                 configured_store().list_paper_trades(limit=500), symbol, interval
             )
@@ -1246,6 +1255,20 @@ def binance_options_context(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except OptionsDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/market/margin")
+def binance_margin_context(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Return Cross Margin pair eligibility and price index using MARKET_DATA only."""
+    try:
+        return fetch_margin_context(symbol)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MarginDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
