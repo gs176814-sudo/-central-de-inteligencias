@@ -132,3 +132,58 @@ def _group_accuracy(items: list[dict[str, Any]], field: str) -> dict[str, dict[s
         }
         for key, group in sorted(groups.items())
     }
+
+def summarize_trade_feedback(
+    trades: list[dict[str, Any]], symbol: str, interval: str, limit: int = 20,
+) -> dict[str, Any]:
+    """Summarize only closed paper trades for the same symbol/timeframe.
+
+    This is retrospective evidence for agent review, not a training label,
+    probability estimate, or automatic strategy adjustment.
+    """
+    normalized_symbol = str(symbol).strip().upper()
+    normalized_interval = str(interval).strip()
+    matched = [
+        item for item in trades
+        if item.get("kind") == "paper_trade"
+        and item.get("status") == "closed"
+        and str(item.get("symbol", "")).upper() == normalized_symbol
+        and str(item.get("interval") or "") == normalized_interval
+    ]
+    matched.sort(key=lambda item: item.get("closed_at") or item.get("created_at") or "")
+    selected = matched[-max(1, min(int(limit), 50)):]
+    wins = [item for item in selected if float(item.get("net_pnl") or 0) > 0]
+    losses = [item for item in selected if float(item.get("net_pnl") or 0) < 0]
+    returns = [float(item["return_pct"]) for item in selected if item.get("return_pct") is not None]
+    r_values = [float(item["r_multiple"]) for item in selected if item.get("r_multiple") is not None]
+    examples = [{
+        "closed_at": str(item.get("closed_at") or "")[:32],
+        "net_pnl": item.get("net_pnl"),
+        "return_pct": item.get("return_pct"),
+        "r_multiple": item.get("r_multiple"),
+        "exit_reason": item.get("exit_reason"),
+        "thesis": str(item.get("thesis") or "")[:180],
+        "invalidation": str(item.get("invalidation") or "")[:120],
+    } for item in selected[-5:]]
+    count = len(selected)
+    return {
+        "status": "available" if count else "no_matching_closed_paper_trades",
+        "symbol": normalized_symbol,
+        "interval": normalized_interval,
+        "sample_size": count,
+        "wins": len(wins),
+        "losses": len(losses),
+        "breakeven": count - len(wins) - len(losses),
+        "net_pnl_total": round(sum(float(item.get("net_pnl") or 0) for item in selected), 8),
+        "win_rate_pct": round(len(wins) / count * 100, 2) if count else None,
+        "average_return_pct": round(sum(returns) / len(returns), 6) if returns else None,
+        "average_r_multiple": round(sum(r_values) / len(r_values), 6) if r_values else None,
+        "sample_quality": "insufficient" if count < 30 else "descriptive_only",
+        "warning": (
+            "Sem amostra comparável." if count == 0 else
+            "Amostra pequena: use apenas para formular perguntas e revisar erros; não inferir vantagem estatística." if count < 30 else
+            "Estatística descritiva retrospectiva; não é probabilidade futura nem prova de causalidade."
+        ),
+        "recent_examples": examples,
+    }
+
