@@ -81,7 +81,7 @@ class ManagerChatApiTests(unittest.TestCase):
         audit = configured_store().audit_events()
         self.assertEqual(
             [event["event"] for event in audit],
-            ["manager_chat_message_created", "manager_chat_message_created"],
+            ["created", "manager_chat_message_created", "manager_chat_message_created"],
         )
 
     def test_chat_history_is_isolated_by_conversation(self):
