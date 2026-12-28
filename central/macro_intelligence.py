@@ -49,7 +49,18 @@ def fetch_sgs_series(code: int, limit: int = 5) -> list[dict]:
                 raise ValueError("A série SGS não está em ordem cronológica estrita.")
             previous_date = parsed_date
             result.append({"date": date, "value": value})
-    except (KeyError, TypeError, ValueError) as exc:
+    except ValueError as exc:
+        detail = str(exc)
+        if "observação futura" in detail.lower():
+            raise MacroDataError(
+                f"A série SGS {code} retornou observação futura; o dado foi rejeitado por integridade temporal."
+            ) from exc
+        if "ordem cronológica" in detail.lower():
+            raise MacroDataError(
+                f"A série SGS {code} retornou observações fora de ordem cronológica; os dados foram rejeitados."
+            ) from exc
+        raise MacroDataError(f"Formato inválido na série SGS {code}.") from exc
+    except (KeyError, TypeError) as exc:
         raise MacroDataError(f"Formato inválido na série SGS {code}.") from exc
     return result
 
