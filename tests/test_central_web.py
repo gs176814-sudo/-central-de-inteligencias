@@ -50,6 +50,7 @@ class WebMvpTests(unittest.TestCase):
 
     def test_agent_execution_exposes_operational_status_not_internal_findings(self):
         self.assertIn("Detalhes operacionais dos 7 papéis", self.html)
+        self.assertIn("provedor não identificado", self.html)
         self.assertIn("Grupo 1:", self.html)
         self.assertIn("Grupo 2:", self.html)
         self.assertIn("Requisições restantes:", self.html)
