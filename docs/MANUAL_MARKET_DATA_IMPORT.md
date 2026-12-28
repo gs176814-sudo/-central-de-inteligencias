@@ -19,7 +19,7 @@ time,open,high,low,close,volume
 
 Campos opcionais: `spread` e `real_volume`.
 
-- `time`: Unix em segundos, Unix em milissegundos ou ISO-8601 com fuso horário.
+- `time`: timestamp de abertura do candle, Unix em segundos, Unix em milissegundos ou ISO-8601 com fuso horário. Envie somente candles já fechados.
 - `open/high/low/close`: valores numéricos positivos.
 - `volume`: volume reportado pelo CSV; a Central não presume que seja volume negociado real.
 - Separador aceito: vírgula ou ponto e vírgula. Com ponto e vírgula, números decimais com vírgula são aceitos.
@@ -39,7 +39,7 @@ O arquivo de exemplo `local/market_data_template.csv` contém o cabeçalho.
 ## Limitações e controles
 
 - A importação não é uma conexão contínua; o CEO precisa enviar um novo CSV para atualizar o feed.
-- A Central rejeita CSV desatualizado, fora de ordem, com OHLC inválido ou com menos de 60 candles.
+- A Central rejeita CSV desatualizado, fora de ordem, com OHLC inválido ou com menos de 60 candles. A última barra precisa estar fechada; o relógio pode ter no máximo 30 segundos de diferença para o futuro.
 - Apenas o snapshot mais recente por origem/símbolo/timeframe é mantido; não há crescimento ilimitado de histórico bruto.
 - A análise marca liquidez como indisponível porque o CSV não fornece tick bid/ask nem profundidade de livro.
 - O volume é marcado como reportado e não verificado.
