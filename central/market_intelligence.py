@@ -103,6 +103,49 @@ def _rsi(values: list[float], period: int = 14) -> float:
     return _rsi_components(values, period)["rsi"]
 
 
+def _analyze_price_action(opens: list[float], highs: list[float], lows: list[float], closes: list[float], volumes: list[float], open_times: list[int]) -> dict[str, Any]:
+    """Describe confirmed OHLCV structure; all pattern labels remain hypotheses."""
+    radius = 2
+    swing_highs, swing_lows = [], []
+    for index in range(radius, len(closes) - radius):
+        high_window = highs[index-radius:index+radius+1]
+        low_window = lows[index-radius:index+radius+1]
+        if highs[index] == max(high_window) and high_window.count(highs[index]) == 1:
+            swing_highs.append({"index": index, "price": highs[index], "time": open_times[index]})
+        if lows[index] == min(low_window) and low_window.count(lows[index]) == 1:
+            swing_lows.append({"index": index, "price": lows[index], "time": open_times[index]})
+    last_highs, last_lows = swing_highs[-2:], swing_lows[-2:]
+    hh = len(last_highs) == 2 and last_highs[-1]["price"] > last_highs[-2]["price"]
+    lh = len(last_highs) == 2 and last_highs[-1]["price"] < last_highs[-2]["price"]
+    hl = len(last_lows) == 2 and last_lows[-1]["price"] > last_lows[-2]["price"]
+    ll = len(last_lows) == 2 and last_lows[-1]["price"] < last_lows[-2]["price"]
+    if hh and hl: structure, reason = "altista", "Últimos pivôs confirmados formam topos e fundos ascendentes."
+    elif lh and ll: structure, reason = "baixista", "Últimos pivôs confirmados formam topos e fundos descendentes."
+    elif len(last_highs) == 2 and len(last_lows) == 2: structure, reason = "lateral_ou_transicao", "Topos e fundos não confirmam sequência direcional consistente."
+    else: structure, reason = "inconclusiva", "Histórico insuficiente de pivôs confirmados."
+    prior_high, prior_low = max(highs[-21:-1]), min(lows[-21:-1])
+    breakout = "fechamento_acima_da_maxima_anterior" if closes[-1] > prior_high else ("fechamento_abaixo_da_minima_anterior" if closes[-1] < prior_low else "sem_rompimento_confirmado_no_fechamento")
+    candle_range = max(highs[-1] - lows[-1], 1e-12)
+    body = abs(closes[-1] - opens[-1])
+    upper, lower = highs[-1] - max(opens[-1], closes[-1]), min(opens[-1], closes[-1]) - lows[-1]
+    if body / candle_range <= 0.10: candle_read = "corpo_muito_pequeno_indecisao"
+    elif lower / candle_range >= 0.60 and closes[-1] >= opens[-1]: candle_read = "rejeicao_inferior_hipotese"
+    elif upper / candle_range >= 0.60 and closes[-1] <= opens[-1]: candle_read = "rejeicao_superior_hipotese"
+    elif closes[-1] > opens[-1] and body / candle_range >= 0.65: candle_read = "candle_de_forca_compradora"
+    elif closes[-1] < opens[-1] and body / candle_range >= 0.65: candle_read = "candle_de_forca_vendedora"
+    else: candle_read = "candle_sem_padrao_isolado_relevante"
+    recent_range = max(highs[-10:]) - min(lows[-10:])
+    baseline_range = max(highs[-30:]) - min(lows[-30:])
+    compression = recent_range / baseline_range if baseline_range > 0 else None
+    volatility = "compressao_relativa" if compression is not None and compression <= 0.35 else ("expansao_ou_amplitude_ampla" if compression is not None and compression >= 0.80 else "sem_compressao_clara")
+    return {"method": "Pivôs locais com 2 candles de confirmação; rompimento exige fechamento além dos 20 candles anteriores; candle classificado por proporção de corpo e pavios.",
+        "structure": structure, "structure_reason": reason, "swing_highs": last_highs, "swing_lows": last_lows,
+        "higher_highs": hh, "higher_lows": hl, "lower_highs": lh, "lower_lows": ll, "breakout": breakout,
+        "last_candle_read": candle_read, "last_candle_body_ratio": round(body/candle_range, 4),
+        "last_candle_upper_wick_ratio": round(upper/candle_range, 4), "last_candle_lower_wick_ratio": round(lower/candle_range, 4),
+        "range_compression_ratio_10_vs_30": round(compression, 4) if compression is not None else None,
+        "volatility_state": volatility, "classification_warning": "Leitura algorítmica descritiva; pivôs dependem de candles posteriores e padrões não são sinais autônomos."}
+
 def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     if len(candles) < 50:
         raise ValueError("São necessários pelo menos 50 candles.")
@@ -139,6 +182,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     recent_low = min(lows[-20:])
     average_volume20 = _sma(volumes, 20)
     volume_ratio = volumes[-1] / average_volume20 if average_volume20 else None
+    price_action = _analyze_price_action(opens, highs, lows, closes, volumes, open_times)
 
     if price > sma20 > sma50 and 50 <= rsi14 < 70:
         bias = "altista"
@@ -192,6 +236,11 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "resistance_20": recent_high,
             "support_20": recent_low,
         },
+        "price_action": price_action,
+        "chart_candles": [
+            {"time": open_times[index] // 1000, "open": opens[index], "high": highs[index], "low": lows[index], "close": closes[index], "volume": volumes[index]}
+            for index in range(max(0, len(candles) - 80), len(candles))
+        ],
         "bias": bias,
         "rationale": rationale,
         "limitations": [
