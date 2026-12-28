@@ -2,6 +2,7 @@ import json
 import os
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from central.ai_providers import (
     call_compatible, configured_provider_names, provider_status, resolve_provider, provider_model,
@@ -43,6 +44,21 @@ class AIProviderRegistryTests(unittest.TestCase):
         with patch.dict(os.environ, {"CLOUDFLARE_API_TOKEN": "private-test-key"}, clear=True):
             self.assertNotIn("cloudflare", configured_provider_names())
             self.assertIn("CLOUDFLARE_ACCOUNT_ID", provider_status()["missing_requirements"])
+
+    @patch("central.ai_providers.urlopen")
+    def test_recoverable_model_and_payment_http_errors_allow_free_fallback(self, mocked):
+        payload = json.dumps({"messages": [{"role": "user", "content": "Teste"}]}).encode()
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
+            with patch("central.ai_providers.time.sleep"):
+                for code in (402, 404):
+                    mocked.side_effect = HTTPError(
+                        "https://generativelanguage.googleapis.com", code,
+                        "Recoverable provider error", {}, None
+                    )
+                    result = call_compatible("gemini", payload, "Macro e Notícias", "gemini-3.5-flash-lite")
+                    self.assertTrue(result["fallback_eligible"])
+                    self.assertFalse(result["retryable"])
+                    self.assertNotIn("private-test-key", json.dumps(result))
 
     @patch("central.ai_providers.urlopen")
     def test_compatible_call_normalizes_payload_and_never_returns_secret(self, mocked):
