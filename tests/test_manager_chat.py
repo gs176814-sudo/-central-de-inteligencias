@@ -31,6 +31,10 @@ class ManagerChatApiTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_chat_persists_user_and_manager_reply_without_changing_snapshot_revision(self):
+        configured_store().create_record("projects", {
+            "name": "Central de Inteligências",
+            "goal": "Coordenar agentes e entregar relatórios ao CEO.",
+        })
         initial = self.client.get("/api/snapshot", headers=self.headers)
         self.assertEqual(initial.status_code, 200)
         initial_revision = initial.json()["revision"]
@@ -55,6 +59,11 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(response.json()["status"], "completed")
         self.assertEqual(response.json()["provider"], "Groq")
         self.assertEqual(call.call_args.args[0], "groq")
+        provider_payload = json.loads(call.call_args.args[1].decode("utf-8"))
+        context_message = provider_payload["messages"][1]["content"]
+        self.assertIn("CONTEXTO INTERNO DA CENTRAL", context_message)
+        self.assertIn("Central de Inteligências", context_message)
+        self.assertIn("Coordenar agentes", context_message)
 
         history = self.client.get(
             "/api/chat/history",
@@ -72,7 +81,7 @@ class ManagerChatApiTests(unittest.TestCase):
         audit = configured_store().audit_events()
         self.assertEqual(
             [event["event"] for event in audit],
-            ["manager_chat_message_created", "manager_chat_message_created"],
+            ["created", "manager_chat_message_created", "manager_chat_message_created"],
         )
 
     def test_chat_history_is_isolated_by_conversation(self):
