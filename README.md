@@ -46,8 +46,10 @@ Consulte também a [matriz de integrações](docs/PLATFORM_INTEGRATION_MATRIX.md
 1. **Inteligência e sinais:** análises e cenários para decisão e execução manual pelo CEO.
 2. **Operações sob aprovação:** qualquer futura integração de execução deverá exigir autorização específica antes de cada ordem, com controles e auditoria próprios.
 3. A aprovação administrativa registrada no painel não é, por si só, autorização técnica para enviar uma ordem.
-4. O código atualmente implantado não oferece endpoints de envio de ordens e mantém a execução externa desativada.
-5. Nunca inserir tokens, chaves privadas ou connection strings no frontend, em commits ou em mensagens. Segredos ficam somente nas variáveis de ambiente do servidor.
+4. A imagem de produção usa `Dockerfile.central`, copia somente `central/` e inicia `central.server:app`; ela não inclui o executor legado da raiz.
+5. **Atenção ao código legado:** o repositório também mantém arquivos antigos na raiz, como `main.py` e `executor.py`, de outro bot que possui lógica própria de ordens. Eles não fazem parte da Central implantada e não devem ser executados como se fossem o backend atual. Permanecem isolados até auditoria e decisão específica.
+6. O backend da Central não oferece endpoints de envio de ordens e mantém a execução externa desativada.
+7. Nunca inserir tokens, chaves privadas ou connection strings no frontend, em commits ou em mensagens. Segredos ficam somente nas variáveis de ambiente do servidor.
 
 ## Sincronização segura dos dados
 
