@@ -121,13 +121,13 @@ class AgentRuntimeTests(unittest.TestCase):
         }
         with patch.object(runtime, "_PROVIDER_TOKENS_REMAINING", None):
             with patch.object(runtime, "_PROVIDER_TOKENS_RESET_AT", None):
-            with patch.object(runtime, "_PROVIDER_REQUESTS_REMAINING", None):
-                with patch.object(runtime, "_PROVIDER_REQUESTS_RESET_AT", None):
-                    _update_provider_quota(headers)
-                    self.assertEqual(runtime._PROVIDER_TOKENS_REMAINING, 4200.0)
-                    self.assertAlmostEqual(runtime._PROVIDER_TOKENS_RESET_AT, 107.66)
-                    self.assertEqual(runtime._PROVIDER_REQUESTS_REMAINING, 2)
-                    self.assertAlmostEqual(runtime._PROVIDER_REQUESTS_RESET_AT, 220.0)
+                with patch.object(runtime, "_PROVIDER_REQUESTS_REMAINING", None):
+                    with patch.object(runtime, "_PROVIDER_REQUESTS_RESET_AT", None):
+                        _update_provider_quota(headers)
+                        self.assertEqual(runtime._PROVIDER_TOKENS_REMAINING, 4200.0)
+                        self.assertAlmostEqual(runtime._PROVIDER_TOKENS_RESET_AT, 107.66)
+                        self.assertEqual(runtime._PROVIDER_REQUESTS_REMAINING, 2)
+                        self.assertAlmostEqual(runtime._PROVIDER_REQUESTS_RESET_AT, 220.0)
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
