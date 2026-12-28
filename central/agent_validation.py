@@ -32,6 +32,8 @@ def _parse_datetime(value: Any) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
+            if len(raw) == 10:
+                return parsed.replace(tzinfo=timezone.utc)
             return None
         return parsed.astimezone(timezone.utc)
     except ValueError:
