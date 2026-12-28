@@ -128,26 +128,45 @@ def resolve_provider(role: str) -> str | None:
 
 
 def _response_text(data: Any) -> str:
+    """Extract only user-facing completion text from an OpenAI-compatible response.
+
+    Deliberately ignore reasoning/internal channels: they are not a substitute for
+    a final answer and must never be surfaced as if they were one.
+    """
     if not isinstance(data, dict):
         raise ValueError("resposta JSON não é um objeto")
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
         raise ValueError("resposta sem choices válidas")
-    message = choices[0].get("message")
+    choice = choices[0]
+    message = choice.get("message")
     if not isinstance(message, dict):
+        legacy_text = choice.get("text")
+        if isinstance(legacy_text, str) and legacy_text.strip():
+            return legacy_text.strip()
         raise ValueError("resposta sem message válida")
     content = message.get("content")
     if isinstance(content, str):
         result = content.strip()
     elif isinstance(content, list):
-        result = "\\n".join(
-            part["text"] for part in content
-            if isinstance(part, dict) and isinstance(part.get("text"), str)
-        ).strip()
+        parts = []
+        for part in content:
+            if not isinstance(part, dict):
+                continue
+            text = part.get("text")
+            if isinstance(text, str) and part.get("type", "text") in {"text", "output_text"}:
+                if text.strip():
+                    parts.append(text.strip())
+        result = " ".join(parts).strip()
     else:
         result = ""
+    # Some compatible gateways populate the legacy completion field on a
+    # chat-completion choice. Accept it only as visible completion text.
+    if not result and isinstance(choice.get("text"), str):
+        result = choice["text"].strip()
     if not result:
-        raise ValueError("campo content ausente ou vazio")
+        finish_reason = str(choice.get("finish_reason") or "não informado")[:40]
+        raise ValueError(f"texto final ausente (finish_reason={finish_reason})")
     return result
 
 

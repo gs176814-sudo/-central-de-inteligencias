@@ -15,6 +15,19 @@
 @media(max-width:560px){.shell{padding:14px}.top{align-items:flex-start;flex-direction:column}.heading{flex-direction:column}.metrics{gap:8px}.metric{padding:12px}.metric strong{font-size:21px}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.table{font-size:11px}.table th,.table td{padding:7px}}
 .manager-chat{margin-bottom:16px}.manager-chat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.manager-chat-head h3{margin:0 0 5px}.manager-chat-messages{display:flex;flex-direction:column;gap:10px;min-height:180px;max-height:420px;overflow-y:auto;padding:12px;margin:12px 0;background:#0b1524;border:1px solid var(--line);border-radius:12px}.manager-chat-message{max-width:92%;padding:11px 13px;border:1px solid var(--line);border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:13px}.manager-chat-message.user{align-self:flex-end;background:#173553;border-color:#315b7d}.manager-chat-message.assistant{align-self:flex-start;background:#142235}.manager-chat-meta{display:block;color:var(--muted);font-size:10px;margin-top:6px}.manager-chat-form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.manager-chat-form textarea{min-height:64px;max-height:160px}.manager-chat-note{margin-top:8px;color:var(--muted);font-size:11px;line-height:1.45}@media(max-width:560px){.manager-chat-head{flex-direction:column}.manager-chat-form{grid-template-columns:1fr}.manager-chat-form button{width:100%}.manager-chat-message{max-width:100%}}
 </style>
+<style>
+.guided-workflow{border:1px solid var(--line);background:linear-gradient(145deg,#14243a,#101b2b);border-radius:14px;padding:15px;margin:14px 0}
+.guided-workflow-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.guided-workflow h4{margin:0 0 5px;font-size:14px}
+.guided-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.guided-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.guided-result{border:1px solid var(--line);background:#0c1727;border-radius:11px;padding:12px;margin-top:9px}
+.guided-result p{font-size:13px;line-height:1.5;color:var(--muted);margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.guided-result strong{font-size:13px}
+.guided-candidate{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.guided-candidate button{padding:7px 10px}
+@media(max-width:560px){.guided-grid{grid-template-columns:1fr}.guided-workflow-head{flex-direction:column}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -39,6 +52,19 @@
 <section id="overview" class="page active"><div class="heading"><div><h2>Painel executivo</h2><p>Visão do trabalho registrado nesta instalação do navegador.</p></div><button class="primary" data-open="taskModal">+ Nova tarefa</button></div>
 <div class="panel manager-chat" id="managerChatPanel">
  <div class="manager-chat-head"><div><h3>Converse com o Gerente-Geral</h3><p class="muted small">Seu canal direto com a coordenação da Central.</p></div><div class="row"><span class="tag yellow" id="managerChatProvider">Aguardando conexão</span><button type="button" id="newManagerConversation">Nova conversa</button></div></div>
+ <div class="guided-workflow" id="guidedWorkflow">
+  <div class="guided-workflow-head"><div><h4>Assistente de análise guiada</h4><p class="muted small">Selecione o objetivo. A análise completa usa os sete agentes reais e dados disponíveis no backend.</p></div><span class="tag green">Somente leitura</span></div>
+  <div class="guided-grid">
+   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5" disabled>MetaTrader 5 • após ativar a ponte</option><option value="csv" disabled>IQ Option / Quotex • após importar CSV</option></select></div>
+   <div><label for="guidedAssetMode">Ativo</label><select id="guidedAssetMode"><option value="single">Escolher um ativo</option><option value="scan">Procurar oportunidades</option></select></div>
+   <div id="guidedSymbolWrap"><label for="guidedSymbol">Símbolo Binance</label><input id="guidedSymbol" maxlength="20" value="BTCUSDT" placeholder="Ex.: BTCUSDT"></div>
+   <div><label for="guidedInterval">Timeframe</label><select id="guidedInterval"><option value="best">Analisar qual o melhor tempo</option><option value="15m">15 minutos</option><option value="1h" selected>1 hora</option><option value="4h">4 horas</option><option value="1d">1 dia</option></select></div>
+   <div class="full"><label for="guidedObjective">Objetivo</label><select id="guidedObjective"><option value="analysis">Análise completa</option><option value="simulation">Avaliar possível operação simulada</option><option value="opportunity">Encontrar e avaliar oportunidade</option></select></div>
+  </div>
+  <div class="guided-actions"><button type="button" class="primary" id="guidedRunReview">Coordenar os 7 agentes</button><button type="button" id="guidedScan">Procurar oportunidades em vários ativos</button></div>
+  <p class="small muted" id="guidedStatus" role="status" aria-live="polite">O radar inicial faz uma triagem técnica de oito pares líquidos da Binance. A triagem não é recomendação nem substitui a revisão multiagente.</p>
+  <div id="guidedResults" aria-live="polite"></div>
+ </div>
  <div class="manager-chat-messages" id="managerChatMessages" aria-live="polite"><div class="empty">Conecte o backend pelo botão no topo para iniciar uma conversa persistente com o Gerente-Geral.</div></div>
  <form id="managerChatForm" class="manager-chat-form"><textarea id="managerChatInput" maxlength="4000" required placeholder="Escreva sua solicitação para o Gerente-Geral..."></textarea><button class="primary" id="managerChatSend" type="submit">Enviar mensagem</button></form>
  <div class="manager-chat-note" id="managerChatStatus">As conversas serão salvas no Neon. O modelo efetivo e o provedor aparecem nos metadados; este chat não envia ordens nem executa ações externas.</div>
@@ -697,6 +723,96 @@ $('#uploadManualCsv').addEventListener('click',async()=>{
   $('#manualCsvResult').innerHTML='<article class="item"><strong>Importado: '+esc(data.source)+'</strong><p>'+esc(data.symbol)+' • '+esc(data.timeframe)+' • '+esc(data.bars)+' candles fechados</p><p>Último fechamento: '+esc(data.latest_bar_close_time)+'</p><p class="small muted">Fonte manual, volume não verificado, liquidez indisponível. Execução desabilitada.</p></article>';
  }catch(e){$('#manualCsvResult').textContent=e.message;}finally{button.disabled=false;}
 });
+})();
+</script>
+<script>
+(()=>{'use strict';
+const root=document.getElementById('guidedWorkflow');if(!root)return;
+const $=id=>document.getElementById(id);
+const status=$('guidedStatus'),results=$('guidedResults');
+const token=()=>window.centralGetApiToken?.();
+const symbols=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','ADAUSDT','DOGEUSDT','LINKUSDT'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function headers(){const t=token();if(!t)throw Error('Conecte o backend pelo botão no topo.');return {'Authorization':'Bearer '+t};}
+async function get(path){const r=await fetch(path,{headers:headers(),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Consulta não concluída ('+r.status+').');return d;}
+function card(title,body){const el=document.createElement('article');el.className='guided-result';const h=document.createElement('strong');h.textContent=title;const p=document.createElement('p');p.textContent=body;el.append(h,p);return el;}
+function renderCandidates(items){
+ results.replaceChildren();
+ if(!items.length){results.append(card('Nenhum candidato válido','Não foi possível obter dados suficientes para a triagem. Isso não significa que não existam oportunidades.'));return;}
+ items.forEach(x=>{
+  const el=document.createElement('article');el.className='guided-result guided-candidate';
+  const info=document.createElement('div');const h=document.createElement('strong');h.textContent=x.symbol+' • '+x.bias;
+  const p=document.createElement('p');p.textContent='Preço '+Number(x.price).toLocaleString('pt-BR',{maximumFractionDigits:8})+' • RSI '+(x.rsi==null?'—':x.rsi.toFixed(1))+' • Volume/média '+(x.volume==null?'—':x.volume.toFixed(2)+'x');
+  info.append(h,p);const b=document.createElement('button');b.type='button';b.textContent='Selecionar ativo';
+  b.addEventListener('click',()=>{$('guidedSymbol').value=x.symbol;$('guidedAssetMode').value='single';$('guidedSymbolWrap').classList.remove('hidden');status.textContent=x.symbol+' selecionado. Agora execute a revisão dos sete agentes.';});
+  el.append(info,b);results.append(el);
+ });
+}
+async function scan(){
+ if($('guidedPlatform').value!=='binance'){status.textContent='O radar multiactivo está disponível nesta etapa somente para Binance Spot.';return;}
+ status.textContent='Consultando dados públicos de '+symbols.length+' pares. Nenhum agente será chamado nesta triagem inicial.';
+ results.replaceChildren();$('guidedScan').disabled=true;
+ try{
+  const interval=$('guidedInterval').value==='best'?'1h':$('guidedInterval').value;
+  const settled=await Promise.allSettled(symbols.map(async symbol=>{
+   const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}));
+   return {symbol:d.symbol,price:Number(d.price),bias:d.bias,rsi:Number(d.indicators?.rsi14),volume:Number(d.indicators?.volume_vs_avg20),sma20:Number(d.indicators?.sma20),sma50:Number(d.indicators?.sma50)};
+  }));
+  const found=settled.filter(x=>x.status==='fulfilled').map(x=>x.value).filter(x=>Number.isFinite(x.price)&&x.price>0);
+  found.sort((a,b)=>(Number.isFinite(b.volume)?b.volume:0)-(Number.isFinite(a.volume)?a.volume:0));
+  renderCandidates(found);
+  const failures=settled.length-found.length;
+  status.textContent='Triagem concluída: '+found.length+' pares com dados; '+failures+' indisponíveis. Ordenação por volume relativo, sem probabilidade ou promessa de entrada. Selecione um ativo para a revisão completa.';
+ }catch(e){status.textContent=e.message;}
+ finally{$('guidedScan').disabled=false;}
+}
+function timeframeScore(d){
+ const p=Number(d.price),a=Number(d.indicators?.sma20),b=Number(d.indicators?.sma50),r=Number(d.indicators?.rsi14),v=Number(d.indicators?.volume_vs_avg20);
+ let score=0;
+ if([p,a,b].every(Number.isFinite)){if((p>a&&a>b)||(p<a&&a<b))score+=2;else if(p>a||p<a)score+=1;}
+ if(Number.isFinite(r)&&r>=35&&r<=65)score+=1;
+ if(Number.isFinite(v)&&v>=1)score+=1;
+ return score;
+}
+async function bestTimeframe(symbol){
+ const intervals=['15m','1h','4h','1d'];
+ status.textContent='Comparando '+intervals.join(', ')+' com dados públicos. Isso mede aderência técnica preliminar, não identifica um timeframe universalmente melhor.';
+ const settled=await Promise.allSettled(intervals.map(async interval=>({interval,data:await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}))})));
+ const valid=settled.filter(x=>x.status==='fulfilled').map(x=>x.value).sort((a,b)=>timeframeScore(b.data)-timeframeScore(a.data));
+ if(!valid.length)throw Error('Não foi possível comparar timeframes com dados válidos.');
+ const best=valid[0];$('guidedInterval').value=best.interval;
+ const summary=valid.map(x=>x.interval+': aderência '+timeframeScore(x.data)+'/4, viés '+x.data.bias+', RSI '+Number(x.data.indicators?.rsi14).toFixed(1)).join(' • ');
+ results.append(card('Comparação de timeframes',summary+' • Selecionado: '+best.interval+'. O resultado é uma triagem técnica e será reavaliado pelos agentes.'));
+ return best.interval;
+}
+async function review(){
+ if($('guidedAssetMode').value==='scan'){status.textContent='Selecione um ativo nos resultados do radar antes de executar os sete agentes.';return;}
+ const symbol=$('guidedSymbol').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
+ if($('guidedPlatform').value!=='binance'){status.textContent='Nesta etapa, a análise guiada está conectada ao feed público Binance Spot. MT5 e CSV continuam nos painéis próprios até a seleção explícita de fonte ser integrada.';return;}
+ $('guidedRunReview').disabled=true;results.replaceChildren();
+ try{
+  let interval=$('guidedInterval').value;
+  if(interval==='best')interval=await bestTimeframe(symbol);
+  status.textContent='Gerente-Geral coordenando os seis especialistas e consolidando o relatório...';
+  const data=await get('/api/market/agents?'+new URLSearchParams({symbol,interval,limit:'100'}));
+  const plan=data.trade_plan||{};
+  const summary=plan.status==='proposta'
+   ? 'PROPOSTA ANALÍTICA — '+String(plan.direction||'').toUpperCase()+' • Entrada '+plan.entry+' • Stop '+plan.stop_loss+' • Alvo '+plan.take_profit+' • R:R '+plan.risk_reward+'. Ainda não foi aprovada nem aberta como paper trade.'
+   : 'SEM ENTRADA — '+(plan.reason||'As condições não passaram pelos gates de validação.');
+  results.append(card('Decisão do Gerente-Geral',summary));
+  results.append(card('Relatório consolidado',data.manager_report||'Relatório não retornado.'));
+  const roles=Array.isArray(data.roles)?data.roles:[];
+  roles.forEach(agent=>results.append(card((agent.agent||'Agente')+' • '+(agent.status||'sem estado'),agent.finding||'Sem parecer disponível.')));
+  const groups=(data.groups||[]).map(g=>g.name+': '+g.completed+'/'+g.total).join(' • ');
+  results.append(card('Validação e execução',groups+' • Execução externa desativada. Fonte: '+(data.market_data_source||'não informada')+'.'));
+  status.textContent='Revisão concluída. A proposta, se houver, é somente analítica; a etapa persistente de aprovação do CEO e criação de paper trade ainda será integrada. Nenhuma ordem foi enviada.';
+ }catch(e){status.textContent='Análise não concluída: '+e.message;}
+ finally{$('guidedRunReview').disabled=false;}
+}
+$('guidedAssetMode').addEventListener('change',()=>{$('guidedSymbolWrap').classList.toggle('hidden',$('guidedAssetMode').value==='scan');});
+$('guidedScan').addEventListener('click',scan);
+$('guidedRunReview').addEventListener('click',review);
 })();
 </script>
 </body></html>
