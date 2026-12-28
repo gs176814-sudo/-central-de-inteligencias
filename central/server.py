@@ -1433,7 +1433,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["futures_context"] = fetch_futures_context(symbol)
             else:
-                raise FuturesDataError("Contexto Futures Binance não se aplica à fonte MT5.")
+                raise FuturesDataError("Contexto Futures Binance não se aplica a esta fonte de mercado.")
         except (FuturesDataError, ValueError) as exc:
             snapshot["futures_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1444,7 +1444,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["options_context"] = fetch_options_context(symbol)
             else:
-                raise OptionsDataError("Contexto Options Binance não se aplica à fonte MT5.")
+                raise OptionsDataError("Contexto Options Binance não se aplica a esta fonte de mercado.")
         except (OptionsDataError, ValueError) as exc:
             snapshot["options_context"] = {
                 "status": "unavailable", "underlying": symbol,
@@ -1455,7 +1455,7 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
             if data_source == "Binance Spot":
                 snapshot["margin_context"] = fetch_margin_context(symbol)
             else:
-                raise MarginDataError("Contexto Margin Binance não se aplica à fonte MT5.")
+                raise MarginDataError("Contexto Margin Binance não se aplica a esta fonte de mercado.")
         except (MarginDataError, ValueError) as exc:
             snapshot["margin_context"] = {
                 "status": "unavailable", "symbol": symbol,
@@ -1580,6 +1580,21 @@ def evaluate_market_forecasts(
                 candles = _mt5_rates_to_klines(mt5_data)
                 evaluated = apply_forecast_evaluation(
                     item, candles, source_label="MetaTrader 5 closed candle"
+                )
+            elif str(item.get("source", "")).startswith("Manual CSV:"):
+                venue = str(item.get("source", "")).split(":", 1)[1].strip()
+                manual_data = store.get_manual_market_snapshot(
+                    venue, item.get("symbol", ""), item.get("interval", "")
+                )
+                if not manual_data:
+                    errors.append({
+                        "symbol": str(item.get("symbol", ""))[:20],
+                        "detail": "Snapshot CSV histórico não está disponível para avaliar este horizonte.",
+                    })
+                    continue
+                candles = _mt5_rates_to_klines(manual_data)
+                evaluated = apply_forecast_evaluation(
+                    item, candles, source_label="Manual CSV closed candle (" + venue + ")"
                 )
             else:
                 evaluated = evaluate_market_forecast(item)
