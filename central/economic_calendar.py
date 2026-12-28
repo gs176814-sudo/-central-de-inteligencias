@@ -26,9 +26,8 @@ class CalendarDataError(RuntimeError):
 
 
 def _unescape_ics(value: str) -> str:
-    return (value.replace(r"\\n", "\n").replace(r"\\,", ",")
-            .replace(r"\\;", ";").replace(r"\\\\", "\\"))
-
+    return (value.replace(r"\n", "\n").replace(r"\,", ",")
+            .replace(r"\;", ";").replace(r"\\", "\\"))
 
 def _unfold_ics(text: str) -> list[str]:
     lines: list[str] = []
