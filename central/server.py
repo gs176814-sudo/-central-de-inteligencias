@@ -1145,6 +1145,9 @@ def list_market_forecasts(
             "proposals": sum(x.get("decision_status") == "proposta" for x in items),
             "no_entry": sum(x.get("decision_status") == "sem_entrada" for x in items),
             "pending_evaluation": sum(x.get("evaluation_status") == "pending" for x in items),
+            "completed_evaluation": sum(x.get("evaluation_status") == "completed" for x in items),
+            "partial_evaluation": sum(x.get("evaluation_status") == "partial" for x in items),
+            "unavailable_evaluation": sum(x.get("evaluation_status") == "unavailable" for x in items),
         },
     }
 
