@@ -110,7 +110,8 @@ def fetch_evaluation_candles(
 
 
 def apply_forecast_evaluation(
-    record: dict[str, Any], candles: list[list], now: datetime | None = None
+    record: dict[str, Any], candles: list[list], now: datetime | None = None,
+    source_label: str = "Binance Spot public 5m candle close",
 ) -> dict[str, Any]:
     """Update only matured pending horizons; retain the original decision unchanged."""
     updated = json.loads(json.dumps(record, ensure_ascii=False))
@@ -183,7 +184,7 @@ def apply_forecast_evaluation(
                 None if directional_return is None or abs(directional_return) <= 1e-9
                 else directional_return > 0
             ),
-            "source": "Binance Spot public 5m candle close",
+            "source": source_label,
             "return_basis": "Gross price change; excludes fees, spread, funding and slippage.",
             "evaluated_at": current.isoformat(),
         }
