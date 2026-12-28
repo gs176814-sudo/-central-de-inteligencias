@@ -19,7 +19,7 @@ SUPPORTED_INTERVALS = frozenset({
     "8h", "12h", "1d", "3d", "1w", "1M",
 })
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
-BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
+BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
 
 class MarketDataError(RuntimeError):
@@ -48,8 +48,14 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[li
     try:
         with urlopen(request, timeout=8) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
-        raise MarketDataError("Não foi possível obter candles públicos da Binance.") from exc
+    except HTTPError as exc:
+        raise MarketDataError(
+            f"Binance Market Data API respondeu HTTP {exc.code} ao consultar candles."
+        ) from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise MarketDataError(
+            f"Falha de rede ou resposta inválida ao consultar candles ({type(exc).__name__})."
+        ) from exc
     if not isinstance(payload, list):
         raise MarketDataError("A fonte retornou candles em formato inválido.")
     now_ms = int(time.time() * 1000)
@@ -154,7 +160,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     }
 
 
-BINANCE_DEPTH_URL = "https://api.binance.com/api/v3/depth"
+BINANCE_DEPTH_URL = "https://data-api.binance.vision/api/v3/depth"
 
 
 def fetch_order_book(symbol: str, limit: int = 100) -> dict:
@@ -169,8 +175,14 @@ def fetch_order_book(symbol: str, limit: int = 100) -> dict:
     try:
         with urlopen(request, timeout=8) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
-        raise MarketDataError("Não foi possível obter o livro de ofertas público da Binance.") from exc
+    except HTTPError as exc:
+        raise MarketDataError(
+            f"Binance Market Data API respondeu HTTP {exc.code} ao consultar o livro de ofertas."
+        ) from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise MarketDataError(
+            f"Falha de rede ou resposta inválida ao consultar o livro de ofertas ({type(exc).__name__})."
+        ) from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("bids"), list) or not isinstance(payload.get("asks"), list):
         raise MarketDataError("A Binance retornou um livro de ofertas em formato inválido.")
     return payload
