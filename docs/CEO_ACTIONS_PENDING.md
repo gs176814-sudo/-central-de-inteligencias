@@ -15,9 +15,9 @@ Em 28/12/2026, o CEO executou uma análise autenticada de BTCUSDT no intervalo 1
 
 Esta etapa não precisa ser repetida para provar a correção do Gerente-Geral. O teste comprova a execução do fluxo, não acurácia preditiva ou rentabilidade.
 
-## Chat do Gerente-Geral — PR #98 integrada; deploy em validação
+## Chat do Gerente-Geral — PR #98 integrada e publicada
 
-A PR #98 adicionou o chat persistente ao painel inicial. Após o deploy ficar ativo:
+A PR #98 foi integrada e publicada no Render em 28/12/2026. Deploy: `dep-dcpcf87lk1mc739hpl90` (commit `6f30e42919e72415bfacf46fd1f29f1193854a75`). O Render iniciou a aplicação e respondeu ao health check com HTTP 200:
 - O CEO acessa o painel e autentica com a sessão já existente.
 - O chat aparece na primeira tela, acima dos indicadores executivos.
 - As conversas ficam persistidas em tabela própria e são identificadas por conversa.
