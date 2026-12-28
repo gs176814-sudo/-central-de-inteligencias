@@ -29,7 +29,8 @@ class AgentRuntimeTests(unittest.TestCase):
                 return json.dumps({"choices":[{"message":{"content":"Conclusão: dados insuficientes."}}]}).encode()
         mocked.return_value = Response()
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
         self.assertEqual(result["status"], "concluído")
         self.assertNotIn("test-secret", json.dumps(result))
 
@@ -58,8 +59,9 @@ class AgentRuntimeTests(unittest.TestCase):
             "limitations": ["L" * 10000 for _ in range(20)],
         }
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Avalie.", huge_snapshot,
-                                 [{"agent":"A", "finding":"F" * 10000}] * 7)
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Avalie.", huge_snapshot,
+                                     [{"agent":"A", "finding":"F" * 10000}] * 7)
         self.assertEqual(result["status"], "concluído")
         request = mocked.call_args.args[0]
         self.assertLessEqual(len(request.data), MAX_REQUEST_BYTES)
@@ -78,7 +80,8 @@ class AgentRuntimeTests(unittest.TestCase):
     def test_http_413_has_specific_provider_message(self, mocked):
         mocked.side_effect = HTTPError("https://api.groq.com", 413, "Payload Too Large", {}, None)
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
         self.assertEqual(result["status"], "indisponível")
         self.assertIn("HTTP 413", result["finding"])
         self.assertNotIn("test-secret", result["finding"])
@@ -176,7 +179,8 @@ class AgentRuntimeTests(unittest.TestCase):
             },
         }
         with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
-            result = _call_agent("Analista Técnico", "Audite.", snapshot)
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                result = _call_agent("Analista Técnico", "Audite.", snapshot)
         self.assertEqual(result["status"], "concluído")
         payload = json.loads(mocked.call_args.args[0].data)
         user = json.loads(payload["messages"][1]["content"])
@@ -267,6 +271,39 @@ class AgentRuntimeTests(unittest.TestCase):
             result = generate_multi_agent_review(self._fresh_snapshot())
         self.assertEqual(result["manager"]["trade_plan"]["status"], "sem_entrada")
         self.assertIn("Volume e Liquidez", result["manager"]["trade_plan"]["reason"])
+
+
+
+    @patch("central.agent_runtime.urlopen")
+    def test_retry_after_http_date_is_respected_and_rate_headers_are_captured(self, mocked):
+        class Response:
+            headers = {
+                "x-ratelimit-limit-requests": "100",
+                "x-ratelimit-remaining-requests": "90",
+                "x-ratelimit-limit-tokens": "8000",
+                "x-ratelimit-remaining-tokens": "7000",
+            }
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return json.dumps({"choices":[{"message":{"content":"Análise concluída."}}]}).encode()
+        retry_at = datetime.now(timezone.utc) + timedelta(seconds=2)
+        retry_header = retry_at.strftime("%a, %d %b %Y %H:%M:%S GMT")
+        rate_error = HTTPError(
+            "https://api.groq.com", 429, "Too Many Requests",
+            {"Retry-After": retry_header}, None
+        )
+        mocked.side_effect = [rate_error, Response()]
+        with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
+            with patch("central.agent_runtime._wait_for_provider_slot"):
+                with patch("central.agent_runtime.time.sleep") as sleep_mock:
+                    result = _call_agent("Analista Técnico", "Avalie.", {"price":100})
+        self.assertEqual(result["status"], "concluído")
+        self.assertEqual(mocked.call_count, 2)
+        sleep_mock.assert_called_once()
+        self.assertGreater(sleep_mock.call_args.args[0], 0)
+        self.assertIn("x-ratelimit-remaining-tokens", result["rate_limits"])
+        self.assertEqual(result["rate_limits"]["x-ratelimit-remaining-requests"], "90")
 
 
 
