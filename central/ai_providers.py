@@ -59,7 +59,7 @@ PROVIDERS = {
 ROLE_DEFAULTS = {
     "Macro e Notícias": "gemini",
     "Analista Técnico": "groq",
-    "Volume e Liquidez": "cloudflare",
+    "Volume e Liquidez": "gemini",
     "Gestão de Risco": "sambanova",
     "Revisor Cético": "gemini",
     "Síntese e Relatórios": "groq",

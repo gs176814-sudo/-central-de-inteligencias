@@ -14,6 +14,10 @@ class AIProviderRegistryTests(unittest.TestCase):
             self.assertEqual(resolve_provider("Macro e Notícias"), "gemini")
             self.assertEqual(resolve_provider("Gerente-Geral • Orquestrador"), "gemini")
 
+    def test_volume_and_liquidity_routes_to_gemini_when_configured(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
+            self.assertEqual(resolve_provider("Volume e Liquidez"), "gemini")
+
     def test_unconfigured_role_falls_back_to_groq(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": "private-test-key"}, clear=True):
             self.assertEqual(resolve_provider("Macro e Notícias"), "groq")

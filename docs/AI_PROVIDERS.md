@@ -9,7 +9,7 @@
 |---|---|
 | Macro e Notícias | Google Gemini |
 | Analista Técnico | Groq |
-| Volume e Liquidez | Cloudflare Workers AI |
+| Volume e Liquidez | Google Gemini |
 | Gestão de Risco | SambaNova Cloud |
 | Revisor Cético | Google Gemini |
 | Síntese e Relatórios | Groq |
@@ -28,7 +28,6 @@ Os limites podem mudar e alguns dependem do projeto, conta, modelo e região. A 
 | Groq | `GROQ_API_KEY` | Já integrado. Limites por modelo/organização; consultar console. |
 | Gemini API | `GEMINI_API_KEY` | RPM, TPM e RPD variam por modelo e projeto; conferir AI Studio. |
 | SambaNova Cloud | `SAMBANOVA_API_KEY` | Plano Free observado: 20 RPM, 20 RPD e 200.000 TPD para modelos elegíveis; modelos em Preview podem mudar ou ser retirados. |
-| Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Workers Free: 10.000 Neurons/dia. Neurons não equivalem a tokens; consumo depende do modelo. |
 | OpenRouter | `OPENROUTER_API_KEY` | Fallback apenas. Variantes gratuitas: limite observado de 20 RPM e 50 RPD em contas sem compras elegíveis; tentativas com falha podem contar. Usar somente modelos/rotas gratuitas. |
 
 ### Painéis oficiais
@@ -36,7 +35,6 @@ Os limites podem mudar e alguns dependem do projeto, conta, modelo e região. A 
 - Groq: https://console.groq.com/keys
 - Google AI Studio: https://aistudio.google.com/
 - SambaNova Cloud: https://cloud.sambanova.ai/
-- Cloudflare: https://dash.cloudflare.com/
 - OpenRouter: https://openrouter.ai/
 
 ## Provedores fora do escopo gratuito
@@ -51,7 +49,6 @@ https://dashboard.render.com/web/srv-dco4dr4ipgvc73e945r0/env
 - Não enviar chaves por chat, issue, commit ou frontend.
 - Não criar permissões financeiras.
 - Não habilitar execução de ordens.
-- Para Cloudflare, o Account ID é obrigatório junto do token.
-- Os nomes de modelos podem ser substituídos por `CENTRAL_GEMINI_MODEL`, `CENTRAL_SAMBANOVA_MODEL`, `CENTRAL_CLOUDFLARE_MODEL` e `CENTRAL_OPENROUTER_MODEL`. Groq continua configurável por `CENTRAL_AI_MODEL`.
+- Os nomes de modelos podem ser substituídos por `CENTRAL_GEMINI_MODEL`, `CENTRAL_SAMBANOVA_MODEL`, `CENTRAL_OPENROUTER_MODEL`. Groq continua configurável por `CENTRAL_AI_MODEL`.
 
 **Pendência do CEO:** criar as chaves gratuitas e inseri-las diretamente no Environment do Render. Não é necessário fazer isso para revisar o código; a Central continua usando Groq quando ele estiver configurado. Não cole os valores das chaves em mensagens.
