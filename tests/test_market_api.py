@@ -161,6 +161,7 @@ class MarketApiRouteTests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["provider"], "Groq")
         self.assertEqual(payload["decision"]["order_execution"], "disabled")
+        self.assertIn("reference_time_gap_seconds", review.call_args.args[0]["liquidity"])
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
