@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from central.agent_runtime import (
     AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status, _call_agent,
-    MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES,
+    MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES, _extract_response_text,
 )
 
 
@@ -112,6 +112,48 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(result["decision"]["order_execution"], "disabled")
         self.assertEqual(mocked.call_count, 7)
         self.assertGreaterEqual(sleep_mock.call_count, 6)
+
+    def test_extracts_text_from_openai_compatible_content_parts(self):
+        self.assertEqual(
+            _extract_response_text({"choices":[{"message":{"content":[
+                {"type":"text","text":"Parte A"},{"type":"text","text":"Parte B"}
+            ]}}]}),
+            "Parte A\\nParte B",
+        )
+
+    def test_rejects_malformed_provider_response_with_specific_reason(self):
+        with self.assertRaisesRegex(ValueError, "choices válidas"):
+            _extract_response_text({"error":{"message":"bad response"}})
+
+    @patch("central.agent_runtime.urlopen")
+    def test_audit_inputs_are_forwarded_to_agent_context(self, mocked):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return json.dumps({"choices":[{"message":{"content":"Auditoria recebida."}}]}).encode()
+        mocked.return_value = Response()
+        snapshot = {
+            "symbol":"BTCUSDT", "price":100,
+            "calculation_audit":{
+                "candle_count":100,
+                "sma20_close_values":[float(x) for x in range(20)],
+                "sma50_close_values":[float(x) for x in range(50)],
+                "rsi14_close_values":[float(x) for x in range(15)],
+                "levels_20_high_values":[float(x) for x in range(20)],
+                "levels_20_low_values":[float(x) for x in range(20)],
+                "volume_20_values":[float(x) for x in range(20)],
+                "method":"explicit calculation method",
+            },
+        }
+        with patch.dict(os.environ, {"GROQ_API_KEY":"test-secret"}):
+            result = _call_agent("Analista Técnico", "Audite.", snapshot)
+        self.assertEqual(result["status"], "concluído")
+        payload = json.loads(mocked.call_args.args[0].data)
+        user = json.loads(payload["messages"][1]["content"])
+        audit = user["snapshot_publico"]["calculation_audit"]
+        self.assertEqual(len(audit["sma50_close_values"]), 50)
+        self.assertEqual(audit["method"], "explicit calculation method")
 
 
 if __name__ == "__main__":
