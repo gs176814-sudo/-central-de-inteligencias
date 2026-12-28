@@ -280,6 +280,12 @@ class CentralStore:
 
 
 
+    def check_connection(self) -> None:
+        """Perform a lightweight read-only database ping without schema initialization."""
+        with self.session() as db:
+            db.execute("SELECT 1").fetchone()
+
+
     @contextmanager
     def session(self):
         connection = self.connect()
@@ -838,20 +844,39 @@ def delete_session(response: Response) -> dict[str, str]:
 
 @app.get("/health")
 def health() -> dict[str, str]:
+    """Fast liveness/readiness probe; never waits on the remote database."""
     token_ready = len(os.getenv("CENTRAL_API_TOKEN", "")) >= 32
     storage = "postgresql" if os.getenv("CENTRAL_DATABASE_URL", "").strip() else "sqlite"
     if not token_ready:
-        return {"status": "degraded", "authentication": "not_configured",
-                "database": "not_checked", "storage": storage, "execution": "disabled"}
+        raise HTTPException(
+            status_code=503,
+            detail="Autenticação não configurada: CENTRAL_API_TOKEN deve ter pelo menos 32 caracteres.",
+        )
+    return {
+        "status": "ok",
+        "authentication": "configured",
+        "database": "not_checked",
+        "storage": storage,
+        "execution": "disabled",
+    }
+
+
+@app.get("/api/system/diagnostics")
+def system_diagnostics(_: str = Depends(require_ceo)) -> dict[str, str]:
+    """Authenticated dependency check kept separate from the five-second Render probe."""
+    storage = "postgresql" if os.getenv("CENTRAL_DATABASE_URL", "").strip() else "sqlite"
     try:
-        configured_store().get_snapshot_state()
+        configured_store().check_connection()
         database_status = "connected"
     except Exception:
         database_status = "error"
-    return {"status": "ok" if database_status == "connected" else "degraded",
-            "authentication": "configured", "database": database_status,
-            "storage": storage, "execution": "disabled"}
-
+    return {
+        "status": "ok" if database_status == "connected" else "degraded",
+        "authentication": "configured",
+        "database": database_status,
+        "storage": storage,
+        "execution": "disabled",
+    }
 
 @app.get("/api/market/analysis")
 def market_analysis(

@@ -26,7 +26,8 @@ O sistema não chama a API do ChatGPT/OpenAI nem Claude nesta implementação. N
 
 ## Rotas principais
 
-- `GET /health` — estado básico de autenticação, banco e execução.
+- `GET /health` — sonda rápida de prontidão; não consulta o banco remoto.
+- `GET /api/system/diagnostics` — diagnóstico autenticado de conectividade do banco.
 - `POST /api/session/login` e `POST /api/session/logout` — iniciar/encerrar sessão.
 - `GET /api/agents/ai-status` — provedores configurados e modelos atribuídos.
 - `POST /api/agents/ai-status/check` — uma chamada curta para verificar conectividade de IA.

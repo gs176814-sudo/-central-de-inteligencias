@@ -43,7 +43,7 @@ As credenciais devem ser cadastradas diretamente no painel de Environment do Ren
 4. Mantenha o plano Free e revise qualquer aviso de custo antes de confirmar.
 5. Para implantação controlada pelo CEO, mantenha deploy automático desligado e dispare um deploy manual somente após revisar a alteração aprovada.
 6. Aguarde o deploy atingir estado `live`; build concluído ou container iniciado não bastam.
-7. Teste `https://SEU-SERVICO.onrender.com/health` e abra a interface na raiz do mesmo domínio.
+7. Teste `https://SEU-SERVICO.onrender.com/health` (sonda rápida, sem consulta ao banco) e abra a interface na raiz do mesmo domínio.
 
 O Render Free pode suspender o serviço após inatividade. A primeira requisição depois da suspensão pode demorar. O sistema não deve ser tratado como monitoramento 24/7.
 
@@ -62,7 +62,8 @@ O painel envia o token Bearer para `POST /api/session/login`; o backend emite co
 ## Verificações após cada deploy
 
 - Estado do deploy: `live`.
-- `GET /health`: autenticação configurada, banco conectado, armazenamento PostgreSQL e execução desativada.
+- `GET /health`: autenticação configurada, resposta rápida, banco marcado como `not_checked` e execução desativada.
+- `GET /api/system/diagnostics` com sessão autenticada: confirma se o PostgreSQL/SQLite aceita uma consulta `SELECT 1` e informa `connected` ou `error`.
 - Interface `/` abre sem erro.
 - Login do CEO funciona e a sessão é restaurada com cookie.
 - Leitura e gravação de teste em dados não críticos, com confirmação de persistência no Neon.
