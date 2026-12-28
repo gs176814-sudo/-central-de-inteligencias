@@ -394,6 +394,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         "Para RSI14, informe que o método é suavização de Wilder: seed pela média simples dos primeiros 14 retornos e depois RMA recursiva (média anterior * 13 + ganho/perda atual) / 14; use a auditoria completa fornecida e não invente método ou valores. "
         "A diferença temporal do livro é candle-close-to-local-receipt, não timestamp de evento fornecido pela exchange. "
         "Dados macro futuros ou posteriores à observação do mercado são inválidos; notícias de bancos centrais não são catalisadores de cripto sem canal causal demonstrado. "
+        "Memória histórica de previsões: trate a acurácia por horizonte como estatística descritiva; amostra menor que 30 é insuficiente; nunca transforme acurácia passada em probabilidade calibrada ou vantagem comprovada. Compare apenas a mesma fonte, símbolo e timeframe quando disponíveis. "
         "Limite a resposta a 180 palavras."
     )
     try:
