@@ -128,47 +128,89 @@ def resolve_provider(role: str) -> str | None:
 
 
 def _response_text(data: Any) -> str:
-    """Extract only user-facing completion text from an OpenAI-compatible response.
+    """Extract only user-facing completion text from compatible provider responses.
 
-    Deliberately ignore reasoning/internal channels: they are not a substitute for
-    a final answer and must never be surfaced as if they were one.
+    Providers sometimes serialize visible text as a string, typed content parts,
+    or an output_text/refusal field. Never expose reasoning/internal channels.
     """
     if not isinstance(data, dict):
         raise ValueError("resposta JSON não é um objeto")
     choices = data.get("choices")
-    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+    if not isinstance(choices, list) or not choices:
         raise ValueError("resposta sem choices válidas")
-    choice = choices[0]
-    message = choice.get("message")
-    if not isinstance(message, dict):
-        legacy_text = choice.get("text")
-        if isinstance(legacy_text, str) and legacy_text.strip():
-            return legacy_text.strip()
-        raise ValueError("resposta sem message válida")
-    content = message.get("content")
-    if isinstance(content, str):
-        result = content.strip()
-    elif isinstance(content, list):
-        parts = []
-        for part in content:
-            if not isinstance(part, dict):
-                continue
-            text = part.get("text")
-            if isinstance(text, str) and part.get("type", "text") in {"text", "output_text"}:
-                if text.strip():
-                    parts.append(text.strip())
-        result = " ".join(parts).strip()
-    else:
-        result = ""
-    # Some compatible gateways populate the legacy completion field on a
-    # chat-completion choice. Accept it only as visible completion text.
-    if not result and isinstance(choice.get("text"), str):
-        result = choice["text"].strip()
-    if not result:
-        finish_reason = str(choice.get("finish_reason") or "não informado")[:40]
-        raise ValueError(f"texto final ausente (finish_reason={finish_reason})")
-    return result
 
+    def visible_text(value: Any) -> str:
+        if isinstance(value, str):
+            return value.strip()
+        if isinstance(value, dict):
+            for key in ("text", "output_text"):
+                candidate = value.get(key)
+                if isinstance(candidate, str) and candidate.strip():
+                    return candidate.strip()
+            return ""
+        if isinstance(value, list):
+            parts = []
+            for part in value:
+                if isinstance(part, str):
+                    if part.strip():
+                        parts.append(part.strip())
+                    continue
+                if not isinstance(part, dict):
+                    continue
+                if part.get("type", "text") not in {"text", "output_text"}:
+                    continue
+                candidate = part.get("text", part.get("output_text"))
+                if isinstance(candidate, str) and candidate.strip():
+                    parts.append(candidate.strip())
+            return " ".join(parts).strip()
+        return ""
+
+    first_shape = None
+    for choice in choices:
+        if not isinstance(choice, dict):
+            continue
+        message = choice.get("message")
+        if isinstance(message, dict):
+            if first_shape is None:
+                content = message.get("content")
+                first_shape = {
+                    "choice_keys": sorted(str(key) for key in choice.keys())[:20],
+                    "message_keys": sorted(str(key) for key in message.keys())[:30],
+                    "content_type": type(content).__name__,
+                    "finish_reason": str(choice.get("finish_reason") or "não informado")[:40],
+                }
+            result = visible_text(message.get("content"))
+            if not result:
+                result = visible_text(message.get("output_text"))
+            # A refusal is user-facing output, unlike reasoning fields.
+            if not result:
+                result = visible_text(message.get("refusal"))
+            if result:
+                return result
+        else:
+            if first_shape is None:
+                first_shape = {
+                    "choice_keys": sorted(str(key) for key in choice.keys())[:20],
+                    "message_keys": [],
+                    "content_type": "missing_message",
+                    "finish_reason": str(choice.get("finish_reason") or "não informado")[:40],
+                }
+        # Older completion-style gateways may return visible text on the choice.
+        result = visible_text(choice.get("text"))
+        if result:
+            return result
+
+    shape = first_shape or {
+        "choice_keys": [], "message_keys": [],
+        "content_type": "missing", "finish_reason": "não informado",
+    }
+    raise ValueError(
+        "texto final ausente "
+        f"(content_type={shape['content_type']}; "
+        f"finish_reason={shape['finish_reason']}; "
+        f"choice_fields={','.join(shape['choice_keys'])}; "
+        f"message_fields={','.join(shape['message_keys'])})"
+    )
 
 def call_compatible(provider: str, payload: bytes, role: str, model: str) -> dict[str, Any]:
     """Call one provider with isolated pacing and normalized, secret-free results."""

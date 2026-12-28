@@ -112,5 +112,27 @@ class AIProviderRegistryTests(unittest.TestCase):
     def test_response_text_accepts_legacy_choice_text(self):
         self.assertEqual(_response_text({"choices":[{"text":"resposta legada"}]}), "resposta legada")
 
+
+    def test_response_text_accepts_object_output_text_and_refusal(self):
+        self.assertEqual(_response_text({"choices":[{"message":{"content":{"text":" resposta objeto "}}}]}), "resposta objeto")
+        self.assertEqual(_response_text({"choices":[{"message":{"output_text":"resposta alternativa"}}]}), "resposta alternativa")
+        self.assertEqual(_response_text({"choices":[{"message":{"content":None,"refusal":"Não posso atender."}}]}), "Não posso atender.")
+
+    def test_response_text_skips_empty_choice_and_uses_next_visible_answer(self):
+        payload = {"choices":[
+            {"message":{"content":None,"reasoning":"não expor"}},
+            {"message":{"content":[{"type":"text","text":"resposta da segunda escolha"}]}},
+        ]}
+        self.assertEqual(_response_text(payload), "resposta da segunda escolha")
+
+    def test_response_text_diagnostics_describe_shape_without_leaking_reasoning(self):
+        payload = {"choices":[{"message":{"content":None,"reasoning":"segredo interno"},"finish_reason":"length"}]}
+        with self.assertRaises(ValueError) as raised:
+            _response_text(payload)
+        detail = str(raised.exception)
+        self.assertIn("content_type=NoneType", detail)
+        self.assertIn("finish_reason=length", detail)
+        self.assertNotIn("segredo interno", detail)
+
 if __name__ == "__main__":
     unittest.main()
