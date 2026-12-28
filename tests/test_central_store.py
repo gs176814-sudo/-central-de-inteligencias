@@ -378,6 +378,61 @@ class CentralApiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "atrasado"):
             store.save_mt5_snapshot(older)
 
+    def test_manual_market_snapshots_upsert_per_venue_and_audit(self):
+        store = CentralStore(Path(self.temp.name) / "manual-market.sqlite3")
+        data = {
+            "source": "Manual CSV: Quotex", "venue": "Quotex",
+            "symbol": "EURUSD_OTC", "timeframe": "1h",
+            "collected_at": "2026-12-28T18:00:00+00:00",
+            "rates": [{"time": 1000, "close": 1.1}],
+        }
+        first = store.save_manual_market_snapshot(data)
+        second = store.save_manual_market_snapshot({
+            **data, "collected_at": "2026-12-28T18:01:00+00:00",
+            "rates": [{"time": 2000, "close": 1.1}],
+        })
+        self.assertEqual(first["created_at"], second["created_at"])
+        latest = store.get_manual_market_snapshot("Quotex", "EURUSD_OTC", "1h")
+        self.assertEqual(latest["collected_at"], "2026-12-28T18:01:00+00:00")
+        self.assertEqual([rate["time"] for rate in latest["rates"]], [1000, 2000])
+        summaries = store.list_manual_market_snapshots("EURUSD_OTC", "1h")
+        self.assertEqual(len(summaries), 1)
+        self.assertEqual(summaries[0]["venue"], "Quotex")
+        self.assertNotIn("rates", summaries[0])
+        self.assertEqual(
+            [event["event"] for event in store.audit_events()],
+            ["manual_market_snapshot_received"],
+        )
+
+    def test_manual_market_snapshot_rejects_out_of_order_import(self):
+        store = CentralStore(Path(self.temp.name) / "manual-market-stale.sqlite3")
+        data = {
+            "source": "Manual CSV: IQ Option", "venue": "IQ Option",
+            "symbol": "EURUSD-OTC", "timeframe": "1h",
+            "collected_at": "2026-12-28T18:10:00+00:00", "rates": [],
+        }
+        store.save_manual_market_snapshot(data)
+        with self.assertRaisesRegex(ValueError, "atrasada"):
+            store.save_manual_market_snapshot({
+                **data, "collected_at": "2026-12-28T18:09:00+00:00",
+                "rates": [{"time": 900}],
+            })
+
+    def test_manual_market_snapshot_rejects_older_candles_even_if_uploaded_later(self):
+        store = CentralStore(Path(self.temp.name) / "manual-market-candle-order.sqlite3")
+        data = {
+            "source": "Manual CSV: Quotex", "venue": "Quotex",
+            "symbol": "EURUSD_OTC", "timeframe": "1h",
+            "collected_at": "2026-12-28T18:10:00+00:00",
+            "rates": [{"time": 2000, "close": 1.1}],
+        }
+        store.save_manual_market_snapshot(data)
+        with self.assertRaisesRegex(ValueError, "atrasada"):
+            store.save_manual_market_snapshot({
+                **data, "collected_at": "2026-12-28T18:11:00+00:00",
+                "rates": [{"time": 1900, "close": 1.09}],
+            })
+
     def test_paper_trade_api_requires_evidence_and_risk_then_persists_close(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
         incomplete = self.client.post(
