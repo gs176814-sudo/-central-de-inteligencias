@@ -845,8 +845,8 @@ class CentralStore:
                     current_collected = datetime.fromisoformat(
                         data["collected_at"].replace("Z", "+00:00")
                     )
-                    if current_collected < previous_collected:
-                        raise ValueError("Snapshot MT5 atrasado; a versão mais recente já está armazenada.")
+                    if current_collected <= previous_collected:
+                        raise ValueError("Snapshot MT5 duplicado ou atrasado; a versão mais recente já está armazenada.")
                     previous_updated = datetime.fromisoformat(
                         existing["updated_at"].replace("Z", "+00:00")
                     )
