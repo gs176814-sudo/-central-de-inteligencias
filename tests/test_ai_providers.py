@@ -1,0 +1,62 @@
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+from central.ai_providers import (
+    call_compatible, configured_provider_names, provider_status, resolve_provider,
+)
+
+
+class AIProviderRegistryTests(unittest.TestCase):
+    def test_role_routes_to_gemini_when_configured(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
+            self.assertEqual(resolve_provider("Macro e Notícias"), "gemini")
+            self.assertEqual(resolve_provider("Gerente-Geral • Orquestrador"), "gemini")
+
+    def test_unconfigured_role_falls_back_to_groq(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": "private-test-key"}, clear=True):
+            self.assertEqual(resolve_provider("Macro e Notícias"), "groq")
+            self.assertEqual(resolve_provider("Analista Técnico"), "groq")
+
+    def test_cloudflare_requires_account_id_as_well_as_token(self):
+        with patch.dict(os.environ, {"CLOUDFLARE_API_TOKEN": "private-test-key"}, clear=True):
+            self.assertNotIn("cloudflare", configured_provider_names())
+            self.assertIn("CLOUDFLARE_ACCOUNT_ID", provider_status()["missing_requirements"])
+
+    @patch("central.ai_providers.urlopen")
+    def test_compatible_call_normalizes_payload_and_never_returns_secret(self, mocked):
+        class Response:
+            headers = {"x-ratelimit-remaining-requests": "7"}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return json.dumps({
+                    "choices": [{"message": {"content": "Dados insuficientes."}}],
+                    "usage": {"total_tokens": 23},
+                }).encode("utf-8")
+
+        mocked.return_value = Response()
+        secret = "private-test-key"
+        payload = json.dumps({
+            "model": "gemini-2.5-flash",
+            "max_completion_tokens": 1200,
+            "reasoning_effort": "low",
+            "include_reasoning": False,
+            "messages": [{"role": "user", "content": "Teste"}],
+        }).encode("utf-8")
+        with patch.dict(os.environ, {"GEMINI_API_KEY": secret}, clear=True):
+            result = call_compatible("gemini", payload, "Macro e Notícias", "gemini-2.5-flash")
+        self.assertEqual(result["status"], "concluído")
+        self.assertEqual(result["provider"], "Google Gemini")
+        self.assertNotIn(secret, json.dumps(result))
+        sent = json.loads(mocked.call_args.args[0].data)
+        self.assertEqual(sent["max_tokens"], 1200)
+        self.assertNotIn("max_completion_tokens", sent)
+        self.assertNotIn("reasoning_effort", sent)
+        self.assertNotIn("include_reasoning", sent)
+        self.assertEqual(result["rate_limits"]["x-ratelimit-remaining-requests"], "7")
+
+
+if __name__ == "__main__":
+    unittest.main()
