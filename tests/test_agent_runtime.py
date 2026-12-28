@@ -9,7 +9,7 @@ from unittest.mock import patch
 from central.agent_runtime import (
     AgentRuntimeUnavailable, generate_multi_agent_review, runtime_status, _call_agent,
     MAX_REQUEST_BYTES, MAX_USER_CONTENT_BYTES, _extract_response_text,
-    _validated_trade_plan,
+    _validated_trade_plan, _duration_seconds, _wait_for_provider_slot,
 )
 
 
@@ -137,8 +137,8 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(result["decision"]["order_execution"], "disabled")
         self.assertEqual(result["decision"]["report_gate"], "Gerente-Geral obrigatório")
         self.assertEqual(mocked.call_count, 7)
-        self.assertEqual(max_active, 2)
-        self.assertEqual(result["performance"]["max_concurrency"], 2)
+        self.assertEqual(max_active, 1)
+        self.assertEqual(result["performance"]["max_concurrency"], 1)
         self.assertIn("total_elapsed_ms", result["performance"])
         self.assertTrue(all(isinstance(x["latency_ms"], int) for x in result["roles"]))
         self.assertGreaterEqual(sleep_mock.call_count, 2)
@@ -196,6 +196,23 @@ class AgentRuntimeTests(unittest.TestCase):
             "observed_at": now.isoformat(),
             "last_candle_close_time": (now - timedelta(seconds=30)).isoformat(),
         }
+
+
+    def test_groq_token_reset_duration_formats_are_parsed(self):
+        self.assertAlmostEqual(_duration_seconds("7.66s"), 7.66)
+        self.assertAlmostEqual(_duration_seconds("2m59.56s"), 179.56)
+        self.assertAlmostEqual(_duration_seconds("350ms"), 0.35)
+        self.assertIsNone(_duration_seconds("unknown"))
+
+    @patch("central.agent_runtime.time.sleep")
+    @patch("central.agent_runtime.time.monotonic", side_effect=[100.0, 108.0, 108.0])
+    def test_provider_pacer_waits_for_token_window_reset(self, _clock, sleep_mock):
+        import central.agent_runtime as runtime
+        with patch.object(runtime, "_LAST_PROVIDER_REQUEST_AT", 100.0):
+            with patch.object(runtime, "_PROVIDER_TOKENS_REMAINING", 500.0):
+                with patch.object(runtime, "_PROVIDER_TOKENS_RESET_AT", 108.0):
+                    _wait_for_provider_slot(1000)
+        sleep_mock.assert_called_once_with(8.0)
 
     def test_trade_plan_accepts_valid_long_and_short_with_fresh_data(self):
         snapshot = self._fresh_snapshot()
