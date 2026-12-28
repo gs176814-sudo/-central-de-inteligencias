@@ -1053,7 +1053,7 @@ def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
 def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fetch public market context and run the hierarchical review once."""
     if not runtime_status()["configured"]:
-        raise HTTPException(status_code=503, detail="Configure GROQ_API_KEY no ambiente do Render para ativar os agentes.")
+        raise HTTPException(status_code=503, detail="Configure ao menos um provedor de IA no ambiente do Render para ativar os agentes.")
     try:
         symbol, interval, limit = validate_request(symbol, interval, limit)
         candles = fetch_klines(symbol, interval, limit)
