@@ -320,7 +320,7 @@ def _call_agent_timed(role: str, task: str, context: dict[str, Any], prior: list
 def _run_agent_group(group_name: str, tasks: list[tuple[str, str]], snapshot: dict[str, Any],
                      prior: list[dict] | None = None) -> list[dict]:
     """Run a three-specialist group while respecting the shared provider semaphore."""
-    with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
+    with ThreadPoolExecutor(max_workers=min(len(tasks), MAX_AGENT_CONCURRENCY)) as executor:
         futures = [
             executor.submit(_call_agent_timed, role, task, snapshot, prior)
             for role, task in tasks
