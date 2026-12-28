@@ -14,7 +14,7 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 | Binance Options — cadeia, mark price, IV e Greeks | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; não calcula payoff nem envia ordens |
 | Binance Cross Margin — elegibilidade do par e price index | Implementado em modo somente leitura, dependente de API key | Consulta MARKET_DATA com API key no header; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
 | Binance Spot — conta privada | Bloqueado por HTTP 451 | Não contornar; confirmar elegibilidade com suporte oficial |
-| MetaTrader 5 | API oficial documentada; integração ainda não implementada | Ponte local Windows, somente leitura, conectada ao terminal MT5 |
+| MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local; análise multiagente usa snapshots recentes e avaliação histórica usa candles MT5 |
 | IQ Option | API pública oficial para desenvolvedores não localizada nesta revisão | Sinais externos para execução manual; solicitar confirmação escrita ao suporte |
 | Quotex | Regras oficiais restringem software automatizado que realiza operações sem participação direta | Não implementar bot, execução automática, scraping ou conexão não autorizada; apenas análise externa e decisão manual |
 | Outras corretoras/mercados | Não avaliados individualmente | Adicionar somente após passar pelos critérios de aceitação abaixo |
@@ -34,21 +34,33 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 
 ## MetaTrader 5
 
-A documentação oficial da MetaQuotes descreve o pacote Python MetaTrader5, que se comunica por IPC diretamente com um terminal MetaTrader 5 instalado e em execução. A API documenta funções de leitura como symbol_info_tick, copy_rates_from, copy_ticks_range e market_book_get, além de funções de conta e execução.
+A documentação oficial da MetaQuotes descreve o pacote Python MetaTrader5, que se comunica por IPC com um terminal MT5 instalado e em execução. A integração foi desenvolvida como uma **ponte local somente leitura**.
 
-**Limitação de infraestrutura:** essa integração depende do terminal MT5 local. O serviço atual da Central roda em contêiner Linux no Render; não deve tentar iniciar o terminal Windows dentro desse contêiner.
+### Implementado no repositório
 
-**Arquitetura candidata, ainda não implementada:**
-1. Um pequeno agente local no Windows do CEO conecta-se ao terminal MT5 já instalado.
-2. O agente coleta somente candles, ticks, símbolos e book, conforme disponíveis.
-3. Envia snapshots assinados por HTTPS de saída para a Central.
-4. O servidor valida assinatura, timestamp, símbolo, tamanho e replay.
-5. O agente local não expõe porta pública e não envia senha da corretora ao Render.
-6. As funções de ordem, incluindo order_send, ficam fora do agente e fora do escopo atual.
+1. Agente Windows local usa `symbol_select`, `symbol_info_tick` e `copy_rates_from_pos`.
+2. Coleta o último tick e entre 60 e 300 candles fechados por símbolo/timeframe. O índice inicial 1 pula o candle ainda em formação.
+3. Envia snapshots por HTTPS ao endpoint `POST /api/connectors/mt5/snapshot`, usando um token separado `MT5_BRIDGE_TOKEN`.
+4. O servidor valida token, esquema fechado, símbolo, timeframe, frescor, integridade OHLC e ordem cronológica; rejeita campos extras e snapshots fora de ordem.
+5. O PostgreSQL guarda o último snapshot por símbolo/timeframe, sem criar uma linha nova a cada minuto.
+6. Se Binance Spot não fornecer o símbolo e houver snapshot MT5 com até cinco minutos, a análise multiagente pode usar o feed MT5.
+7. A liquidez é marcada como parcial: usa bid/ask do tick, sem profundidade completa.
+8. O volume é explicitamente identificado como `tick_volume`; não é tratado como volume negociado real.
+9. Previsões MT5 podem ser avaliadas com candles fechados recebidos posteriormente do mesmo terminal.
 
-Essa ponte só será útil enquanto o PC e o terminal estiverem ligados. Não prometer monitoramento contínuo se o computador estiver desligado.
+### Dependência do CEO — ainda não configurada
 
-Fonte oficial: https://www.mql5.com/pt/docs/python_metatrader5
+- `MT5_BRIDGE_TOKEN` ainda precisa ser criado no arquivo local `.env` e copiado para Render → Environment.
+- O terminal MT5 precisa estar instalado, aberto e conectado manualmente ao broker.
+- O CEO precisa executar `setup.bat` uma vez e depois manter `run.bat` ativo.
+- O PC e o terminal precisam permanecer ligados para atualizações contínuas.
+
+**Segurança:** a ponte não consulta conta, saldo, posições, ordens ou credenciais de login. Não chama `order_send`, não faz login e não altera margem. A Central não tenta iniciar o terminal Windows dentro do contêiner Linux do Render.
+
+Fontes oficiais:
+- https://www.mql5.com/pt/docs/python_metatrader5
+- https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesfrompos_py
+- https://www.mql5.com/en/docs/python_metatrader5/mt5symbolinfotick_py
 
 ## IQ Option
 

@@ -79,6 +79,9 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("marginContextPanel", self.html)
         self.assertIn("/api/market/margin?symbol=", self.html)
         self.assertIn("loadMarginContext", self.html)
+        self.assertIn("mt5BridgePanel", self.html)
+        self.assertIn("/api/market/mt5/latest?", self.html)
+        self.assertIn("loadMt5Status", self.html)
 
     def test_no_remote_script_or_stylesheet_dependencies(self):
         self.assertNotIn("<script src=", self.html)

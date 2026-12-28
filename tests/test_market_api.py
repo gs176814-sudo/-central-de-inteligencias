@@ -1,12 +1,14 @@
 import os
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from central.server import app
+from central.market_intelligence import MarketDataError
+from central.server import app, configured_store, validate_mt5_snapshot, _build_market_agent_review
 
 
 TOKEN = "test-token-that-is-long-enough-123456"
@@ -35,6 +37,30 @@ def market_snapshot():
     }
 
 
+
+
+
+def mt5_payload(symbol="EURUSD", timeframe="1h", now=None, rates=None):
+    now = now or datetime.now(timezone.utc)
+    now_seconds = int(now.timestamp())
+    base = (now_seconds // 3600) * 3600 - 60 * 3600
+    if rates is None:
+        rates = [{
+            "time": base + i * 3600,
+            "open": 100.0, "high": 100.2, "low": 99.8, "close": 100.1,
+            "tick_volume": 120.0 + i, "spread": 2, "real_volume": 0.0,
+        } for i in range(60)]
+    return {
+        "schema_version": 1, "source": "MetaTrader5", "symbol": symbol,
+        "timeframe": timeframe, "collected_at": now.isoformat(),
+        "tick": {
+            "time_msc": now_seconds * 1000, "bid": 100.0, "ask": 100.1,
+            "last": 100.05, "volume": 0, "volume_real": 0.0, "flags": 2,
+        },
+        "rates": rates,
+    }
+
+
 class MarketApiRouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -50,6 +76,128 @@ class MarketApiRouteTests(unittest.TestCase):
         self.client.close()
         self.env.stop()
         self.temp.cleanup()
+
+    def test_mt5_bridge_requires_a_separate_configured_token(self):
+        payload = mt5_payload()
+        with patch.dict(os.environ, {"MT5_BRIDGE_TOKEN": ""}, clear=False):
+            response = self.client.post(
+                "/api/connectors/mt5/snapshot", json=payload,
+                headers={"Authorization": "Bearer " + "x" * 48},
+            )
+        self.assertEqual(response.status_code, 503)
+
+    def test_mt5_bridge_receives_allow_listed_market_snapshot(self):
+        bridge_token = "mt5-bridge-test-token-" + "z" * 40
+        with patch.dict(os.environ, {"MT5_BRIDGE_TOKEN": bridge_token}, clear=False):
+            response = self.client.post(
+                "/api/connectors/mt5/snapshot", json=mt5_payload(),
+                headers={"Authorization": "Bearer " + bridge_token},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "received")
+        self.assertEqual(response.json()["bars"], 60)
+        latest = self.client.get(
+            "/api/market/mt5/latest?symbol=EURUSD&timeframe=1h",
+            headers=self.headers,
+        )
+        self.assertEqual(latest.status_code, 200)
+        self.assertEqual(latest.json()["bridge_status"], "available")
+        self.assertEqual(latest.json()["bar_count"], 60)
+        self.assertNotIn("rates", latest.json())
+
+    def test_mt5_bridge_rejects_wrong_token_and_extra_account_fields(self):
+        bridge_token = "mt5-bridge-test-token-" + "z" * 40
+        with patch.dict(os.environ, {"MT5_BRIDGE_TOKEN": bridge_token}, clear=False):
+            wrong = self.client.post(
+                "/api/connectors/mt5/snapshot", json=mt5_payload(),
+                headers={"Authorization": "Bearer " + "x" * 48},
+            )
+            extra = self.client.post(
+                "/api/connectors/mt5/snapshot",
+                json={**mt5_payload(), "account_info": {"balance": 1000}},
+                headers={"Authorization": "Bearer " + bridge_token},
+            )
+        self.assertEqual(wrong.status_code, 401)
+        self.assertEqual(extra.status_code, 422)
+
+    def test_mt5_forecast_horizon_is_evaluated_from_local_closed_candles(self):
+        now = datetime.now(timezone.utc)
+        hour_floor = int(now.timestamp()) // 3600 * 3600
+        start = hour_floor - 60 * 3600
+        rates = []
+        for index in range(60):
+            candle_time = start + index * 3600
+            close = 103.0 if index == 58 else 100.0
+            rates.append({
+                "time": candle_time, "open": 100.0,
+                "high": max(100.2, close + 0.1), "low": 99.8,
+                "close": close, "tick_volume": 100.0 + index,
+                "spread": 2, "real_volume": 0.0,
+            })
+        payload = mt5_payload(now=now, rates=rates)
+        configured_store().save_mt5_snapshot(validate_mt5_snapshot(payload))
+        anchor_open = hour_floor - 3 * 3600
+        anchor_close = datetime.fromtimestamp(
+            (anchor_open + 3600) - 0.001, timezone.utc
+        ).isoformat()
+        forecast = {
+            "kind": "market_forecast", "symbol": "EURUSD", "market": "MetaTrader 5",
+            "source": "MetaTrader5 local bridge", "interval": "1h",
+            "observed_at": anchor_close, "last_candle_close_time": anchor_close,
+            "reference_price": 100.0, "decision_status": "proposta",
+            "decision": {"direction": "long"},
+            "evaluation_status": "pending",
+            "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
+        }
+        configured_store().create_market_forecast(forecast)
+        response = self.client.post(
+            "/api/market/forecasts/evaluate?limit=3", headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["updated"], 1)
+        listed = self.client.get("/api/market/forecasts?limit=20", headers=self.headers)
+        evaluated = listed.json()["items"][0]["evaluation"]["1h"]
+        self.assertEqual(evaluated["status"], "evaluated")
+        self.assertEqual(evaluated["source"], "MetaTrader 5 closed candle")
+        self.assertAlmostEqual(evaluated["return_pct"], 3.0)
+
+    def test_mt5_technical_analysis_accepts_broker_suffix_symbols(self):
+        payload = validate_mt5_snapshot(mt5_payload(symbol="EURUSD.a"))
+        configured_store().save_mt5_snapshot(payload)
+        with (
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=EURUSD.a&interval=1h&limit=100",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market_data_source"], "MetaTrader5")
+        self.assertEqual(response.json()["source"], "MetaTrader5 local bridge")
+
+    def test_mt5_snapshot_can_feed_multi_agent_review_when_binance_lacks_symbol(self):
+        payload = validate_mt5_snapshot(mt5_payload())
+        configured_store().save_mt5_snapshot(payload)
+        now = datetime.now(timezone.utc).isoformat()
+        analyzed = {
+            **market_snapshot(), "symbol": "EURUSD", "interval": "1h",
+            "observed_at": now, "last_candle_close_time": now,
+        }
+        with (
+            patch("central.server.runtime_status", return_value={"configured": True}),
+            patch("central.server.fetch_klines", side_effect=MarketDataError("symbol not on Binance Spot")),
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"indicators": {}, "limitations": []}),
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": [], "sources": [], "limitations": []}),
+            patch("central.server.generate_multi_agent_review", return_value={"workflow": "test"}),
+        ):
+            snapshot, review = _build_market_agent_review("EURUSD", "1h", 100)
+        self.assertEqual(snapshot["market_data_source"], "MetaTrader5")
+        self.assertIn("tick_volume", snapshot["volume_source"])
+        self.assertEqual(snapshot["liquidity_status"], "partial")
+        self.assertEqual(snapshot["mt5_context"]["status"], "available")
+        self.assertEqual(snapshot["futures_context"]["status"], "unavailable")
+        self.assertEqual(review["market_data_source"], "MetaTrader5")
 
     def test_market_routes_require_ceo_authentication(self):
         response = self.client.get("/api/market/analysis")

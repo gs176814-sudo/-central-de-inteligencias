@@ -342,6 +342,42 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertNotIn("central_session=", response.headers.get("set-cookie", ""))
 
+    def test_mt5_snapshots_upsert_latest_and_audit_without_unbounded_history(self):
+        store = CentralStore(Path(self.temp.name) / "mt5-snapshots.sqlite3")
+        data = {
+            "schema_version": 1, "source": "MetaTrader5", "symbol": "EURUSD",
+            "timeframe": "1h", "collected_at": "2026-12-28T18:00:00+00:00",
+            "tick": {"bid": 1.1, "ask": 1.1002},
+            "rates": [{"time": 1000, "close": 1.1}],
+        }
+        first = store.save_mt5_snapshot(data)
+        second_data = {**data, "collected_at": "2026-12-28T18:01:00+00:00"}
+        second = store.save_mt5_snapshot(second_data)
+        self.assertEqual(first["created_at"], second["created_at"])
+        self.assertNotEqual(first["updated_at"], second["updated_at"])
+        latest = store.get_mt5_snapshot("EURUSD", "1h")
+        self.assertEqual(latest["collected_at"], second_data["collected_at"])
+        summaries = store.list_mt5_snapshots()
+        self.assertEqual(len(summaries), 1)
+        self.assertEqual(summaries[0]["bar_count"], 1)
+        self.assertNotIn("rates", summaries[0])
+        self.assertEqual(
+            [event["event"] for event in store.audit_events()],
+            ["mt5_market_snapshot_received"],
+        )
+
+    def test_mt5_snapshot_rejects_out_of_order_older_data(self):
+        store = CentralStore(Path(self.temp.name) / "mt5-snapshots-stale.sqlite3")
+        first = {
+            "source": "MetaTrader5", "symbol": "EURUSD", "timeframe": "1h",
+            "collected_at": "2026-12-28T18:10:00+00:00",
+            "tick": {}, "rates": [],
+        }
+        store.save_mt5_snapshot(first)
+        older = {**first, "collected_at": "2026-12-28T18:09:00+00:00"}
+        with self.assertRaisesRegex(ValueError, "atrasado"):
+            store.save_mt5_snapshot(older)
+
     def test_paper_trade_api_requires_evidence_and_risk_then_persists_close(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
         incomplete = self.client.post(
