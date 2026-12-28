@@ -1,31 +1,43 @@
-# Interface web local — MVP
+# Interface web da Central de Inteligências
 
-Abra `index.html` em um navegador moderno. Não exige instalação, servidor, API ou cartão.
+A interface está em `index.html` e é servida pelo backend FastAPI na mesma origem quando executada por `Dockerfile.central`.
 
-## O que funciona nesta versão
-- Painel executivo local.
-- Cadastro de agentes e tarefas.
-- Registro manual de respostas recebidas de agentes.
-- Projetos e memória institucional local.
-- Fila local de solicitações e decisões de aprovação.
-- Exportação e importação de backup JSON.
+## Modo conectado
 
-## Limites importantes
-- Dados ficam no armazenamento local do navegador e não sincronizam entre dispositivos.
-- Não há login nem autenticação real do CEO.
-- Gemini, Claude e ChatGPT não são chamados automaticamente.
-- Aprovações são registros locais, não autorizações seguras para executar ações externas.
-- Nenhuma corretora/plataforma é conectada; nenhuma ordem é enviada.
-- Não inserir chaves de API, senhas, tokens, dados bancários ou informações sigilosas.
+- Acesse a URL HTTPS do serviço FastAPI.
+- Use **Conectar banco** e informe o token de operador configurado em `CENTRAL_API_TOKEN`.
+- O backend troca o token por cookie de sessão seguro; o token não é salvo no armazenamento local.
+- O painel sincroniza agentes, tarefas, projetos, aprovações e memória com o banco PostgreSQL configurado no servidor.
+- Em caso de divergência entre dados locais e remotos, a sincronização é pausada para evitar sobrescrita automática. Faça backup antes de escolher uma cópia.
+- Os módulos de mercado e IA chamam rotas autenticadas no backend; as chaves de IA ficam somente no ambiente do servidor.
 
-## Como abrir
-No GitHub, entre em `central/web/index.html` e escolha visualizar/baixar o arquivo. Para hospedar publicamente em GitHub Pages será necessário configurar a publicação nas configurações do repositório e aprovar a exposição pública do endereço. Esta branch não publica nem habilita Pages automaticamente.
+## Modo local
 
-## Próximas etapas de engenharia
-1. Backend gratuito e persistente, com custo e limites confirmados.
-2. Login e autenticação do CEO.
-3. Memória compartilhada entre dispositivos.
-4. Integrações oficiais de IA com quotas gratuitas verificadas.
-5. Conectores de dados de mercado somente leitura.
-6. Motor de risco, paper trading e auditoria.
-7. Execução real desativada até revisão de segurança e aprovação específica.
+Se o arquivo for aberto diretamente, sem o backend, o painel funciona apenas como demonstração local com armazenamento do navegador. Não haverá sincronização entre dispositivos, consulta autenticada ao mercado nem chamadas aos provedores de IA.
+
+## Inteligência de mercado e IA
+
+- A análise usa dados públicos da Binance Spot e fontes macroeconômicas/notícias oficiais quando disponíveis.
+- Os sete papéis de IA são executados em dois grupos de três e uma etapa final do Gerente-Geral.
+- Provedores suportados no código: Groq, Gemini, SambaNova e OpenRouter; Cloudflare Workers AI é opcional e requer identificador da conta.
+- A configuração de uma chave não prova conectividade. Use o teste de conexão no painel e confira o estado de cada papel na execução.
+- O sistema não chama ChatGPT/OpenAI API nem Claude nesta versão.
+
+## Segurança e limites
+
+- Não cole chaves de IA, token de sessão ou credenciais Binance em campos do painel ou em arquivos.
+- Se configurar a leitura privada de conta Binance, use chave somente leitura; não conceda permissão de negociação ou saque.
+- Paper trading, backtesting e cálculo de risco são simulações. Nenhuma ordem real é enviada.
+- O CEO é a autoridade de aprovação. O Gerente-Geral consolida os pareceres e não substitui a decisão humana.
+- A sessão atual é de operador único; não há ainda usuários individuais, MFA ou RBAC completo.
+- Hospedagem gratuita pode suspender o serviço e impor limites. Não é uma plataforma de disponibilidade contínua.
+
+## Desenvolvimento local
+
+Na raiz do repositório:
+```bash
+pip install -r requirements-central.txt
+export CENTRAL_API_TOKEN="use-um-segredo-aleatorio-com-32-caracteres-ou-mais"
+uvicorn central.server:app --host 0.0.0.0 --port 8000
+```
+Abra `http://localhost:8000`. Configure `CENTRAL_DATABASE_URL` e as chaves dos provedores somente no ambiente do processo, nunca no código.

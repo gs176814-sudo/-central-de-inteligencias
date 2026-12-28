@@ -1,54 +1,60 @@
-# API da Central de Inteligências
+# Central de Inteligências — backend e painel
 
-Backend inicial para persistência compartilhada de agentes, tarefas, projetos,
-aprovações e memória. Esta API **não** chama provedores de IA, não consulta
-corretoras e não executa operações financeiras.
+Aplicação FastAPI com interface web servida na mesma origem. O sistema reúne persistência compartilhada, inteligência de mercado, análises multiagentes, gestão de risco e simulações. A execução de ordens financeiras permanece **desativada**.
 
-## Estado desta entrega
+## Arquitetura atual
 
-- API FastAPI em `central/server.py`.
-- Banco SQLite persistente, configurável por `CENTRAL_DATABASE_PATH`.
-- Recursos permitidos: `agents`, `tasks`, `projects`, `approvals`, `memory`.
-- Autenticação por token Bearer no servidor.
-- Registro de auditoria para criação, alteração e exclusão.
-- Endpoint público `GET /health` que informa se a autenticação está configurada.
-- Endpoints de dados exigem token com pelo menos 32 caracteres configurado no servidor.
+- API FastAPI em `central/server.py`; interface em `central/web/index.html`.
+- Banco PostgreSQL quando `CENTRAL_DATABASE_URL` está configurada; SQLite é alternativa local por `CENTRAL_DATABASE_PATH`.
+- Painel servido pelo próprio FastAPI em `/`, sem precisar hospedar a interface separadamente.
+- Sessão de operador iniciada com `CENTRAL_API_TOKEN`; o token é trocado por cookie de sessão `HttpOnly`, `Secure`, `SameSite=Strict` com validade de 12 horas.
+- Auditoria de alterações, snapshot com controle de revisão e proteção contra sobrescrita concorrente.
+- Rotas de inteligência de mercado usam dados públicos da Binance Spot, indicadores técnicos, contexto macroeconômico e comunicados oficiais disponíveis.
+- Simulações de paper trading, cálculo de risco, backtesting, diário de previsões e observações de aprendizado.
 
-## Executar em ambiente Python
+## Equipe de IA
 
-1. Instale as dependências do projeto com `pip install -r requirements.txt`.
-2. Defina no ambiente do servidor um segredo aleatório forte em
-   `CENTRAL_API_TOKEN` (mínimo de 32 caracteres).
-3. Opcionalmente defina `CENTRAL_DATABASE_PATH` (padrão: `data/central.sqlite3`).
-4. Defina `CENTRAL_ALLOWED_ORIGINS` com a origem HTTPS exata do frontend,
-   separando múltiplas origens por vírgula. Não use curinga em produção.
-5. Inicie com `uvicorn central.server:app --host 127.0.0.1 --port 8000`.
-6. Consulte `/health` e `/docs` no ambiente local.
+A execução multiagente possui sete papéis em fluxo hierárquico:
 
-Não publique o token, não o coloque no HTML/JavaScript, no GitHub ou em
-capturas de tela. Use HTTPS ao expor a API pela internet.
+1. Grupo 1 — Macro e Notícias; Analista Técnico; Volume e Liquidez.
+2. Grupo 2 — Gestão de Risco; Revisor Cético; Síntese e Relatórios.
+3. Gerente-Geral — recebe as seis análises, confronta divergências e entrega a síntese ao CEO.
 
-## Rotas autenticadas
+Cada papel pode ser direcionado a provedores compatíveis configurados no servidor. O registro atual inclui Groq, Gemini, SambaNova e OpenRouter; Cloudflare Workers AI é opcional e exige também `CLOUDFLARE_ACCOUNT_ID`. A presença de uma variável de ambiente indica apenas que a credencial foi cadastrada, não que a chamada ao provedor foi validada. A verificação deve ser feita pelo painel.
 
-- `GET /api/{resource}`
-- `POST /api/{resource}` com corpo `{"data": {...}}`
-- `PUT /api/{resource}/{id}` com corpo `{"data": {...}}`
-- `DELETE /api/{resource}/{id}`
-- `GET /api/audit/events`
+O sistema não chama a API do ChatGPT/OpenAI nem Claude nesta implementação. Nenhum agente recebe ferramentas de corretora ou permissão para executar ordens.
 
-O token Bearer é uma credencial compartilhada de operador único, não substitui
-uma identidade individual forte, MFA, gestão de sessões ou recuperação de
-conta. A API ainda não está conectada ao painel estático.
+## Rotas principais
 
-Consulte também [`DEPLOYMENT.md`](DEPLOYMENT.md) para execução em container e requisitos de hospedagem.
+- `GET /health` — estado básico de autenticação, banco e execução.
+- `POST /api/session/login` e `POST /api/session/logout` — iniciar/encerrar sessão.
+- `GET /api/agents/ai-status` — provedores configurados e modelos atribuídos.
+- `POST /api/agents/ai-status/check` — uma chamada curta para verificar conectividade de IA.
+- `GET /api/market/analysis` — análise técnica somente leitura.
+- `GET /api/market/agents` — fluxo hierárquico dos sete papéis.
+- `GET/POST /api/paper/trades` e rotas relacionadas — simulações, nunca ordens reais.
+- `GET/POST /api/learning/observations` — hipóteses e avaliação posterior.
 
-## Limites e próximos passos
+As rotas autenticadas aceitam a sessão segura do navegador ou o token Bearer no contexto de integração.
 
-SQLite é adequado para desenvolvimento e uma instância pequena; não é uma
-solução de alta disponibilidade nem para múltiplas réplicas concorrentes.
-Antes de disponibilizar a API publicamente, validar hospedagem gratuita,
-persistência de disco, TLS, limites, política de suspensão e exigência de
-cartão. A integração do frontend deve ocorrer somente depois de implementar
-sessão segura, configuração de endpoint e migração/importação dos dados locais.
+## Executar localmente
 
-Execução de ordens e conectores de corretoras permanecem desativados.
+1. Instale as dependências: `pip install -r requirements-central.txt`.
+2. Configure `CENTRAL_API_TOKEN` com um segredo aleatório de pelo menos 32 caracteres.
+3. Opcionalmente configure `CENTRAL_DATABASE_URL` para PostgreSQL; sem ela, será usado SQLite local.
+4. Configure as chaves dos provedores de IA somente no ambiente do servidor, se desejar ativar os agentes.
+5. Inicie com `uvicorn central.server:app --host 0.0.0.0 --port 8000`.
+6. Abra `http://localhost:8000` e valide `/health`.
+
+Nunca coloque tokens, chaves de IA, credenciais de corretora ou URLs de conexão em HTML, JavaScript, arquivos versionados, capturas de tela ou mensagens públicas.
+
+## Limites e segurança
+
+- A sessão é de operador único baseada em segredo compartilhado; ainda não há usuários individuais, MFA, recuperação de conta ou RBAC completo.
+- A conectividade de cada provedor depende da validade da chave, disponibilidade e cotas do plano gratuito.
+- Dados de mercado e comunicados podem estar indisponíveis ou atrasados; cada análise deve mostrar suas limitações.
+- A integração privada Binance, quando habilitada, deve usar chave com permissão somente de leitura. Não habilite permissão de trade.
+- Não há envio de ordens, execução automática, nem conexão operacional com IQ Option, Quotex ou MetaTrader.
+- Planos gratuitos podem suspender o serviço, impor cotas ou alterar limites. A aplicação não oferece SLA nem substitui backups.
+
+Consulte [DEPLOYMENT.md](DEPLOYMENT.md) para a configuração de Render e Neon.
