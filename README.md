@@ -18,7 +18,8 @@ Funcionalidades já implementadas no código:
 - Relatório determinístico com sete papéis de análise, incluindo revisão cética.
 - Contexto macroeconômico brasileiro via séries públicas do Banco Central do Brasil e notícias de bancos centrais (Federal Reserve e BCE).
 - Calendário econômico oficial: reuniões e decisões do Copom e FOMC, além das divulgações do BLS via ICS; horários com fuso de origem e conversão para Brasília, com impacto heurístico explicitamente identificado.
-- Equipe opcional de sete papéis com chamadas LLM via Groq, se GROQ_API_KEY estiver configurada. Os papéis usam o mesmo provedor/modelo configurado; não são sete modelos independentes.
+- Equipe hierárquica de sete papéis LLM em dois grupos de três, seguida obrigatoriamente pelo Gerente-Geral; roteamento por função para Gemini, Groq, SambaNova e OpenRouter Free, conforme chaves e disponibilidade configuradas.
+- Validador determinístico independente recalcula SMA20, SMA50, RSI14, suporte/resistência, volume relativo, spread, profundidade e atualidade das fontes. Revisor Cético e Síntese usam gates estruturados; qualquer falha, inconclusão ou divergência bloqueia proposta e força `sem_entrada`.
 - Backtest histórico SMA20/SMA50 long-only, com taxas, slippage, curva de patrimônio, drawdown e comparação buy-and-hold.
 - Paper trading Spot long-only persistente, sem envio de ordens à corretora.
 - Conector opcional de conta Binance Spot para leitura de saldos, por chave privada configurada somente no servidor e com permissão de leitura.
@@ -58,8 +59,9 @@ Variáveis usadas pelo backend:
 
 - CENTRAL_API_TOKEN: token Bearer com pelo menos 32 caracteres.
 - CENTRAL_DATABASE_URL: conexão PostgreSQL; se ausente, usa CENTRAL_DATABASE_PATH.
-- GROQ_API_KEY: opcional, para a equipe LLM.
-- CENTRAL_AI_MODEL: opcional, para selecionar o modelo compatível com a API Groq.
+- GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY e OPENROUTER_API_KEY: opcionais; cada papel usa o provedor definido em `central/ai_providers.py`, com fallback controlado quando aplicável.
+- `CENTRAL_AGENT_PROVIDER_<PAPEL>`: opcional, para sobrescrever o provedor de um papel específico; valores permitidos dependem dos provedores configurados.
+- Variáveis de modelo por provedor: `CENTRAL_GEMINI_MODEL`, `CENTRAL_GROQ_MODEL`, `CENTRAL_SAMBANOVA_MODEL` e `CENTRAL_OPENROUTER_MODEL`.
 - BINANCE_API_KEY e BINANCE_API_SECRET: opcionais, somente para consulta de conta Spot.
 
 Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, margem e futuros desabilitados. Nunca enviar segredos pelo chat.
