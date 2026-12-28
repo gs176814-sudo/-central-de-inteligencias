@@ -99,6 +99,16 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "last_candle_close_time": _short(snapshot.get("last_candle_close_time"), 50),
         "price": snapshot.get("price"),
         "volume": snapshot.get("volume"),
+        "calculation_audit": {
+            key: snapshot.get("calculation_audit", {}).get(key)
+            for key in (
+                "candle_count", "sma20_close_values", "sma50_close_values",
+                "rsi14_close_values", "levels_20_high_values",
+                "levels_20_low_values", "volume_20_values", "method",
+            )
+            if isinstance(snapshot.get("calculation_audit"), dict)
+            and key in snapshot.get("calculation_audit", {})
+        },
         "bias": _short(snapshot.get("bias"), 30),
         "rationale": _short(snapshot.get("rationale"), 300),
         "indicators": {
