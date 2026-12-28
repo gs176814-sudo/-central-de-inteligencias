@@ -26,6 +26,8 @@ class BinanceAccountTests(unittest.TestCase):
         mocked.return_value=Response()
         with patch.dict(os.environ, {"BINANCE_API_KEY":"key","BINANCE_API_SECRET":"secret"}):
             result=fetch_spot_account()
+        request = mocked.call_args.args[0]
+        self.assertTrue(request.full_url.startswith("https://api-gcp.binance.com/api/v3/account?"))
         self.assertEqual(result["balance_count"],1)
         self.assertEqual(result["balances"][0]["asset"],"USDT")
         self.assertEqual(result["mode"],"read_only")
