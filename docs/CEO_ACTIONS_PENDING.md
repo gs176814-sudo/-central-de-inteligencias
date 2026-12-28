@@ -22,6 +22,7 @@ A PR #98 foi integrada e publicada no Render em 28/12/2026. Deploy: `dep-dcpcf87
 - O chat aparece na primeira tela, acima dos indicadores executivos.
 - As conversas ficam persistidas em tabela própria e são identificadas por conversa.
 - O provedor/modelo efetivo aparece na interface.
+- O Gerente-Geral recebe um recorte somente leitura do snapshot persistido: projetos, tarefas, agentes, aprovações pendentes, memória institucional e três previsões recentes. O contexto é identificado como histórico, não como leitura em tempo real.
 - O chat usa a API configurada no servidor (papel Gerente-Geral, atualmente roteado conforme a política de provedores); não utiliza automaticamente a assinatura ChatGPT do CEO.
 - A versão inicial é conversacional e não possui ferramentas para alterar GitHub, Render, Neon ou corretoras. Não executa ordens.
 
