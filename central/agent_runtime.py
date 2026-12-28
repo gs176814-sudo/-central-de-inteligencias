@@ -53,6 +53,8 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             "best_bid", "best_ask", "mid_price", "spread_bps",
             "bid_depth_quote_1pct", "ask_depth_quote_1pct",
             "depth_imbalance", "depth_side_bias", "observed_at",
+            "reference_time_gap_seconds", "reference_price_deviation_pct",
+            "reference_consistency_warnings",
         )
         compact_liquidity = {key: liquidity[key] for key in keys if key in liquidity}
 
