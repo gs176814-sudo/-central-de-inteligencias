@@ -12,7 +12,15 @@ class AIProviderRegistryTests(unittest.TestCase):
     def test_role_routes_to_gemini_when_configured(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):
             self.assertEqual(resolve_provider("Macro e Notícias"), "gemini")
-            self.assertEqual(resolve_provider("Gerente-Geral • Orquestrador"), "gemini")
+
+    def test_general_manager_routes_to_groq_when_configured(self):
+        with patch.dict(os.environ, {
+            "GROQ_API_KEY": "private-test-key",
+            "GEMINI_API_KEY": "private-test-key",
+            "SAMBANOVA_API_KEY": "private-test-key",
+            "OPENROUTER_API_KEY": "private-test-key",
+        }, clear=True):
+            self.assertEqual(resolve_provider("Gerente-Geral • Orquestrador"), "groq")
 
     def test_volume_and_liquidity_routes_to_gemini_when_configured(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "private-test-key"}, clear=True):

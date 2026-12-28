@@ -63,7 +63,7 @@ ROLE_DEFAULTS = {
     "Gestão de Risco": "sambanova",
     "Revisor Cético": "gemini",
     "Síntese e Relatórios": "groq",
-    "Gerente-Geral • Orquestrador": "gemini",
+    "Gerente-Geral • Orquestrador": "groq",
 }
 
 _LIMITERS = {
