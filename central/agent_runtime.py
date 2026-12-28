@@ -15,7 +15,7 @@ from typing import Any
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
-MAX_USER_CONTENT_BYTES = 12_000
+MAX_USER_CONTENT_BYTES = 8_000
 MAX_REQUEST_BYTES = 16_000
 
 
