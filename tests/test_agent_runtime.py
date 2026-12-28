@@ -502,5 +502,17 @@ class AgentRuntimeTests(unittest.TestCase):
 
 
 
+    def test_technical_agent_payload_receives_price_action_and_recent_ohlcv(self):
+        candles = [{"time": 1700000000 + index * 60, "open": 100 + index, "high": 102 + index, "low": 99 + index, "close": 101 + index, "volume": 10 + index} for index in range(50)]
+        snapshot = {"symbol": "BTCUSDT", "market": "Binance Spot", "interval": "1m", "price": 150,
+                    "price_action": {"structure": "altista", "breakout": "sem_rompimento_confirmado_no_fechamento"},
+                    "chart_candles": candles}
+        payload = json.loads(_build_request_payload("test-model", "Analista Técnico", "Avalie a estrutura.", snapshot, [], "system"))
+        compact = json.loads(payload["messages"][1]["content"])["snapshot_publico"]
+        self.assertEqual(compact["price_action"]["structure"], "altista")
+        self.assertEqual(len(compact["chart_candles"]), 40)
+        self.assertEqual(compact["chart_candles"][0]["time"], candles[-40]["time"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -254,6 +254,8 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             for key in ("support_20", "resistance_20")
             if key in levels
         } if isinstance(levels, dict) else {},
+        "price_action": snapshot.get("price_action") or {"status": "unavailable", "reason": "Estrutura OHLCV não fornecida."},
+        "chart_candles": (snapshot.get("chart_candles") or [])[-40:],
         "liquidity": compact_liquidity,
         "macro": compact_macro,
         "official_news": {
@@ -638,12 +640,12 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
 
     group1_tasks = [
         ("Macro e Notícias", "Analise exclusivamente séries macro e comunicados oficiais presentes. Informe valores, unidades, datas e fontes. Separe fatos de hipóteses e demonstre o canal causal para o ativo ou declare evidência insuficiente."),
-        ("Analista Técnico", "Avalie tendência, estrutura, médias, RSI, suportes e resistências. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; referência convencional de sobrevenda abaixo de 30. Compare numericamente preço e níveis. Use histórico simulado apenas para mesmo ativo/timeframe e sinalize amostra pequena."),
-        ("Volume e Liquidez", "Avalie volume relativo, spread e profundidade. Diferencie livro exibido de fluxo executado. Confira timestamps, spread em bps e profundidade bid/ask; não infira slippage sem tamanho de ordem e estimativa de impacto."),
+        ("Analista Técnico", "Combine obrigatoriamente leitura quantitativa e estrutura OHLCV: avalie topos/fundos, pivôs confirmados, sequência HH/HL ou LH/LL, rompimentos somente no fechamento, consolidação/compressão, corpo e pavios do candle. Confronte price_action com médias, RSI, níveis e candles disponíveis. Não descarte uma estrutura relevante só porque indicadores estão neutros; não transforme padrão isolado em sinal. Se chart_candles/imagem não estiverem disponíveis, declare que não houve inspeção visual literal do gráfico. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; referência convencional abaixo de 30. Use histórico simulado apenas para mesmo ativo/timeframe e sinalize amostra pequena."),
+        ("Volume e Liquidez", "Confronte comportamento dos candles e possíveis rompimentos com volume relativo, spread e profundidade. Diferencie volume do candle, fluxo executado e livro exibido. Verifique se a expansão de preço tem confirmação de volume; trate absorção/rejeição como hipótese, não fato. Confira timestamps, spread em bps e profundidade bid/ask; não infira slippage sem tamanho de ordem e estimativa de impacto."),
     ]
     group2_tasks = [
         ("Gestão de Risco", "Audite exposição, risco-retorno, custos, dados ausentes e condições de invalidação. Explique por que não existe tamanho de posição responsável quando faltarem dados. Não recomende execução real."),
-        ("Revisor Cético", "Confronte as análises do Grupo 1 com o snapshot e com independent_validation. Refaça as verificações numéricas, temporais e de unidade. Ao final, responda SOMENTE com JSON válido: status clear ou review_required; issues como lista; verified_facts como lista. Use clear e issues=[] somente se não houver erro material nem divergência pendente. Qualquer erro numérico, timestamp inválido, afirmação sem evidência ou contradição material exige review_required."),
+        ("Revisor Cético", "Confronte as análises do Grupo 1 com o snapshot, price_action, candles OHLCV e independent_validation. Refaça as verificações numéricas, temporais e de unidade. Questione padrões gráficos subjetivos, pivôs ainda não confirmados e rompimentos sem fechamento. Ao final, responda SOMENTE com JSON válido: status clear ou review_required; issues como lista; verified_facts como lista. Use clear e issues=[] somente se não houver erro material nem divergência pendente. Qualquer erro numérico, timestamp inválido, afirmação sem evidência ou contradição material exige review_required."),
         ("Síntese e Relatórios", "Prepare a pré-síntese para o Gerente-Geral. Ao final, responda SOMENTE com JSON válido: status consistent ou material_divergence; divergences como lista; unavailable_agents como lista; convergences e limitations como listas. Use consistent somente se não houver divergência material e todos os seis especialistas estiverem disponíveis. Não esconda discordâncias."),
     ]
 
@@ -670,7 +672,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     manager = _call_agent_timed(
         "Gerente-Geral • Orquestrador",
         "Você é o Gerente-Geral da Central. Recebeu os resultados dos dois grupos e responde exclusivamente ao CEO. "
-        "Audite as seis análises, compare afirmações com o snapshot original, destaque divergências não resolvidas, "
+        "Audite as seis análises, compare afirmações com o snapshot original, price_action e candles OHLCV disponíveis, destaque divergências entre leitura visual/estrutural e indicadores, divergências não resolvidas, "
         "separe fatos de interpretações e rejeite conclusões sem evidência. Considere independent_validation, reviewer_gate e synthesis_gate recebidos no contexto; qualquer status diferente de passed/clear deve resultar em sem_entrada. Entregue um único relatório executivo "
         "com: (1) decisão única: proposta ou sem_entrada; (2) direção long/short quando aplicável; "
         "(3) preço de entrada; (4) Stop Loss; (5) Stop Gain/Take Profit; (6) relação risco-retorno; "
