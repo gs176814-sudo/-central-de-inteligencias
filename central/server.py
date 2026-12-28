@@ -1442,7 +1442,7 @@ def evaluate_market_forecasts(
     limit: int = Query(default=3, ge=1, le=3),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Evaluate only matured forecast horizons against public Binance Spot data."""
+    """Evaluate matured forecast horizons against the source recorded with each forecast."""
     store = configured_store()
     # Scan a bounded journal window, then prioritize records with matured horizons.
     # This prevents the newest, still-immature forecasts from starving older records.
@@ -1496,7 +1496,7 @@ def evaluate_market_forecasts(
         "updated": updated_count,
         "pending": remaining,
         "errors": errors,
-        "source": "Binance Spot public 5m candles",
+        "source": "Source-specific closed candles (Binance Spot or MetaTrader 5)",
         "execution": "disabled",
     }
 
