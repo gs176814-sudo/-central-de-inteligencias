@@ -57,7 +57,7 @@ def _exchange_http_error(exc: HTTPError) -> str:
         )
     if exc.code in {401, 403}:
         return (
-            "Binance recusou a solicitação"
+            f"Binance recusou a solicitação com HTTP {exc.code}"
             f"{detail}. Verifique permissão USER_DATA somente leitura e restrições de IP."
         )
     return f"Binance respondeu HTTP {exc.code}{detail}."
