@@ -65,6 +65,14 @@ class ManualMarketDataTests(unittest.TestCase):
                 "timeframe": "1h", "csv_text": "\n".join(lines),
             })
 
+    def test_rejects_malformed_quoted_csv(self):
+        malformed = make_csv().replace("1.1000", '"1.1000', 1)
+        with self.assertRaisesRegex(ValueError, "CSV malformado"):
+            parse_manual_market_csv({
+                "venue": "Other", "symbol": "EURUSD",
+                "timeframe": "1h", "csv_text": malformed,
+            })
+
     def test_rejects_too_few_rows_and_invalid_timestamp_timezone(self):
         short = "\n".join(make_csv().splitlines()[:20])
         with self.assertRaisesRegex(ValueError, "pelo menos 60"):
