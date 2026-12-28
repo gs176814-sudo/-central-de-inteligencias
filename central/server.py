@@ -2009,6 +2009,7 @@ def list_manual_market_snapshots(
 ) -> dict[str, Any]:
     if symbol and not MT5_SYMBOL_PATTERN.fullmatch(symbol.strip().upper()):
         raise HTTPException(status_code=422, detail="Símbolo inválido.")
+    timeframe = timeframe.strip().lower() if timeframe else None
     if timeframe and timeframe not in MT5_TIMEFRAME_SECONDS:
         raise HTTPException(status_code=422, detail="Timeframe não suportado.")
     store = configured_store()
