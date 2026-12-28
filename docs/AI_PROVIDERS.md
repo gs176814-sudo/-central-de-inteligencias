@@ -13,9 +13,11 @@
 | Gestão de Risco | SambaNova Cloud |
 | Revisor Cético | Google Gemini |
 | Síntese e Relatórios | Groq |
-| Gerente-Geral / Orquestrador | Google Gemini |
+| Gerente-Geral / Orquestrador | Groq |
 
-O roteador usa o provedor preferencial quando a credencial está configurada. Se não estiver, tenta Groq e depois outro provedor configurado. O campo `CENTRAL_AGENT_PROVIDER_<NOME_DO_PAPEL>` permite sobrescrever o destino de um papel. O nome do papel é convertido para maiúsculas, com caracteres não alfanuméricos substituídos por sublinhado.
+O roteador usa o provedor preferencial quando a credencial está configurada. Se a credencial preferencial não estiver configurada, tenta Groq e depois Gemini, SambaNova, Cloudflare e OpenRouter, conforme disponibilidade. O campo `CENTRAL_AGENT_PROVIDER_<NOME_DO_PAPEL>` permite sobrescrever o destino de um papel. O nome do papel é convertido para maiúsculas, com caracteres não alfanuméricos substituídos por sublinhado.
+
+**Fallback em falha transitória (PR #75):** se o provedor preferencial estiver configurado, mas falhar por HTTP 408/425/429/5xx, erro de rede ou esgotamento do limitador diário Groq, a chamada pode ser repetida no modelo fixo `openrouter/free`, desde que `OPENROUTER_API_KEY` esteja configurada. O fallback não ocorre para HTTP 401/403, HTTP 413, payload inválido, JSON inválido ou resposta incompatível. Se o fallback também falhar, o papel permanece indisponível e o Gerente-Geral continua bloqueado. O modelo de fallback é fixado em `openrouter/free`; não usar modelo pago.
 
 Cada provedor possui limitador de concorrência e intervalo próprios. Os três integrantes de um grupo podem iniciar em paralelo; chamadas ao mesmo provedor são serializadas. Uma falha ou cota esgotada em um provedor não deve consumir a cota dos demais. Se algum dos seis especialistas ou o Gerente-Geral falhar, a proposta permanece bloqueada.
 
