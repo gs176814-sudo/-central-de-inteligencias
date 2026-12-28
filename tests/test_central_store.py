@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -134,6 +135,33 @@ class CentralStoreTests(unittest.TestCase):
             self.store.replace_snapshot(invalid, expected_revision=0)
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
+
+    def test_paper_trade_lifecycle_is_recorded_in_audit_log(self):
+        trade = {
+            "kind": "paper_trade", "symbol": "BTCUSDT", "side": "long",
+            "entry_price": 100.0, "quantity": 0.25, "source": "Binance Spot",
+            "status": "open", "exit_price": None, "exit_reason": None, "net_pnl": None,
+            "thesis": "Texto livre que não deve ir para o log de auditoria.",
+        }
+        created = self.store.create_paper_trade(trade)
+        closed = {
+            **trade, "status": "closed", "exit_price": 105.0,
+            "exit_reason": "manual", "net_pnl": 1.0,
+        }
+        updated = self.store.update_paper_trade_if_unchanged(created["id"], created, closed)
+        self.assertEqual(updated["status"], "closed")
+        events = [
+            item for item in self.store.audit_events()
+            if item["resource"] == "paper_trades" and item["record_id"] == created["id"]
+        ]
+        self.assertEqual([item["event"] for item in events], [
+            "paper_trade_created", "paper_trade_closed",
+        ])
+        details = json.loads(events[-1]["details"])
+        self.assertEqual(details["status_before"], "open")
+        self.assertEqual(details["status_after"], "closed")
+        self.assertEqual(details["net_pnl"], 1.0)
+        self.assertNotIn("Texto livre", events[-1]["details"])
 
     def test_trade_proposals_persist_and_accept_only_one_terminal_decision(self):
         proposal = self.store.create_trade_proposal({

@@ -781,14 +781,46 @@ class CentralStore:
         return {**data, "id": record_id, "created_at": row["created_at"],
                 "updated_at": now}
 
+    @staticmethod
+    def _paper_trade_audit_details(
+        before: dict[str, Any] | None, after: dict[str, Any]
+    ) -> str:
+        """Keep audit details minimal and exclude thesis or other free-form text."""
+        return json.dumps({
+            "status_before": before.get("status") if before else None,
+            "status_after": after.get("status"),
+            "symbol": after.get("symbol"),
+            "side": after.get("side"),
+            "entry_price": after.get("entry_price"),
+            "quantity": after.get("quantity"),
+            "source": after.get("source"),
+            "exit_price": after.get("exit_price"),
+            "exit_reason": after.get("exit_reason"),
+            "net_pnl": after.get("net_pnl"),
+        }, ensure_ascii=False, separators=(",", ":"))
+
+    @staticmethod
+    def _paper_trade_audit_event(before: dict[str, Any] | None, after: dict[str, Any]) -> str:
+        if before is None:
+            return "paper_trade_created"
+        if before.get("status") != "closed" and after.get("status") == "closed":
+            return "paper_trade_closed"
+        return "paper_trade_updated"
+
     def create_paper_trade(self, data: dict[str, Any]) -> dict[str, Any]:
         self.initialize()
         record_id, now = str(uuid.uuid4()), utc_now()
         encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        details = self._paper_trade_audit_details(None, data)
         with self.session() as db:
             db.execute(
                 "INSERT INTO paper_trades(id, data, created_at, updated_at) VALUES (?, ?, ?, ?)",
                 (record_id, encoded, now, now)
+            )
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("paper_trade_created", "paper_trades", record_id, now, details)
             )
         return {**data, "id": record_id, "created_at": now, "updated_at": now}
 
@@ -808,13 +840,25 @@ class CentralStore:
         now = utc_now()
         encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         with self.session() as db:
+            row = db.execute(
+                "SELECT data, created_at FROM paper_trades WHERE id = ?", (record_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            before = json.loads(row["data"])
             cursor = db.execute(
                 "UPDATE paper_trades SET data = ?, updated_at = ? WHERE id = ?",
                 (encoded, now, record_id)
             )
             if cursor.rowcount == 0:
                 return None
-            row = db.execute("SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)).fetchone()
+            event = self._paper_trade_audit_event(before, data)
+            details = self._paper_trade_audit_details(before, data)
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (event, "paper_trades", record_id, now, details)
+            )
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def create_trade_proposal(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -1198,6 +1242,13 @@ class CentralStore:
             row = db.execute(
                 "SELECT created_at FROM paper_trades WHERE id = ?", (record_id,)
             ).fetchone()
+            event = self._paper_trade_audit_event(expected_payload, new_payload)
+            details = self._paper_trade_audit_details(expected_payload, new_payload)
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (event, "paper_trades", record_id, now, details)
+            )
         return {**new_payload, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def create_chat_message(self, conversation_id: str, role: str, content: str,
