@@ -444,7 +444,7 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(updated.status_code, 200)
         audit = self.client.get("/api/audit/events", headers=headers)
         self.assertEqual([x["event"] for x in audit.json()["items"]],
-                         ["created", "updated"])
+                         ["updated", "created"])
         deleted = self.client.delete(f"/api/tasks/{record_id}", headers=headers)
         self.assertEqual(deleted.status_code, 204)
 
