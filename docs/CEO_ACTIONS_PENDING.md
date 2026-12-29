@@ -1,69 +1,71 @@
-# Pendências que exigem ação do CEO
+# Pendências da Central de Inteligências
 
-**Revisão:** 28/12/2026  
+**Revisão:** 29/12/2026  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
-## Validação multiagente — concluída
+## Estado publicado — evidência técnica
 
-Em 28/12/2026, o CEO executou uma análise autenticada de BTCUSDT no intervalo 1h. A consulta direta ao Neon confirmou:
-- 6 especialistas e Gerente-Geral concluídos (7/7 papéis);
-- validação independente aprovada: 17 verificações, zero falhas;
-- Revisor Cético e Síntese liberados;
-- decisão final `sem_entrada`, sem níveis de ordem;
-- forecast persistido em `public.market_forecasts`;
-- execução financeira desabilitada.
+- Main: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120).
+- PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
+- PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
+- PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
+- PR #120 integrada: atalhos IQ Option/Quotex abrem importação CSV com origem pré-selecionada.
+- CI #120: run 52631472764, sucesso, 357 testes.
+- Render: deploy dep-dcq3k9h42hec73ad2djg live; logs com GET / e GET /health HTTP 200.
+- A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
-Esta etapa não precisa ser repetida para provar a correção do Gerente-Geral. O teste comprova a execução do fluxo, não acurácia preditiva ou rentabilidade.
+## Engenharia em andamento
 
-## Chat do Gerente-Geral — PR #98 integrada e publicada
+- [ ] **PR #117 — seleção explícita de fonte:** revisar implementação, cobertura de testes e CI; só depois decidir merge. A proposta cobre Binance Spot, MT5 e CSV por origem, evita fallback silencioso e mantém proposta/paper trading bloqueados fora do fluxo Binance Spot.
+- [ ] **PR #111 — ordenação do endpoint de auditoria:** aberta com base antiga; verificar se continua necessária e se pode ser atualizada sem conflito.
+- [ ] Corrigir mensagens antigas da interface que descrevem genericamente APIs/corretoras como inexistentes ou desativadas; informar capacidades reais por plataforma e nível.
+- [ ] Reconciliar README, matriz de integrações e demais documentos com o código e o deploy atuais.
+- [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 
-A PR #98 foi integrada e publicada no Render em 28/12/2026. Deploy: `dep-dcpcf87lk1mc739hpl90` (commit `6f30e42919e72415bfacf46fd1f29f1193854a75`). O Render iniciou a aplicação e respondeu ao health check com HTTP 200:
-- O CEO acessa o painel e autentica com a sessão já existente.
-- O chat aparece na primeira tela, acima dos indicadores executivos.
-- As conversas ficam persistidas em tabela própria e são identificadas por conversa.
-- O provedor/modelo efetivo aparece na interface.
-- O Gerente-Geral recebe um recorte somente leitura do snapshot persistido: projetos, tarefas, agentes, aprovações pendentes, memória institucional e três previsões recentes. O contexto é identificado como histórico, não como leitura em tempo real.
-- O chat usa a API configurada no servidor (papel Gerente-Geral, atualmente roteado conforme a política de provedores); não utiliza automaticamente a assinatura ChatGPT do CEO.
-- A versão inicial é conversacional e não possui ferramentas para alterar GitHub, Render, Neon ou corretoras. Não executa ordens.
+## Validação manual do CEO — adiada a pedido do CEO
 
-**Validação manual final do CEO:** após o deploy, abrir o painel, conectar a sessão e enviar uma mensagem simples. Essa etapa depende da sessão autenticada do CEO; o desenvolvimento e os testes automatizados não dependem dela.
+Não executar nem solicitar estes testes nesta etapa. Permanecem pendentes para quando o CEO decidir retomar:
+- [ ] Login/sessão e navegação autenticada no celular e PC.
+- [ ] Tema, acento, Central de Corretoras, atalhos CSV e painel dos sete papéis.
+- [ ] Chat com pergunta que dependa de memória persistida; confirmar recuperação correta.
+- [ ] Fluxo guiado e seleção explícita da fonte/plataforma.
+- [ ] Sincronização do snapshot local com Neon, sempre após exportar backup.
+- [ ] Radar, gates de dados e fluxo de proposta.
+- [ ] Proposta legítima válida → aprovação → paper trade; não fabricar oportunidade.
+- [ ] E2E sessão + Neon + provedor IA + sete papéis + forecast + auditoria.
 
-## Ações reservadas para a etapa final
+## Infraestrutura e dados — preservar
 
-| Módulo | Ação necessária do CEO | Quando será necessário |
-|---|---|---|
-| Sincronização do painel | Fazer login no painel e confirmar que o snapshot local do navegador corresponde aos registros remotos; exportar backup antes de qualquer sincronização | Antes de considerar a persistência completa do estado do painel validada |
-| MetaTrader 5 | Executar `local/mt5_bridge/setup.bat`, copiar o `MT5_BRIDGE_TOKEN` local para Render → Environment, abrir o terminal MT5 já conectado e executar `run.bat` | Somente se quiser ativar o feed contínuo MT5; exige Windows, terminal e conexão do broker |
-| Binance Spot privado | Consultar o suporte oficial sobre a resposta HTTP 451 e elegibilidade regional | Antes de qualquer leitura de conta privada; nunca contornar restrições |
-| IQ Option / Quotex | Exportar candles da própria plataforma e importar CSV pelo painel | Somente quando quiser analisar esses feeds; importação manual já está implementada |
+- Render Free; deploy manual; AutoDeploy desligado.
+- Neon projeto summer-feather-93843327, branch br-falling-smoke-b6h6a632; não migrar região nem alterar configuração sem medição e necessidade.
+- Consulta somente leitura em 29/12: 9 records, 1 snapshot_meta, 6 market_forecasts, 8 manager_chat_messages, 0 paper_trades, 0 trade_proposals, 9 assistant_memory_documents, 9 assistant_memory_events e 15 audit_log.
+- Nenhum registro foi criado, atualizado ou apagado na varredura.
+- /health não verifica banco; diagnóstico autenticado e E2E continuam necessários, mas estão adiados junto aos testes.
+- Não realizar sincronização ou sobrescrita de snapshot sem backup e autorização.
 
-## Ações que NÃO são necessárias agora
+## Limites de integração
 
-- Não criar novas contas ou contratar planos.
-- Não adicionar cartão ou crédito.
-- Não enviar credenciais pelo chat.
-- Não habilitar execução real.
-- Não provisionar novos serviços no Render ou Neon.
-- Não instalar a ponte MT5 se não for usar o conector.
-- Não repetir a análise multiagente apenas para verificar se o Gerente-Geral funciona.
+- Binance Spot público: candles, indicadores e livro quando disponível; conta privada bloqueada anteriormente por HTTP 451. Não contornar.
+- Binance Futures/Options: contexto público read-only, não execução.
+- Cross Margin: leitura condicional; não presumir acesso a saldo, dívida ou juros personalizados.
+- MT5: bridge local read-only, depende de Windows/terminal e ativação manual.
+- IQ Option/Quotex: importação CSV; sem scraping, senha, sessão automatizada ou API varejista oficial confirmada.
+- Nenhum conector tem autorização para enviar ordens reais.
 
-## Avaliação das previsões
-
-O diário avalia previsões em 1h, 4h, 12h e 24h usando candles posteriores da mesma fonte registrada. Quando houver previsões maduras, a atualização do histórico poderá ser feita pelo painel. Os resultados são variação bruta e não representam PnL líquido, taxa de acerto calibrada ou expectativa estatística robusta.
-
-## Critério de encerramento das pendências do CEO
-
-A sincronização do painel só será considerada validada após backup, login autenticado, confirmação de revisão/contagem, recarga da página e nova leitura dos dados remotos. A ponte MT5 e a leitura privada Binance são opcionais e não bloqueiam o modo de inteligência baseado em dados públicos/manual.
-
-## Nova etapa — assistente guiado e aprovação de propostas
-
-**Ações reservadas para o CEO após a publicação e validação técnica:**
+## Ações opcionais futuras do CEO
 
 | Ação | Quando | Observação |
 |---|---|---|
-| Validar a interface guiada | Após o deploy final, entrar no painel pelo PC e celular | Confirmar que o radar, a seleção de ativo e a revisão multiagente aparecem corretamente na sessão autenticada |
-| Decidir propostas | Somente quando a Central apresentar uma proposta válida | A decisão fica registrada e vinculada ao hash exato da proposta; a aprovação expira em 10 minutos e revalida cotação/fonte |
-| Definir parâmetros da simulação | Depois de aprovar uma proposta | Informar patrimônio simulado, risco máximo e quantidade. Sem esses dados, a proposta fica aprovada, mas não abre uma posição simulada |
-| Ativar fontes opcionais | Somente se desejar | MT5 exige ponte local; IQ Option e Quotex exigem CSV exportado da própria plataforma |
+| Ativar MT5 read-only | Somente se desejar | Requer Windows, terminal conectado, bridge local e token configurado no Render; não é necessário para Binance Spot público. |
+| Consultar suporte Binance | Antes de qualquer leitura de conta privada | Entender HTTP 451 e elegibilidade regional; não contornar bloqueios. |
+| Importar CSV IQ Option/Quotex | Quando desejar analisar esses feeds | Exportar da própria plataforma; sem prometer CALL/PUT. |
+| Validar experiência final | Quando decidir retomar os testes | Usar celular e PC; compartilhar prints/erros, sem credenciais. |
 
-A aprovação não envia ordens e não cria posição real. O fluxo atual registra a decisão e mostra os níveis no painel; a abertura de paper trade depende da etapa explícita de dimensionamento, que permanece separada.
+## Regras permanentes
+
+- Orçamento R$ 0; não contratar serviços nem aceitar cobranças.
+- Não alterar permissões, credenciais, região ou planos.
+- Não apagar, sobrescrever ou migrar dados sem backup e autorização.
+- Não habilitar execução real.
+- Paper trading e backtests são simulações; não representam lucro futuro ou vantagem estatística.
+- Separar evidência técnica de validação funcional do CEO.
