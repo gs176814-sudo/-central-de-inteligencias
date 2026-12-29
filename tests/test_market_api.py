@@ -633,7 +633,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(listed.json()["summary"]["total"], 1)
         self.assertEqual(listed.json()["summary"]["proposals"], 1)
         self.assertEqual(listed.json()["items"][0]["decision"]["entry"], 101.0)
-        build_review.assert_called_once_with("BTCUSDT", "1h", 100)
+        build_review.assert_called_once_with("BTCUSDT", "1h", 100, source="auto", venue=None)
 
     @patch("central.server.evaluate_market_forecast")
     def test_forecast_evaluation_route_updates_only_the_journal(self, evaluate):
@@ -799,6 +799,19 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(snapshot["market_data_source"], "MetaTrader5")
         self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
         self.assertFalse(review["platform_policy"]["trade_proposal_allowed"])
+
+
+    @patch("central.server._build_market_agent_review")
+    def test_agent_review_route_passes_selected_manual_venue(self, build_review):
+        build_review.return_value = ({}, {"market_data_source": "Manual CSV: Quotex"})
+        response = self.client.get(
+            "/api/market/agents?symbol=EURUSD-OTC&interval=1h&limit=100&source=manual_csv&venue=Quotex",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        build_review.assert_called_once_with(
+            "EURUSD-OTC", "1h", 100, source="manual_csv", venue="Quotex"
+        )
 
 
 if __name__ == "__main__":
