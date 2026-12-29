@@ -36,7 +36,7 @@
 
 ### P0 — integridade e documentação
 1. Manter estado de produção, CI, PRs e limitações documentados com evidência.
-2. Atualizar textos antigos da interface que afirmam genericamente não haver APIs de IA ou corretoras conectadas; informar status individual por capacidade, sem sugerir execução.
+2. Atualizar textos antigos da interface que afirmam genericamente não haver APIs de IA ou corretoras conectadas; corrigir também o aviso do conector privado Binance que ainda instrui criar uma chave, apesar do HTTP 451 anterior. Informar status individual por capacidade e não induzir configuração de segredo enquanto a elegibilidade não for confirmada.
 3. Reconciliar README, matriz de integrações, pendências do CEO e issues com o código atual.
 4. Revisar PR #117 e #111, sem integrar mudança sem CI e revisão do diff.
 5. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
