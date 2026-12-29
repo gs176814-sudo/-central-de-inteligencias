@@ -256,6 +256,16 @@ class ManagerChatInput(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class AssistantMemoryInput(BaseModel):
+    key: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9][a-z0-9._:-]*$")
+    category: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=2, max_length=160)
+    content: str = Field(min_length=1, max_length=20000)
+    summary: str = Field(default="", max_length=1000)
+    source: str = Field(default="assistant", min_length=1, max_length=80)
+    status: str = Field(default="active", pattern=r"^(active|archived)$")
+
+
 class ProposalDecisionInput(BaseModel):
     approve: bool
 
@@ -584,6 +594,39 @@ class CentralStore:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_manager_chat_conversation_created
                 ON manager_chat_messages(conversation_id, created_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_memory_documents (
+                    id TEXT PRIMARY KEY,
+                    memory_key TEXT NOT NULL UNIQUE,
+                    category TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_assistant_memory_category_updated
+                ON assistant_memory_documents(category, status, updated_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_memory_events (
+                    id TEXT PRIMARY KEY,
+                    memory_key TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    event_type TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    details TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_assistant_memory_events_key_created
+                ON assistant_memory_events(memory_key, created_at DESC)
             """)
 
     @staticmethod
@@ -1377,6 +1420,109 @@ class CentralStore:
                 (conversation_id, limit),
             ).fetchall()
         return [dict(row) for row in reversed(rows)]
+
+
+    def upsert_assistant_memory(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Versioned, append-audited memory upsert, isolated from dashboard snapshots."""
+        key = str(data.get("key") or "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._:-]{0,99}", key):
+            raise ValueError("Chave de memória inválida.")
+        category = str(data.get("category") or "").strip()
+        title = str(data.get("title") or "").strip()
+        content = str(data.get("content") or "").strip()
+        summary = str(data.get("summary") or "").strip()
+        source = str(data.get("source") or "assistant").strip()
+        status_value = str(data.get("status") or "active")
+        if not category or len(category) > 64 or not 2 <= len(title) <= 160:
+            raise ValueError("Categoria ou título de memória inválido.")
+        if not content or len(content) > 20000 or len(summary) > 1000:
+            raise ValueError("Conteúdo ou resumo de memória inválido.")
+        if not source or len(source) > 80 or status_value not in {"active", "archived"}:
+            raise ValueError("Origem ou status de memória inválido.")
+        now = utc_now()
+        document_id = str(uuid.uuid4())
+        details = json.dumps({
+            "category": category, "title": title, "content": content,
+            "summary": summary, "source": source, "status": status_value,
+        }, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        event_summary = summary or title
+        self.initialize()
+        with self.session() as db:
+            row = db.execute(
+                """
+                INSERT INTO assistant_memory_documents
+                    (id, memory_key, category, title, content, version, status, source, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+                ON CONFLICT(memory_key) DO UPDATE SET
+                    category = excluded.category,
+                    title = excluded.title,
+                    content = excluded.content,
+                    version = assistant_memory_documents.version + 1,
+                    status = excluded.status,
+                    source = excluded.source,
+                    updated_at = excluded.updated_at
+                RETURNING id, memory_key, category, title, content, version, status, source, created_at, updated_at
+                """,
+                (document_id, key, category, title, content, status_value, source, now, now),
+            ).fetchone()
+            db.execute(
+                """
+                INSERT INTO assistant_memory_events
+                    (id, memory_key, version, event_type, summary, details, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (str(uuid.uuid4()), key, int(row["version"]),
+                 "created" if int(row["version"]) == 1 else "updated",
+                 event_summary[:1000], details, now),
+            )
+        return dict(row)
+
+    def list_assistant_memory(
+        self, limit: int = 50, category: str | None = None, include_archived: bool = False
+    ) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 200:
+            raise ValueError("O limite de memória deve ficar entre 1 e 200.")
+        self.initialize()
+        query = (
+            "SELECT id, memory_key, category, title, content, version, status, source, created_at, updated_at "
+            "FROM assistant_memory_documents WHERE 1 = 1"
+        )
+        params: list[Any] = []
+        if not include_archived:
+            query += " AND status = 'active'"
+        if category:
+            query += " AND category = ?"
+            params.append(category[:64])
+        query += " ORDER BY updated_at DESC, memory_key LIMIT ?"
+        params.append(limit)
+        with self.session() as db:
+            rows = db.execute(query, tuple(params)).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_assistant_memory(self, key: str) -> dict[str, Any] | None:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._:-]{0,99}", key or ""):
+            raise ValueError("Chave de memória inválida.")
+        self.initialize()
+        with self.session() as db:
+            row = db.execute(
+                "SELECT id, memory_key, category, title, content, version, status, source, created_at, updated_at "
+                "FROM assistant_memory_documents WHERE memory_key = ?",
+                (key,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_assistant_memory_events(self, key: str, limit: int = 20) -> list[dict[str, Any]]:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._:-]{0,99}", key or "") or not 1 <= limit <= 100:
+            raise ValueError("Chave ou limite de histórico inválido.")
+        self.initialize()
+        with self.session() as db:
+            rows = db.execute(
+                "SELECT id, memory_key, version, event_type, summary, details, created_at "
+                "FROM assistant_memory_events WHERE memory_key = ? "
+                "ORDER BY version DESC LIMIT ?",
+                (key, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def audit_events(
         self, limit: int = 100, offset: int = 0, *, newest_first: bool = False
@@ -2778,6 +2924,50 @@ def read_snapshot(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return configured_store().get_snapshot_state()
 
 
+
+@app.get("/api/assistant-memory")
+def assistant_memory_list(
+    limit: int = Query(default=50, ge=1, le=200),
+    category: str | None = Query(default=None, max_length=64),
+    include_archived: bool = Query(default=False),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    return {"items": configured_store().list_assistant_memory(limit, category, include_archived)}
+
+
+@app.get("/api/assistant-memory/{memory_key}/history")
+def assistant_memory_history(
+    memory_key: str,
+    limit: int = Query(default=20, ge=1, le=100),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    try:
+        return {"items": configured_store().list_assistant_memory_events(memory_key, limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/assistant-memory/{memory_key}")
+def assistant_memory_get(memory_key: str, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        item = configured_store().get_assistant_memory(memory_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if item is None:
+        raise HTTPException(status_code=404, detail="Memória não encontrada.")
+    return item
+
+
+@app.post("/api/assistant-memory", status_code=201)
+def assistant_memory_save(
+    payload: AssistantMemoryInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    try:
+        return configured_store().upsert_assistant_memory(payload.dict())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/chat/history")
 def manager_chat_history(
     conversation_id: str = Query(..., min_length=8, max_length=64),
@@ -2870,6 +3060,14 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
             "conteudo": str(item.get("body") or "")[:350],
             "categoria": str(item.get("category") or "")[:40],
         } for item in snapshot.get("memory", [])[:4]],
+        "memoria_persistente_assistente": [{
+            "chave": str(item.get("memory_key") or "")[:100],
+            "categoria": str(item.get("category") or "")[:64],
+            "titulo": str(item.get("title") or "")[:160],
+            "conteudo": str(item.get("content") or "")[:2500],
+            "versao": int(item.get("version") or 1),
+            "atualizada_em": str(item.get("updated_at") or "")[:32],
+        } for item in store.list_assistant_memory(limit=8)],
         "ultimas_previsoes": [{
             "ativo": str(item.get("symbol") or "")[:20],
             "intervalo": str(item.get("interval") or "")[:10],
