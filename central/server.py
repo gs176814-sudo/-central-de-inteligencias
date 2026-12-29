@@ -2713,9 +2713,13 @@ def _manual_snapshot_fresh(snapshot: dict[str, Any]) -> bool:
         return False
 
 
-def _latest_fresh_manual_snapshot(symbol: str, timeframe: str) -> dict[str, Any] | None:
+def _latest_fresh_manual_snapshot(
+    symbol: str, timeframe: str, venue: str | None = None
+) -> dict[str, Any] | None:
     store = configured_store()
     for item in store.list_manual_market_snapshots(symbol, timeframe, limit=20):
+        if venue and item.get("venue") != venue:
+            continue
         snapshot = store.get_manual_market_snapshot(item["venue"], symbol, timeframe)
         if snapshot and _manual_snapshot_fresh(snapshot):
             return snapshot
