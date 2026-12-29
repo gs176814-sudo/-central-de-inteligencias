@@ -153,6 +153,24 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn('data-broker-venue="Quotex"', self.html)
         self.assertIn("venue.value=button.dataset.brokerVenue", self.html)
 
+    def test_guided_analysis_uses_explicit_broker_and_manual_csv_source(self):
+        self.assertIn('id="guidedPlatform"', self.html)
+        self.assertIn('option value="mt5">MetaTrader 5', self.html)
+        self.assertIn('option value="csv">CSV', self.html)
+        self.assertIn('id="guidedCsvVenue"', self.html)
+        self.assertIn("function marketSourceParams(symbol,interval)", self.html)
+        self.assertIn("binance_spot", self.html)
+        self.assertIn("params.venue", self.html)
+        self.assertIn("post('/api/market/agents?'+marketSourceParams(symbol,interval)", self.html)
+        self.assertIn("guidedOpenCsvImporter", self.html)
+        self.assertIn("guidedOpenMt5Panel", self.html)
+        self.assertIn("Sinal informativo • avaliação manual do CEO", self.html)
+        self.assertIn('id="marketSource"', self.html)
+        self.assertIn('id="marketVenue"', self.html)
+        self.assertIn("Buscando candles da fonte selecionada", self.html)
+        self.assertNotIn("ponte local em etapa posterior", self.html)
+        self.assertNotIn("importação CSV em etapa posterior", self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
