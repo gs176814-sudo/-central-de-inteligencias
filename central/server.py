@@ -1458,8 +1458,26 @@ def _valid_session_cookie(cookie_value: str, expected: str) -> bool:
     return hmac.compare_digest(supplied_signature, signature)
 
 
+def _issue_session_cookie(response: Response, expected: str) -> str:
+    """Issue a fresh 12-hour HttpOnly session cookie using the current server token."""
+    expires = int(datetime.now(timezone.utc).timestamp()) + 12 * 60 * 60
+    message = f"central-session:{expires}".encode("utf-8")
+    signature = hmac.new(expected.encode("utf-8"), message, hashlib.sha256).hexdigest()
+    response.set_cookie(
+        key="central_session",
+        value=f"{expires}.{signature}",
+        max_age=12 * 60 * 60,
+        httponly=True,
+        secure=True,
+        samesite="strict",
+        path="/",
+    )
+    return datetime.fromtimestamp(expires, timezone.utc).isoformat()
+
+
 def require_ceo(
     request: Request,
+    response: Response,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
 ) -> str:
     expected = os.getenv("CENTRAL_API_TOKEN", "")
@@ -1474,6 +1492,10 @@ def require_ceo(
     if not (bearer_ok or cookie_ok):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="Credencial inválida, ausente ou expirada.")
+    # Sliding idle expiry: an active browser session stays valid for 12 hours
+    # after its most recent authenticated request. The cookie remains HttpOnly.
+    if cookie_ok:
+        _issue_session_cookie(response, expected)
     return "ceo-session"
 
 
@@ -1488,19 +1510,8 @@ def create_session(
         raise HTTPException(status_code=503, detail="Autenticação não configurada no servidor.")
     if not supplied or not hmac.compare_digest(supplied, expected):
         raise HTTPException(status_code=401, detail="Token inválido.")
-    expires = int(datetime.now(timezone.utc).timestamp()) + 12 * 60 * 60
-    message = f"central-session:{expires}".encode("utf-8")
-    signature = hmac.new(expected.encode("utf-8"), message, hashlib.sha256).hexdigest()
-    response.set_cookie(
-        key="central_session",
-        value=f"{expires}.{signature}",
-        max_age=12 * 60 * 60,
-        httponly=True,
-        secure=True,
-        samesite="strict",
-        path="/",
-    )
-    return {"status": "authenticated", "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat()}
+    expires_at = _issue_session_cookie(response, expected)
+    return {"status": "authenticated", "expires_at": expires_at}
 
 
 @app.get("/api/session/status")
