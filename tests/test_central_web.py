@@ -147,6 +147,9 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("guidedOpenCsvImporter", self.html)
         self.assertIn("guidedOpenMt5Panel", self.html)
         self.assertIn("Sinal informativo • avaliação manual do CEO", self.html)
+        self.assertIn('id="marketSource"', self.html)
+        self.assertIn('id="marketVenue"', self.html)
+        self.assertIn("Buscando candles da fonte selecionada", self.html)
         self.assertNotIn("ponte local em etapa posterior", self.html)
         self.assertNotIn("importação CSV em etapa posterior", self.html)
 
