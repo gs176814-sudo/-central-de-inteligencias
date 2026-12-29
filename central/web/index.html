@@ -64,6 +64,19 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 @media(max-width:560px){.appearance-options{grid-template-columns:1fr}}
 </style>
 
+<style id="broker-catalog-styles">
+.broker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.broker-card{border:1px solid var(--line);background:var(--surface-soft);border-radius:14px;padding:16px;min-width:0}
+.broker-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.broker-head h3{margin:0;font-size:15px}
+.broker-card p,.broker-card li{font-size:13px;line-height:1.5;color:var(--muted)}
+.broker-card ul{padding-left:18px;margin:10px 0 14px}
+.broker-card li{margin:4px 0}
+.broker-card button{margin-top:4px}
+.broker-card-planned{border-style:dashed}
+@media(min-width:1100px){.broker-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.broker-grid{grid-template-columns:1fr}.broker-head{flex-wrap:wrap}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -73,6 +86,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <button class="active" data-page="manager">◉ Gerente-Geral + Radar</button>
 <button data-page="overview">▦ Visão geral</button>
 <button data-page="market">⌁ Inteligência de mercado</button>
+<button data-page="brokers">▤ Corretoras</button>
 <button data-page="operations">▣ Operações</button>
 <button data-page="intelligence">◇ Equipe de IA</button>
 <button data-page="tasks">▤ Tarefas</button>
@@ -83,7 +97,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <button data-page="settings">⚙ Configurações</button>
 </nav>
 <main>
-<section id="market" class="page"><div class="heading"><div><h2>Inteligência de mercado</h2><p>Leitura técnica descritiva da Binance Spot. Somente consulta; nenhuma ordem é enviada.</p></div></div><div class="notice">Conecte o banco/token pelo botão no topo para habilitar a consulta autenticada. A análise não considera notícias ou macroeconomia e não é recomendação de investimento.</div><div class="panel"><h3>Consultar mercado</h3><form id="marketForm" class="form-grid"><div><label for="marketSymbol">Ativo</label><input id="marketSymbol" name="symbol" value="BTCUSDT" maxlength="32" required></div><div><label for="marketInterval">Período do candle</label><select id="marketInterval" name="interval"><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>4h</option><option>1d</option><option>1w</option></select></div><div class="full row"><button class="primary" id="marketSubmit" type="submit">Analisar ativo</button><span class="muted small" id="marketStatus">Aguardando conexão com o backend.</span></div></form></div><div id="marketResult" class="panel"><div class="empty">Escolha um ativo e solicite a análise para carregar dados públicos.</div></div>
+<section id="market" class="page"><div class="heading"><div><h2>Inteligência de mercado</h2><p>Leitura técnica descritiva da Binance Spot. Somente consulta; nenhuma ordem é enviada.</p></div></div><div class="notice">Conecte o banco/token pelo botão no topo para habilitar a consulta autenticada. A análise não considera notícias ou macroeconomia e não é recomendação de investimento.</div><div class="panel" id="spotMarketPanel"><h3>Consultar mercado</h3><form id="marketForm" class="form-grid"><div><label for="marketSymbol">Ativo</label><input id="marketSymbol" name="symbol" value="BTCUSDT" maxlength="32" required></div><div><label for="marketInterval">Período do candle</label><select id="marketInterval" name="interval"><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>4h</option><option>1d</option><option>1w</option></select></div><div class="full row"><button class="primary" id="marketSubmit" type="submit">Analisar ativo</button><span class="muted small" id="marketStatus">Aguardando conexão com o backend.</span></div></form></div><div id="marketResult" class="panel"><div class="empty">Escolha um ativo e solicite a análise para carregar dados públicos.</div></div>
 <div id="futuresContextPanel" class="panel"><h3>Derivativos Binance USD-M • contexto público</h3><p class="muted small">Funding rate, mark/index basis e open interest. Indicadores de derivativos são separados da liquidez Spot e não constituem sinais isolados.</p><button type="button" class="primary" id="loadFuturesContext">Consultar contexto de futuros</button><div id="futuresContextResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
 <div id="optionsContextPanel" class="panel"><h3>Opções Binance • cadeia e Greeks públicos</h3><p class="muted small">Contratos próximos do dinheiro nas três expirações mais próximas. IV e Greeks são estimativas da fonte; não são recomendação nem cálculo de payoff.</p><button type="button" class="primary" id="loadOptionsContext">Consultar cadeia de opções</button><div id="optionsContextResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
 <div id="marginContextPanel" class="panel"><h3>Binance Cross Margin • elegibilidade e índice</h3><p class="muted small">Consulta somente MARKET_DATA autenticada por API key. Não consulta dívida, saldo, nível de margem ou juros da conta e não realiza empréstimos ou ordens.</p><button type="button" class="primary" id="loadMarginContext">Consultar contexto Margin</button><div id="marginContextResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
@@ -138,6 +152,59 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div class="metrics"><div class="metric"><span>Tarefas registradas</span><strong id="mTasks">0</strong></div><div class="metric"><span>Em andamento</span><strong id="mActive">0</strong></div><div class="metric"><span>Aguardando aprovação</span><strong id="mApprovals">0</strong></div><div class="metric"><span>Agentes cadastrados</span><strong id="mAgents">0</strong></div></div>
 <div class="notice">Sem conectar o banco, os dados ficam neste navegador. Ao conectar, tarefas, agentes, projetos, aprovações e memória são sincronizados com o banco persistente. Os sete papéis podem usar provedores de IA independentes (Groq, Gemini, SambaNova, Cloudflare e OpenRouter), conforme as credenciais gratuitas configuradas no servidor. Há fontes públicas Binance Spot e painéis de contexto Futures/Options/Margin; MT5 depende da ponte local e IQ Option/Quotex usam CSV manual. Cada integração tem capacidades e limites próprios.</div>
 <div class="cols"><div class="panel"><h3>Atividade recente</h3><div id="recentList" class="list"></div></div><div class="panel"><h3>Agentes e conexão</h3><div id="agentSummary" class="list"></div></div></div></section>
+<section id="brokers" class="page">
+<div class="heading"><div><h2>Central de Corretoras</h2><p>Catálogo de plataformas, mercados e capacidades efetivamente disponíveis.</p></div></div>
+<div class="notice">A presença de uma plataforma neste catálogo não significa que a conta esteja conectada. Cada cartão separa dados de mercado, leitura de conta, análise guiada e simulação. Nenhuma plataforma envia ordens reais.</div>
+<div class="broker-grid">
+<article class="broker-card">
+<div class="broker-head"><h3>Binance Spot</h3><span class="tag green">Dados públicos</span></div>
+<p>Fonte principal atual para candles, cotações, indicadores, livro de ofertas e análise multiagente. Paper trading disponível em Spot long-only.</p>
+<ul><li>Dados de mercado: disponíveis publicamente.</li><li>Conta privada: indisponível/condicional; HTTP 451 foi observado anteriormente.</li><li>Execução real: desativada.</li></ul>
+<button type="button" class="primary" data-broker-target="spotMarketPanel">Abrir mercado Spot</button>
+</article>
+<article class="broker-card">
+<div class="broker-head"><h3>Binance USD-M Futures</h3><span class="tag yellow">Contexto read-only</span></div>
+<p>Contexto público de funding, mark/index basis e open interest. Ainda não é um fluxo completo de análise e simulação de futuros.</p>
+<ul><li>Dados públicos: contexto de derivativos.</li><li>Conta, posições e margem: não disponíveis.</li><li>Paper trading específico: pendente.</li></ul>
+<button type="button" data-broker-target="futuresContextPanel">Abrir contexto Futures</button>
+</article>
+<article class="broker-card">
+<div class="broker-head"><h3>Binance Options</h3><span class="tag yellow">Cadeia pública</span></div>
+<p>Consulta de contratos, volatilidade implícita e Greeks disponíveis na fonte. Payoff, risco por estratégia e simulação ainda não foram construídos.</p>
+<ul><li>Cadeia e Greeks: consulta pública.</li><li>Payoff e risco por estratégia: pendentes.</li><li>Execução: desativada.</li></ul>
+<button type="button" data-broker-target="optionsContextPanel">Abrir contexto Options</button>
+</article>
+<article class="broker-card">
+<div class="broker-head"><h3>Binance Cross Margin</h3><span class="tag yellow">Acesso condicional</span></div>
+<p>Contexto limitado, dependente de permissão MARKET_DATA. Não equivale à leitura completa da conta de margem.</p>
+<ul><li>Dívida, saldo, juros e nível de margem da conta: não disponíveis.</li><li>Gestão de risco de margem: pendente.</li><li>Empréstimos e ordens: desativados.</li></ul>
+<button type="button" data-broker-target="marginContextPanel">Abrir contexto Margin</button>
+</article>
+<article class="broker-card">
+<div class="broker-head"><h3>MetaTrader 5</h3><span class="tag yellow">Ponte local read-only</span></div>
+<p>Bridge local envia candles fechados e bid/ask do terminal. É uma exceção ao objetivo de uso inteiramente pelo navegador, pois exige Windows e terminal local.</p>
+<ul><li>Conta e posições: não lidas.</li><li>Tick volume não é volume negociado real.</li><li>Ativação local pelo CEO: pendente.</li></ul>
+<button type="button" data-broker-target="mt5BridgePanel">Abrir status MT5</button>
+</article>
+<article class="broker-card">
+<div class="broker-head"><h3>IQ Option</h3><span class="tag yellow">CSV manual</span></div>
+<p>Importação de candles exportados pelo próprio usuário. Nenhuma API oficial varejista foi confirmada para integração direta.</p>
+<ul><li>Feed: depende do CSV enviado.</li><li>Preço de liquidação, payout e expiração: precisam ser validados na origem.</li><li>Automação de sessão/ordens: não permitida.</li></ul>
+<button type="button" data-broker-target="manualCsvPanel">Abrir importação CSV</button>
+</article>
+<article class="broker-card">
+<div class="broker-head"><h3>Quotex</h3><span class="tag yellow">CSV manual</span></div>
+<p>Importação manual de candles. Dados OTC e liquidação precisam corresponder à própria plataforma; candles de outra fonte não substituem esses dados.</p>
+<ul><li>Feed: depende do CSV enviado.</li><li>Payout e expiração: validação necessária.</li><li>Automação de sessão/ordens: não permitida.</li></ul>
+<button type="button" data-broker-target="manualCsvPanel">Abrir importação CSV</button>
+</article>
+<article class="broker-card broker-card-planned">
+<div class="broker-head"><h3>Outras corretoras</h3><span class="tag">Em avaliação</span></div>
+<p>O catálogo pode crescer, mas cada conector exige API oficial, custo zero, disponibilidade regional, permissões mínimas, dados verificáveis e testes de falha.</p>
+<ul><li>Nenhuma corretora adicional está declarada como integrada.</li><li>Não serão usadas APIs não oficiais, scraping ou credenciais de sessão.</li></ul>
+</article>
+</div>
+</section>
 <section id="operations" class="page">
  <div class="heading"><div><h2>Operações e aprovações</h2><p>Propostas persistentes, decisões do CEO e carteira exclusivamente simulada.</p></div></div>
  <div class="guided-result" id="guidedProposalDashboard"><strong>Propostas e decisões do CEO</strong><div id="guidedProposalItems" class="list" style="margin-top:8px"><div class="empty">Nenhuma proposta carregada.</div></div></div>
@@ -1114,6 +1181,17 @@ applyPreferences(readPreferences(),false);
 themeSelect?.addEventListener('change',()=>applyPreferences({...readPreferences(),theme:themeSelect.value},true));
 accentSelect?.addEventListener('change',()=>applyPreferences({...readPreferences(),accent:accentSelect.value},true));
 window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY)applyPreferences(readPreferences(),false);});
+})();
+</script>
+<script id="broker-catalog-navigation">
+(()=>{'use strict';
+document.querySelectorAll('[data-broker-target]').forEach(button=>{
+ button.addEventListener('click',()=>{
+  document.querySelector('[data-page="market"]')?.click();
+  const target=document.getElementById(button.dataset.brokerTarget);
+  if(target)window.setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),40);
+ });
+});
 })();
 </script>
 </body></html>
