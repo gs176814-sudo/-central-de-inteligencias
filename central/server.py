@@ -1446,6 +1446,7 @@ class CentralStore:
             "summary": summary, "source": source, "status": status_value,
         }, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         event_summary = summary or title
+        self.initialize()
         with self.session() as db:
             row = db.execute(
                 """
