@@ -231,7 +231,16 @@ def evaluate_market_forecast(
                     "evaluated_at": current.isoformat(),
                 }
         updated["evaluation"] = evaluation
-        updated["evaluation_status"] = "unavailable"
+        statuses = [
+            evaluation.get(horizon, {}).get("status", "pending")
+            for horizon in HORIZONS
+        ]
+        if all(value == "evaluated" for value in statuses):
+            updated["evaluation_status"] = "completed"
+        elif any(value == "evaluated" for value in statuses):
+            updated["evaluation_status"] = "partial"
+        else:
+            updated["evaluation_status"] = "unavailable"
         updated["evaluation_last_checked_at"] = current.isoformat()
         return updated
     matured = matured_pending_horizons(record, now)
