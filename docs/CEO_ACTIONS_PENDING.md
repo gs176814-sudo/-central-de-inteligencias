@@ -5,7 +5,7 @@
 
 ## Estado publicado — evidência técnica
 
-- Main: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120).
+- Código funcional e deploy de referência: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120). Commits documentais posteriores em main não alteram o runtime publicado.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
