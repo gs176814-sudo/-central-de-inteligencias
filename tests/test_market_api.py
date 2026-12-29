@@ -1,5 +1,6 @@
 import os
 import hashlib
+import hmac
 import json
 import tempfile
 import unittest
@@ -96,6 +97,25 @@ class MarketApiRouteTests(unittest.TestCase):
         self.client.close()
         self.env.stop()
         self.temp.cleanup()
+
+    def test_session_cookie_slides_forward_on_authenticated_activity(self):
+        expires = int(datetime.now(timezone.utc).timestamp()) + 60
+        message = f"central-session:{expires}".encode("utf-8")
+        signature = hmac.new(TOKEN.encode("utf-8"), message, hashlib.sha256).hexdigest()
+        self.client.cookies.set("central_session", f"{expires}.{signature}")
+
+        response = self.client.get("/api/session/status")
+        self.assertEqual(response.status_code, 200)
+        set_cookie = response.headers.get("set-cookie", "")
+        self.assertIn("central_session=", set_cookie)
+        refreshed = set_cookie.split("central_session=", 1)[1].split(";", 1)[0]
+        self.assertGreater(int(refreshed.split(".", 1)[0]), expires)
+        self.assertIn("httponly", set_cookie.lower())
+
+    def test_expired_session_cookie_is_rejected(self):
+        self.client.cookies.set("central_session", "1.invalid")
+        response = self.client.get("/api/session/status")
+        self.assertEqual(response.status_code, 401)
 
     def test_approved_proposal_endpoint_creates_linked_paper_trade_once(self):
         from datetime import timedelta
