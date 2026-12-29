@@ -1085,6 +1085,11 @@ async function review(){
    ? 'PROPOSTA ANALÍTICA — '+String(plan.direction||'').toUpperCase()+' • Entrada '+plan.entry+' • Stop '+plan.stop_loss+' • Alvo '+plan.take_profit+' • R:R '+plan.risk_reward+'. Ainda não foi aprovada nem aberta como paper trade.'
    : 'SEM ENTRADA — '+(plan.reason||'As condições não passaram pelos gates de validação.');
   results.append(card('Decisão do Gerente-Geral',summary));
+  if(data.manual_signal){
+   const signal=data.manual_signal;
+   const details='Direção: '+String(signal.direction||'—').toUpperCase()+' • Entrada: '+(signal.entry??'—')+' • Stop: '+(signal.stop_loss??'—')+' • Alvo: '+(signal.take_profit??'—')+' • R:R: '+(signal.risk_reward??'—')+'\nFonte: '+(signal.source||data.market_data_source||'—')+'\nMotivo: '+(signal.reason||'—')+'\nInvalidação: '+(signal.invalidation||'—')+'\n'+(signal.note||'');
+   results.append(card('Sinal informativo • avaliação manual do CEO',details));
+  }
   const objective=$('guidedObjective').selectedOptions[0]?.textContent||'Análise completa';
   results.append(card('Objetivo solicitado',objective+' • Toda proposta permanece sujeita à revisão do CEO; nenhuma ordem real é enviada.'));
   results.append(card('Relatório consolidado',data.manager_report||'Relatório não retornado.'));
@@ -1113,7 +1118,7 @@ async function review(){
    actions.append(yes,no);results.append(actions);
    results.append(card('Prazo de aprovação','A proposta expira em '+proposal.expires_at+'. O preço e a fonte serão revalidados no momento da aprovação.'));
   }
-  status.textContent='Revisão concluída. '+(data.proposal_record?'Proposta persistida aguardando decisão do CEO.':'Nenhuma proposta válida foi emitida; SEM ENTRADA permanece SEM ENTRADA.')+' Nenhuma ordem foi enviada.';
+  status.textContent='Revisão concluída. '+(data.proposal_record?'Proposta persistida aguardando decisão do CEO.':data.manual_signal?'Sinal informativo apresentado para avaliação manual do CEO.': 'Nenhuma proposta válida foi emitida; SEM ENTRADA permanece SEM ENTRADA.')+' Nenhuma ordem foi enviada.';
   await loadProposalDashboard();
  }catch(e){status.textContent='Análise não concluída: '+e.message;}
  finally{$('guidedRunReview').disabled=false;}
