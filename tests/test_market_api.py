@@ -729,5 +729,77 @@ class MarketApiRouteTests(unittest.TestCase):
 
 
 
+    def test_explicit_mt5_source_does_not_fall_back_to_binance(self):
+        payload = validate_mt5_snapshot(mt5_payload())
+        configured_store().save_mt5_snapshot(payload)
+        with (
+            patch("central.server.fetch_klines", side_effect=AssertionError("Binance must not be queried")),
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=EURUSD&interval=1h&limit=100&source=mt5",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["market_data_source"], "MetaTrader5")
+
+    def test_explicit_manual_csv_source_selects_exact_venue(self):
+        for venue in ("IQ Option", "Quotex"):
+            imported = self.client.post(
+                "/api/market/import/csv",
+                json=manual_csv_payload(venue=venue, symbol="EURUSD"),
+                headers=self.headers,
+            )
+            self.assertEqual(imported.status_code, 200, imported.text)
+        with (
+            patch("central.server.fetch_klines", side_effect=AssertionError("Manual CSV must not query Binance")),
+            patch("central.server.analyze_klines", return_value=market_snapshot()),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=EURUSD&interval=1h&limit=100&source=manual_csv&venue=Quotex",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["source"], "Manual CSV: Quotex")
+
+    def test_explicit_manual_source_requires_valid_venue_and_source_mode(self):
+        missing_venue = self.client.get(
+            "/api/market/analysis?symbol=EURUSD&interval=1h&source=manual_csv",
+            headers=self.headers,
+        )
+        invalid_source = self.client.get(
+            "/api/market/analysis?symbol=BTCUSDT&interval=1h&source=unofficial_api",
+            headers=self.headers,
+        )
+        self.assertEqual(missing_venue.status_code, 422)
+        self.assertEqual(invalid_source.status_code, 422)
+
+    def test_mt5_multi_agent_review_is_analysis_only_until_its_paper_workflow_exists(self):
+        payload = validate_mt5_snapshot(mt5_payload())
+        configured_store().save_mt5_snapshot(payload)
+        now = datetime.now(timezone.utc).isoformat()
+        analyzed = {
+            **market_snapshot(), "symbol": "EURUSD", "interval": "1h",
+            "observed_at": now, "last_candle_close_time": now,
+        }
+        proposed = {
+            "manager": {"trade_plan": {"status": "proposta"}, "finding": "Análise de teste."},
+            "manager_report": "Relatório de teste.",
+            "trade_plan": {"status": "proposta", "direction": "long"},
+        }
+        with (
+            patch("central.server.runtime_status", return_value={"configured": True}),
+            patch("central.server.fetch_klines", side_effect=AssertionError("Explicit MT5 must not query Binance")),
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"indicators": {}, "limitations": []}),
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": [], "sources": [], "limitations": []}),
+            patch("central.server.generate_multi_agent_review", return_value=proposed),
+        ):
+            snapshot, review = _build_market_agent_review("EURUSD", "1h", 100, source="mt5")
+        self.assertEqual(snapshot["market_data_source"], "MetaTrader5")
+        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertFalse(review["platform_policy"]["trade_proposal_allowed"])
+
+
 if __name__ == "__main__":
     unittest.main()
