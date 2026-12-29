@@ -5,7 +5,7 @@
 
 ## Estado publicado — evidência técnica
 
-- Código funcional mais recente no main: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Render ainda serve deploy anterior da PR #120; AutoDeploy está desligado. Não publicar até CI e revisão concluídos.
+- Código funcional mais recente no main: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Render ainda serve deploy anterior da PR #120; AutoDeploy está desligado. A PR #121 também aguarda CI/revisão; não publicar até CI aprovado e revisão concluída.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
@@ -16,10 +16,10 @@
 
 ## Engenharia em andamento
 
-- [ ] **PR #117 — seleção explícita de fonte:** diff cobre 8 arquivos e foi revisado estaticamente. Check unit-tests anterior passou no run 52630727198 no head 733b0ca, mas a branch está 18 commits atrás e 25 à frente do main (merge-base 82bece598f5a44ddf9533032d5b85c60227b0b64). Atualizar/rebasear e revisar novamente antes de decidir merge. Propostas/paper trading seguem bloqueados fora do fluxo Binance Spot.
+- [ ] **PR #121 — seleção explícita de fonte:** branch nova criada sobre main atual, 8 arquivos (397 adições/36 remoções), draft e mergeable=true. Preserva mudanças recentes de UI e aviso Binance HTTP 451. CI run 52636926210 enfileirado; aguardar resultado e revisar diff/testes antes de marcar pronta. PR #117 encerrada como obsoleta, sem merge.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
 - [x] Corrigir o aviso de configuração da conta privada Binance: a interface deixou de instruir criar chave antes de confirmar elegibilidade; backend e UI agora orientam consultar o suporte oficial e não contornar HTTP 451. Commits 579eb924 e 6eee2d04. A publicação e validação funcional ficam pendentes.
-- [ ] Reconciliar README, matriz de integrações e demais documentos com o código e o deploy atuais.
+- [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 
 ## Validação manual do CEO — adiada a pedido do CEO
