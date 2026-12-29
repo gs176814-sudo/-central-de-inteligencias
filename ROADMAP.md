@@ -10,7 +10,7 @@
 ## Estado de referência
 
 - Código funcional do main mais recente: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Deploy Render ainda aponta para o runtime anterior (PR #120), pois AutoDeploy está desligado e a mudança aguarda CI/revisão antes de publicação.
-- PRs #115, #116, #118 e #120 integradas; PR #117 foi encerrada como branch obsoleta e substituída pela PR #121, reconstruída sobre main atual. PR #111 foi fechada como redundante.
+- PRs #115, #116, #118, #120 e #122 integradas. PRs #117 e #121 encerradas como branches obsoletas após a reconstrução da seleção explícita de fontes. PR #111 fechada como redundante.
 - CI do PR #120: run 52631472764, sucesso, 357 testes.
 - Render: deploy dep-dcq3k9h42hec73ad2djg, status live; logs confirmaram GET / e GET /health com HTTP 200.
 - Isso comprova integração, CI e saúde básica do serviço. Não comprova validação visual/E2E pelo CEO.
@@ -27,7 +27,7 @@
 
 ## Trabalho em andamento
 
-- **PR #121 — seleção explícita da fonte:** reconstruída sobre main atual em `feat/explicit-market-source-selection-refresh`; 8 arquivos, 397 adições/36 remoções, mergeable=true, draft. Inclui Binance Spot, MT5 e CSV sem fallback silencioso; propostas/paper trading seguem restritos à Binance Spot. Preserva UI recente e aviso HTTP 451. CI run 52636926210 foi enfileirado; aguardar conclusão e revisar antes de merge. Não publicada.
+- **PR #122 — seleção explícita da fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. Binance Spot, MT5 e CSV selecionáveis sem fallback silencioso; propostas/paper trading seguem restritos à Binance Spot. MT5/CSV em modo informativo e avaliação histórica sem feed proxy. CI PR `52637263281` e pós-merge `52637496215` passaram. Deploy Render `dep-dcq4683rjlhs73f2kmhg` live; logs `/`, `/health` HTTP 200.
 - **PR #111 — teste de ordenação da auditoria:** fechada sem merge como redundante; main já contém a expectativa newest-first.
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
@@ -38,7 +38,7 @@
 1. Manter estado de produção, CI, PRs e limitações documentados com evidência.
 2. Atualizar textos antigos da interface que afirmam genericamente não haver APIs de IA ou corretoras conectadas; corrigir mensagens antigas de capacidade e manter o aviso de elegibilidade Binance, cuja orientação de criar chave foi removida no commit 579eb92 (UI) e 6eee2d0 (backend). Informar status individual por capacidade e não induzir configuração de segredo enquanto a elegibilidade não for confirmada.
 3. Reconciliar README, matriz de integrações, pendências do CEO e issues com o código atual.
-4. Revisar PR #121, sem integrar mudança sem CI e revisão do diff. PR #117 encerrada como substituída; PR #111 encerrada como redundante.
+4. Manter validação funcional e revisão de segurança da seleção explícita de fontes. PR #117/#121 encerradas como obsoletas; PR #122 integrada. PR #111 encerrada como redundante.
 5. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
 ### P1 — experiência e fluxo operacional
