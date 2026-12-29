@@ -977,8 +977,9 @@ async function loadProposalDashboard(){
      try{
       const payload={payload_hash:p.payload_hash,equity:read('riskEquity'),risk_pct:read('riskPct'),fee_bps:read('paperFee'),slippage_bps:read('paperSlip'),current_exposure:read('riskExposure'),max_exposure_pct:read('riskMaxExposure'),daily_loss_used:read('riskDailyLoss'),max_daily_loss_pct:read('riskMaxDailyLoss')};
       const result=await post('/api/market/proposals/'+encodeURIComponent(p.id)+'/paper-trade',payload);
-      node.append(card('Paper trade criado',result.trade.symbol+' • Quantidade: '+result.trade.quantity+' • Entrada: '+result.trade.entry_price+' • Stop: '+result.trade.stop_price+' • Alvo: '+result.trade.target_price+'\nVinculado à proposta '+result.proposal_id+' e hash aprovado. Nenhuma ordem real foi enviada.'));
       await loadProposalDashboard();
+      node.prepend(card('Paper trade criado',result.trade.symbol+' • Quantidade: '+result.trade.quantity+' • Entrada: '+result.trade.entry_price+' • Stop: '+result.trade.stop_price+' • Alvo: '+result.trade.target_price+'\nVinculado à proposta '+result.proposal_id+' e hash aprovado. Nenhuma ordem real foi enviada.'));
+      document.getElementById('paperRefresh')?.click();
      }catch(e){button.disabled=false;button.textContent='Dimensionar e abrir paper trade desta proposta';node.append(card('Simulação não criada',e.message));}
     });
     el.append(button);
