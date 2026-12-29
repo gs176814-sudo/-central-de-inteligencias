@@ -135,5 +135,18 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Nenhuma corretora adicional está declarada como integrada.", self.html)
 
 
+    def test_agent_team_panel_reads_last_persisted_role_status(self):
+        self.assertIn('id="agentRuntimePanel"', self.html)
+        self.assertIn('id="agentRuntimeSummary"', self.html)
+        self.assertIn('id="agentRuntimeCards"', self.html)
+        self.assertIn("agent-runtime-history", self.html)
+        self.assertIn("/api/market/forecasts?limit=1", self.html)
+        self.assertIn("Não é monitoramento em tempo real", self.html)
+        self.assertIn("Provedor:", self.html)
+        self.assertIn("Modelo:", self.html)
+        self.assertIn("Latência:", self.html)
+        self.assertIn("Fallback de:", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
