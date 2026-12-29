@@ -1,116 +1,85 @@
-# ROADMAP — Phased, Evidence-Gated
+# ROADMAP — Central de Inteligências
 
-Governed by PRINCIPLES.md. Each phase must hit its exit criterion before the
-next phase starts. Items inside a phase are ordered by expected information
-gain per hour of work.
+**Revisão:** 29/12/2026  
+**Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
+**Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
+**Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
 
----
+> O roadmap antigo do bot/estratégia ML foi preservado em docs/LEGACY_ROADMAP_2026-07.md. Seus resultados, fases e critérios não descrevem o estado atual da Central.
 
-## Current state (2026-07-14 baseline — do not edit, this is the yardstick)
+## Estado de referência
 
-- Single strategy: BTC/USDT long-only, 1h bars, triple-barrier ML ensemble
-  (XGB+LGB→LR), Platt-calibrated, EV-derived gates.
-- **First honest OOS result** (6-month holdout, net of costs):
-  +0.13% return, 55.8% WR over 86 trades, PF 1.09, Sharpe 0.53, max DD 0.67%
-  vs B&H −30.3%. Verdict: thin real edge, strangled by costs (fees ate 84%
-  of gross edge).
-- Live: Binance **testnet** (~$71k paper), 3 Claude agents (market /
-  sentiment / decision), ~8 cycles/day, 11 executed trades, 0 lessons stored.
-- Known defects: recurring `'int' object is not subscriptable` cycle error;
-  lessons pipeline never fires; Boruta-SHAP broken on current scipy;
-  training data depth ~11 months.
+- Main: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120).
+- PRs #115, #116, #118 e #120 integradas; PR #117 e PR #111 permanecem abertas e não fazem parte do main.
+- CI do PR #120: run 52631472764, sucesso, 357 testes.
+- Render: deploy dep-dcq3k9h42hec73ad2djg, status live; logs confirmaram GET / e GET /health com HTTP 200.
+- Isso comprova integração, CI e saúde básica do serviço. Não comprova validação visual/E2E pelo CEO.
+- Neon: dados consultados em 29/12 sem alterações; 6 forecasts, 8 mensagens de chat, 9 documentos/eventos de memória, 15 registros de auditoria, zero paper trades e zero propostas.
+- Execução real desabilitada. Paper trading atual permanece restrito ao fluxo Binance Spot long-only.
 
-## Phase 0 — Prove or kill the edge (target: ~2 weeks)
+## Entregas integradas recentes
 
-1. **Robustness sweep** — `--holdout` at 3, 9, and 12 months (as data depth
-   allows). Record all runs in `backtest_runs`. *No code needed.*
-2. **Cost lever** — add `--maker-fees` scenario to the backtester
-   (0.075%/side vs 0.1% taker) and, separately, quantify limit-entry fill
-   risk. Costs are the single highest-Sharpe project available.
-3. **Barrier A/B** — make PROFIT_TARGET_PCT / STOP_LOSS_PCT / LOOKAHEAD_HOURS
-   training parameters; compare 1.5%/1.5%/4h (current) vs 3%/1.5%/24h
-   out-of-sample. Hypothesis: fewer, longer trades → edge/cost ratio doubles.
-4. **Fix defects**: the recurring cycle exception; the never-firing lessons
-   condition; replace Boruta-SHAP or pin a working version.
-5. **Data depth** — extend paginated fetch to 2–3 years of 1h candles for
-   training and multi-window validation.
+- **PR #115:** tema claro/escuro e quatro cores de destaque, preferências persistidas no navegador.
+- **PR #116:** página Central de Corretoras, com status/capacidades descritos por plataforma; não cria integração nova.
+- **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
+- **PR #120:** atalhos IQ Option e Quotex abrem a importação CSV com a plataforma correspondente pré-selecionada.
+- As entregas acima foram integradas, passaram CI e foram publicadas no deploy de referência. A validação manual pelo CEO está deliberadamente adiada para uma etapa posterior.
 
-**Exit criterion:** edge confirmed (positive net expectancy in ≥3 disjoint
-windows per G2/G3) → Phase 1. Edge dead → strategy redesign, not more infra.
+## Trabalho em andamento
 
-**Status 2026-07-14 (late):** validation gauntlet passed —
-- placebo test (24-bar prediction lag) killed the edge: 92.5%→16.7% WR → harness clean
-- all 40 ledger trades independently verified against real Binance candles (0 failures)
-- three DISJOINT 3-month windows under next-bar-open fills, independently
-  trained holdout models: 10-0, 13-1, 10-1 (33W/2L combined, ~+0.3% net/window,
-  B&H −11..−19% each). Strategy identity: rare extreme-momentum session-open
-  bounce scalps (~4 trades/month, gates ~0.9).
-- Open before G3: all windows are 2025-10..2026-07 bear/chop — no bull-tape
-  evidence yet; 35 trades ≪ 300; absolute returns tiny at current sizing.
-- Next: walk offset windows back through 2023-24 bull (regime diversity +
-  trade count), retrain live model, accumulate forward paper evidence.
+- **PR #117 — seleção explícita da fonte:** proposta aberta para selecionar Binance Spot, MT5 ou CSV (IQ Option, Quotex ou Other) sem fallback silencioso; limita proposta/paper trading a Binance Spot até modelos específicos. Não considerar concluída ou publicada antes de revisar diff, CI, merge e deploy.
+- **PR #111 — teste de ordenação da auditoria:** permanece aberta com base antiga; verificar relevância e possibilidade de atualização antes de integrar ou fechar.
+- Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis.
+- Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
 
-**PHASE 0 EXIT — 2026-07-15.** Eight disjoint 3-month holdout windows,
-independently trained models, next-bar-open fills, net of costs:
+## Prioridades
 
-| Window (ends) | Regime (B&H) | Trades | W-L | Net |
-|---|---|---|---|---|
-| 2026-07 | bear −13.0% | 10 | 10-0 | +0.26% |
-| 2026-04 | bear −19.1% | 14 | 13-1 | +0.36% |
-| 2026-01 | bear −11.6% | 11 | 10-1 | +0.26% |
-| 2025-10 | bear −10.6% | 3 | 3-0 | +0.09% |
-| 2025-07 | bull +25.7% | 13 | 13-0 | +0.29% |
-| 2025-04 | bear −18.9% | 25 | 20-5 | +0.37% |
-| 2025-01 | bull +54.5% | 26 | 24-2 | +0.63% |
-| 2024-10 | chop −1.5% | 21 | 20-1 | +0.64% |
+### P0 — integridade e documentação
+1. Manter estado de produção, CI, PRs e limitações documentados com evidência.
+2. Atualizar textos antigos da interface que afirmam genericamente não haver APIs de IA ou corretoras conectadas; informar status individual por capacidade, sem sugerir execução.
+3. Reconciliar README, matriz de integrações, pendências do CEO e issues com o código atual.
+4. Revisar PR #117 e #111, sem integrar mudança sem CI e revisão do diff.
+5. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
-**Combined: 123 OOS trades, 113W/10L (91.9%, 95% CI ≈ 86–96%), every
-window net-positive, across bull/bear/chop.** Per-trade edge is
-regime-proof. Caveat that defines the next phase: as a standalone
-portfolio it wildly underperforms B&H in bulls (+0.6% vs +54.5%) because
-sizing is ~2.5% of book — this is an **alpha sleeve / overlay**, not a
-core allocation. G3 (300 trades) to be completed via forward paper
-evidence + sizing work belongs to Phase 1 risk design.
+### P1 — experiência e fluxo operacional
+1. Concluir seleção explícita de fonte/plataforma e consistência entre radar, análise, agentes, histórico e relatórios.
+2. Evoluir dashboard e navegação sem perder funcionalidades existentes; validar mobile e desktop somente na etapa reservada.
+3. Mostrar estados reais de conectores, frescor, cobertura e limitações por plataforma.
+4. Melhorar comparação de pareceres, divergências, fontes, confiança e invalidação dos sete papéis, sem expor raciocínio privado.
+5. Melhorar memória compartilhada, projetos, tarefas, aprovações e relatórios como sistema de colaboração — não reduzir o produto a chatbot.
 
-## Phase 1 — Institutional risk layer
+### P2 — qualidade de inteligência e risco
+1. Inventariar fontes macro/notícias, cobertura, timestamps, atraso e falhas.
+2. Diferenciar volume de candle, tick volume, negócios executados, spread, profundidade e agressão; não afirmar absorção sem dados adequados.
+3. Confrontar estrutura OHLCV (HH/HL, LH/LL, pivôs, rompimentos por fechamento, range, compressão e pavios) com indicadores, explicitando conflitos.
+4. Revisar sizing, taxas, spread, slippage e PnL líquido no ciclo proposta → paper trade → fechamento.
+5. Avaliar previsões somente com amostras maduras por ativo, timeframe, regime e fonte; não chamar seis forecasts de acurácia.
+6. Evoluir backtests com custos realistas, walk-forward e separação entre desenvolvimento e avaliação.
 
-- Daily / weekly loss limits with a circuit breaker that halts the cycle.
-- Portfolio heat (sum of open risk) cap; drawdown-triggered de-risking
-  (−10% halve, −20% halt) per PRINCIPLES §3.
-- Exchange-error circuit breaker (repeated API failures → safe mode).
-- Kill-criteria config file read by the live loop.
+### P3 — integrações futuras condicionais
+- Binance Futures, Options e Margin: somente ampliar após dados, risco, custos, payoff e paper trading específicos.
+- MT5: ponte local read-only opcional; depende de terminal Windows e ativação manual do CEO.
+- IQ Option/Quotex: CSV manual; sem scraping, automação de conta ou promessa de API oficial. Sem sinal acionável binário até validar payout, expiração e liquidação.
+- Outras corretoras: somente API oficial, permitida, verificável e gratuita.
+- Pagamentos/Pix: adiados até o núcleo do produto estar funcional e validado.
 
-*Justification: valuable regardless of which strategy wins; cheap; makes any
-future live-capital step defensible.*
+## Validação reservada para etapa posterior
 
-## Phase 2 — Attribution (the minimally viable "Meta AI")
+O CEO pediu para adiar os testes manuais. Não iniciar testes visuais/E2E nesta etapa. Manter pendentes:
+- sessão/login e navegação autenticada;
+- tema, acento, Central de Corretoras, atalhos CSV e painel dos sete papéis em celular/PC;
+- chat e recuperação real da memória persistida;
+- fluxo guiado e seleção de fonte;
+- sincronização snapshot local/Neon com backup;
+- proposta válida → paper trade, somente quando houver oportunidade legítima;
+- gates de dados, risco e custos;
+- E2E sessão + Neon + provedor + sete papéis + forecast + auditoria.
 
-- Scoreboard tables: every agent recommendation and ML signal joined to the
-  eventual trade outcome. Weekly report: accuracy, calibration, contribution
-  by regime.
-- Dashboard: signal-probability histogram, threshold sweep, per-regime
-  performance, cost-vs-edge panel, DCA/B&H overlays.
-- Decision rule: after 200 scored decisions, agents that add no measurable
-  value get their influence reduced or removed (PRINCIPLES §6).
+## Critérios de governança
 
-## Phase 3 — Second strategy, by allocation not switching
-
-- Candidate: the existing grid/DCA module, put through the same holdout
-  pipeline and gates as strategy #1.
-- Capital is **allocated** across strategies by expectancy and correlation;
-  no winner-take-all switching.
-- Regime gating for strategy #1 if Phase 2 data shows losses cluster in
-  specific regimes.
-
-## Phase 4 — Scale (only if Phases 0–3 keep paying)
-
-- Multi-asset (ETH already configured), execution quality work (post-only,
-  TWAP for size), walk-forward automation in CI, research engine that
-  proposes and auto-backtests parameter hypotheses weekly.
-- Live capital per the promotion pipeline (PRINCIPLES §4), starting small.
-
----
-
-*Anything not on this roadmap (more LLM agents, microservices, 15 strategies,
-transformers/LSTMs) waits until a phase exit criterion says the system earned
-it.*
+- [ ] Não marcar funcionalidade concluída só porque existe um cartão, rota, seletor ou deploy.
+- [ ] Distinguir implementado, integrado, implantado e validado funcionalmente.
+- [ ] Não fabricar trades ou propostas para satisfazer testes.
+- [ ] Não ler, copiar ou expor credenciais; não alterar dados do Neon sem necessidade, backup e autorização.
+- [ ] Não ativar planos pagos, upgrades ou serviços adicionais.
+- [ ] Não habilitar execução real, endpoints de ordens, saques ou permissões de negociação.
