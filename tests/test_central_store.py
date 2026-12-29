@@ -136,6 +136,15 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual(self.store.list_records("tasks")[0]["title"], "Preservar")
 
 
+    def test_audit_events_support_newest_first_pagination_without_changing_default(self):
+        self.store.create_record("memory", {"title": "primeiro"})
+        self.store.create_record("memory", {"title": "segundo"})
+        chronological = self.store.audit_events(limit=10)
+        newest = self.store.audit_events(limit=1, newest_first=True)
+        self.assertEqual(chronological[0]["event"], "created")
+        self.assertEqual(newest[0]["record_id"], chronological[-1]["record_id"])
+        self.assertEqual(len(self.store.audit_events(limit=1, offset=1, newest_first=True)), 1)
+
     def test_paper_trade_lifecycle_is_recorded_in_audit_log(self):
         trade = {
             "kind": "paper_trade", "symbol": "BTCUSDT", "side": "long",
@@ -444,7 +453,7 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(updated.status_code, 200)
         audit = self.client.get("/api/audit/events", headers=headers)
         self.assertEqual([x["event"] for x in audit.json()["items"]],
-                         ["created", "updated"])
+                         ["updated", "created"])
         deleted = self.client.delete(f"/api/tasks/{record_id}", headers=headers)
         self.assertEqual(deleted.status_code, 204)
 

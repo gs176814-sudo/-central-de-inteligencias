@@ -1299,12 +1299,17 @@ class CentralStore:
             ).fetchall()
         return [dict(row) for row in reversed(rows)]
 
-    def audit_events(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    def audit_events(
+        self, limit: int = 100, offset: int = 0, *, newest_first: bool = False
+    ) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("Paginação de auditoria inválida.")
         self.initialize()
+        ordering = "DESC" if newest_first else "ASC"
         with self.session() as db:
             rows = db.execute(
                 "SELECT id, event, resource, record_id, occurred_at, details "
-                "FROM audit_log ORDER BY id ASC LIMIT ? OFFSET ?",
+                f"FROM audit_log ORDER BY id {ordering} LIMIT ? OFFSET ?",
                 (limit, offset)
             ).fetchall()
         return [dict(row) for row in rows]
@@ -2856,7 +2861,7 @@ def audit(
     offset: int = Query(default=0, ge=0),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    return {"items": configured_store().audit_events(limit, offset)}
+    return {"items": configured_store().audit_events(limit, offset, newest_first=True)}
 
 
 # The web app is served by the same origin, so the browser never needs CORS
