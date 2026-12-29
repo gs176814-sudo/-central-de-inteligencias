@@ -1189,6 +1189,8 @@ document.querySelectorAll('[data-broker-target]').forEach(button=>{
  button.addEventListener('click',()=>{
   document.querySelector('[data-page="market"]')?.click();
   const target=document.getElementById(button.dataset.brokerTarget);
+  const venue=document.getElementById('manualCsvVenue');
+  if(button.dataset.brokerVenue&&venue)venue.value=button.dataset.brokerVenue;
   if(target)window.setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),40);
  });
 });
