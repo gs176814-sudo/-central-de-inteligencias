@@ -5,7 +5,7 @@
 
 ## Estado publicado — evidência técnica
 
-- Código funcional e deploy de referência: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120). Commits documentais posteriores em main não alteram o runtime publicado.
+- Código funcional mais recente no main: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Render ainda serve deploy anterior da PR #120; AutoDeploy está desligado. Não publicar até CI e revisão concluídos.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
@@ -18,7 +18,7 @@
 
 - [ ] **PR #117 — seleção explícita de fonte:** revisar implementação, cobertura de testes e CI; só depois decidir merge. A proposta cobre Binance Spot, MT5 e CSV por origem, evita fallback silencioso e mantém proposta/paper trading bloqueados fora do fluxo Binance Spot.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
-- [ ] Corrigir mensagens antigas da interface que descrevem genericamente APIs/corretoras como inexistentes ou desativadas. Em especial, o botão de conta Binance ainda sugere criar uma chave read-only quando não configurado; substituir por aviso de HTTP 451 e orientação para consultar suporte oficial antes de inserir credenciais.
+- [x] Corrigir o aviso de configuração da conta privada Binance: a interface deixou de instruir criar chave antes de confirmar elegibilidade; backend e UI agora orientam consultar o suporte oficial e não contornar HTTP 451. Commits 579eb924 e 6eee2d04. A publicação e validação funcional ficam pendentes.
 - [ ] Reconciliar README, matriz de integrações e demais documentos com o código e o deploy atuais.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 
