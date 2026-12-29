@@ -148,5 +148,25 @@ class ForecastJournalTests(unittest.TestCase):
         self.assertIsNone(record["observed_at"])
 
 
+    def test_persists_manual_only_signal_without_upgrading_it_to_a_proposal(self):
+        result = review()
+        result["trade_plan"] = {"status": "sem_entrada", "reason": "Paper workflow unavailable for this source."}
+        result["manager"]["trade_plan"] = result["trade_plan"]
+        result["manual_signal"] = {
+            "status": "manual_only", "source": "MetaTrader5",
+            "direction": "long", "entry": 101, "stop_loss": 98,
+            "take_profit": 107, "risk_reward": 2.0,
+            "reason": "Estrutura favorável no feed MT5.",
+            "invalidation": "Perda do suporte.",
+        }
+        record = build_market_forecast(snapshot(), result)
+        self.assertEqual(record["decision_status"], "sem_entrada")
+        self.assertEqual(record["decision"]["direction"], None)
+        self.assertEqual(record["manual_signal"]["status"], "manual_only")
+        self.assertEqual(record["manual_signal"]["source"], "MetaTrader5")
+        self.assertEqual(record["manual_signal"]["entry"], 101.0)
+        self.assertEqual(record["manual_signal"]["execution"], "manual_by_CEO_only")
+
+
 if __name__ == "__main__":
     unittest.main()
