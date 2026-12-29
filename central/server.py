@@ -1712,9 +1712,11 @@ def market_analysis(
     symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
+    source: str = Query(default="auto"),
+    venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Return a read-only technical snapshot from Binance Spot or a fresh local MT5 feed."""
+    """Return a read-only technical snapshot from the explicitly selected market source."""
     try:
         symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
             symbol, interval, limit, source=source, venue=venue
@@ -2108,25 +2110,29 @@ def _build_market_agent_review(
 
 @app.get("/api/market/agents")
 def run_multi_agent_market_review(
-    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
+    source: str = Query(default="auto"),
+    venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Run a read-only review without changing stored state."""
-    _, review = _build_market_agent_review(symbol, interval, limit)
+    """Run a read-only review against the explicitly selected market source."""
+    _, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
     return review
 
 
 @app.post("/api/market/agents")
 def create_market_agent_forecast(
-    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
+    source: str = Query(default="auto"),
+    venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
     """Run the review and persist its decision for later outcome evaluation."""
-    snapshot, review = _build_market_agent_review(symbol, interval, limit)
+    snapshot, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
     forecast = build_market_forecast(snapshot, review)
     stored = configured_store().create_market_forecast(forecast)
     review["forecast_record"] = {
