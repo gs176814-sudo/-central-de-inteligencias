@@ -856,6 +856,12 @@ class CentralStore:
             proposal = json.loads(row["data"])
             if not hmac.compare_digest(str(proposal.get("payload_hash") or ""), expected_hash):
                 return None
+            if (
+                data.get("origin") != "approved_proposal"
+                or data.get("proposal_id") != proposal_id
+                or not hmac.compare_digest(str(data.get("proposal_hash") or ""), expected_hash)
+            ):
+                return None
             if proposal.get("market_data_source") != "Binance Spot":
                 return None
             if str((proposal.get("trade_plan") or {}).get("direction") or "").lower() != "long":
@@ -1698,8 +1704,9 @@ def create_paper_trade_from_approved_proposal(
         approved_at = datetime.fromisoformat(str(proposal["decided_at"]).replace("Z", "+00:00"))
         if expires_at.tzinfo is None or approved_at.tzinfo is None or now >= expires_at.astimezone(timezone.utc):
             raise ValueError("A janela de validade da proposta terminou.")
-        if (now - approved_at.astimezone(timezone.utc)).total_seconds() > 600:
-            raise ValueError("A aprovação tem mais de 10 minutos.")
+        approval_age = (now - approved_at.astimezone(timezone.utc)).total_seconds()
+        if approval_age < -5 or approval_age > 600:
+            raise ValueError("A aprovação está fora da janela de 10 minutos.")
     except (KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail="A aprovação expirou ou não possui horário válido. Gere nova análise.") from exc
     try:
