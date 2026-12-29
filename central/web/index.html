@@ -116,16 +116,18 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
   <div class="guided-step-counter" id="guidedStepCounter">ETAPA 1 DE 5</div>
   <div class="guided-step active" data-guided-step="0">
    <h4>1. Escolha a plataforma</h4><p class="small muted">As opções só serão liberadas quando a fonte puder ser selecionada e validada de ponta a ponta.</p>
-   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5" disabled>MetaTrader 5 • ponte local em etapa posterior</option><option value="csv" disabled>IQ Option / Quotex • importação CSV em etapa posterior</option></select></div>
+   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5">MetaTrader 5 • ponte local read-only</option><option value="csv">CSV • IQ Option / Quotex / outra origem</option></select></div>
+    <div id="guidedCsvVenueWrap" class="hidden"><label for="guidedCsvVenue">Origem do CSV já importado</label><select id="guidedCsvVenue"><option>IQ Option</option><option>Quotex</option><option>Other</option></select><p class="small muted">Importe primeiro os candles dessa mesma origem na página Corretoras/Inteligência de mercado.</p><button type="button" id="guidedOpenCsvImporter">Abrir importação CSV</button></div>
+    <div id="guidedMt5HelpWrap" class="hidden"><p class="small muted">Exige snapshot recente recebido pela ponte MT5 local. A análise não lê conta, posições ou ordens.</p><button type="button" id="guidedOpenMt5Panel">Ver status da ponte MT5</button></div>
   </div>
   <div class="guided-step" data-guided-step="1">
-   <h4>2. Escolha a modalidade</h4><p class="small muted">A revisão multiagente completa deste fluxo está habilitada para Spot. Derivativos continuam disponíveis como painéis de contexto, sem aprovação de entrada neste fluxo.</p>
-   <div><label for="guidedMarketMode">Modalidade de mercado</label><select id="guidedMarketMode"><option value="spot">Spot • análise multiagente</option><option value="futures" disabled>Futures • contexto público somente</option><option value="options" disabled>Options • cadeia e Greeks somente</option><option value="margin" disabled>Cross Margin • contexto somente</option></select></div>
+   <h4>2. Escolha a modalidade</h4><p class="small muted">A análise usa candles da fonte selecionada. Futuros, opções e margem permanecem como painéis de contexto separados; não os trate como mercados integrados ao fluxo de operações.</p>
+   <div><label for="guidedMarketMode">Modalidade de mercado</label><select id="guidedMarketMode"><option value="spot">Candles da plataforma selecionada • análise multiagente</option><option value="futures" disabled>Futures • contexto público somente</option><option value="options" disabled>Options • cadeia e Greeks somente</option><option value="margin" disabled>Cross Margin • contexto somente</option></select></div>
   </div>
   <div class="guided-step" data-guided-step="2">
    <h4>3. Escolha um ativo ou procure oportunidades</h4>
    <div><label for="guidedAssetMode">Como deseja encontrar o ativo?</label><select id="guidedAssetMode"><option value="single">Escolher um ativo</option><option value="scan">Procurar oportunidades</option></select></div>
-   <div id="guidedSymbolWrap"><label for="guidedSymbol">Símbolo Binance</label><input id="guidedSymbol" maxlength="20" value="BTCUSDT" placeholder="Ex.: BTCUSDT"></div>
+   <div id="guidedSymbolWrap"><label id="guidedSymbolLabel" for="guidedSymbol">Símbolo da plataforma</label><input id="guidedSymbol" maxlength="32" value="BTCUSDT" placeholder="Ex.: BTCUSDT, EURUSD ou EURUSD-OTC"></div>
    <div class="guided-actions"><button type="button" id="guidedScan">Executar radar de oportunidades</button></div>
   </div>
   <div class="guided-step" data-guided-step="3">
@@ -1064,7 +1066,7 @@ async function review(){
  if($('guidedAssetMode').value==='scan'){status.textContent='Selecione um ativo nos resultados do radar antes de executar os sete agentes.';return;}
  const symbol=$('guidedSymbol').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
- if($('guidedPlatform').value!=='binance'){status.textContent='Nesta etapa, a análise guiada está conectada ao feed público Binance Spot. MT5 e CSV continuam nos painéis próprios até a seleção explícita de fonte ser integrada.';return;}
+ if($('guidedPlatform').value!=='binance'){status.textContent='A fonte selecionada será consultada diretamente. Para MT5 ou CSV, confirme que há candles recentes importados/recebidos para o símbolo e timeframe.';return;}
  $('guidedRunReview').disabled=true;results.replaceChildren();
  try{
   let interval=$('guidedInterval').value;
