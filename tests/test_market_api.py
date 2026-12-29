@@ -799,6 +799,8 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(snapshot["market_data_source"], "MetaTrader5")
         self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
         self.assertFalse(review["platform_policy"]["trade_proposal_allowed"])
+        self.assertEqual(review["manual_signal"]["status"], "manual_only")
+        self.assertEqual(review["manual_signal"]["source"], "MetaTrader5")
 
 
     @patch("central.server._build_market_agent_review")
@@ -812,6 +814,30 @@ class MarketApiRouteTests(unittest.TestCase):
         build_review.assert_called_once_with(
             "EURUSD-OTC", "1h", 100, source="manual_csv", venue="Quotex"
         )
+
+
+    @patch("central.server._build_market_agent_review")
+    def test_analysis_only_source_persists_forecast_without_creating_proposal(self, build_review):
+        snapshot = {
+            **market_snapshot(), "symbol": "EURUSD", "market": "MetaTrader 5",
+            "source": "MetaTrader5 local bridge",
+        }
+        review = {
+            "manager": {"agent": "Gerente-Geral", "status": "concluído"},
+            "trade_plan": {"status": "sem_entrada", "reason": "Fonte em modo informativo."},
+            "manual_signal": {"status": "manual_only", "direction": "long"},
+            "market_data_source": "MetaTrader5",
+            "roles": [],
+        }
+        build_review.return_value = (snapshot, review)
+        response = self.client.post(
+            "/api/market/agents?symbol=EURUSD&interval=1h&limit=100&source=mt5",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn("proposal_record", response.json())
+        self.assertEqual(configured_store().list_trade_proposals(), [])
+        self.assertEqual(len(configured_store().list_market_forecasts(limit=10)), 1)
 
 
 if __name__ == "__main__":
