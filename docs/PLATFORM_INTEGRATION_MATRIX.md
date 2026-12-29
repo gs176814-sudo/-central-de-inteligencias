@@ -13,7 +13,7 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 | Binance USD-M Futures — mark price, funding e open interest | Implementado em modo somente leitura | Snapshot público de mark/index basis, funding e open interest; não equivale a liquidez Spot nem revela exposição de conta |
 | Binance Options — cadeia, mark price, IV e Greeks | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; não calcula payoff nem envia ordens |
 | Binance Cross Margin — elegibilidade do par e price index | Implementado em modo somente leitura, dependente de API key | Consulta MARKET_DATA com API key no header; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
-| Binance Spot — conta privada | Bloqueado por HTTP 451 | Não contornar; confirmar elegibilidade com suporte oficial |
+| Binance Spot — conta privada | Não operacional; tentativa anterior retornou HTTP 451 | UI não orienta mais criar chave; confirmar elegibilidade com suporte oficial antes de qualquer credencial |
 | MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local. A análise pode usar snapshot recente no fallback legado do backend; seleção explícita e unificada no fluxo guiado está proposta na PR #117, ainda aberta. Avaliação histórica não deve ser presumida como validada para MT5 |
 | IQ Option | Importação manual CSV implementada; API pública oficial não localizada | Candles exportados pelo usuário; sem senha, sessão, scraping ou automação de conta |
 | Quotex | Importação manual CSV implementada; sem API pública oficial localizada; contrato aponta servidor da plataforma como referência de cotações | Somente CSV obtido pelo CEO na própria plataforma; sem login, scraping, bot ou execução automática |
@@ -50,7 +50,7 @@ A documentação oficial da MetaQuotes descreve o pacote Python MetaTrader5, que
 3. Envia snapshots por HTTPS ao endpoint `POST /api/connectors/mt5/snapshot`, usando um token separado `MT5_BRIDGE_TOKEN`.
 4. O servidor valida token, esquema fechado, símbolo, timeframe, frescor, integridade OHLC e ordem cronológica; rejeita campos extras e snapshots fora de ordem.
 5. O PostgreSQL guarda o último snapshot por símbolo/timeframe, sem criar uma linha nova a cada minuto.
-6. Se Binance Spot não fornecer o símbolo e houver snapshot MT5 com até cinco minutos, a análise multiagente pode usar o feed MT5.
+6. No runtime atual, o fallback legado pode usar snapshot MT5 recente quando Binance Spot não fornece o símbolo. A seleção explícita sem fallback silencioso está proposta na PR #117, ainda não integrada.
 7. A liquidez é marcada como parcial: usa bid/ask do tick, sem profundidade completa.
 8. O volume é explicitamente identificado como `tick_volume`; não é tratado como volume negociado real.
 9. Previsões MT5 podem ser avaliadas com candles fechados recebidos posteriormente do mesmo terminal.
