@@ -106,7 +106,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <button data-page="settings">⚙ Configurações</button>
 </nav>
 <main>
-<section id="market" class="page"><div class="heading"><div><h2>Inteligência de mercado</h2><p>Leitura técnica descritiva da Binance Spot. Somente consulta; nenhuma ordem é enviada.</p></div></div><div class="notice">Conecte o banco/token pelo botão no topo para habilitar a consulta autenticada. A análise não considera notícias ou macroeconomia e não é recomendação de investimento.</div><div class="panel" id="spotMarketPanel"><h3>Consultar mercado</h3><form id="marketForm" class="form-grid"><div><label for="marketSymbol">Ativo</label><input id="marketSymbol" name="symbol" value="BTCUSDT" maxlength="32" required></div><div><label for="marketInterval">Período do candle</label><select id="marketInterval" name="interval"><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>4h</option><option>1d</option><option>1w</option></select></div><div class="full row"><button class="primary" id="marketSubmit" type="submit">Analisar ativo</button><span class="muted small" id="marketStatus">Aguardando conexão com o backend.</span></div></form></div><div id="marketResult" class="panel"><div class="empty">Escolha um ativo e solicite a análise para carregar dados públicos.</div></div>
+<section id="market" class="page"><div class="heading"><div><h2>Inteligência de mercado</h2><p>Leitura técnica descritiva da Binance Spot. Somente consulta; nenhuma ordem é enviada.</p></div></div><div class="notice">Conecte o banco/token pelo botão no topo para habilitar a consulta autenticada. A análise não considera notícias ou macroeconomia e não é recomendação de investimento.</div><div class="panel" id="spotMarketPanel"><h3>Consultar mercado</h3><form id="marketForm" class="form-grid"><div><label for="marketSymbol">Ativo</label><input id="marketSymbol" name="symbol" value="BTCUSDT" maxlength="32" required></div><div><label for="marketInterval">Período do candle</label><select id="marketInterval" name="interval"><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>4h</option><option>1d</option><option>1w</option></select></div><div><label for="marketSource">Fonte de dados</label><select id="marketSource"><option value="binance_spot">Binance Spot</option><option value="mt5">MetaTrader 5 • ponte local</option><option value="manual_csv">CSV manual</option></select></div><div id="marketVenueWrap" class="hidden"><label for="marketVenue">Origem do CSV</label><select id="marketVenue"><option>IQ Option</option><option>Quotex</option><option>Other</option></select></div><div class="full row"><button class="primary" id="marketSubmit" type="submit">Analisar ativo</button><span class="muted small" id="marketStatus">Aguardando conexão com o backend.</span></div></form></div><div id="marketResult" class="panel"><div class="empty">Escolha um ativo e solicite a análise para carregar dados públicos.</div></div>
 <div id="futuresContextPanel" class="panel"><h3>Derivativos Binance USD-M • contexto público</h3><p class="muted small">Funding rate, mark/index basis e open interest. Indicadores de derivativos são separados da liquidez Spot e não constituem sinais isolados.</p><button type="button" class="primary" id="loadFuturesContext">Consultar contexto de futuros</button><div id="futuresContextResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
 <div id="optionsContextPanel" class="panel"><h3>Opções Binance • cadeia e Greeks públicos</h3><p class="muted small">Contratos próximos do dinheiro nas três expirações mais próximas. IV e Greeks são estimativas da fonte; não são recomendação nem cálculo de payoff.</p><button type="button" class="primary" id="loadOptionsContext">Consultar cadeia de opções</button><div id="optionsContextResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
 <div id="marginContextPanel" class="panel"><h3>Binance Cross Margin • elegibilidade e índice</h3><p class="muted small">Consulta somente MARKET_DATA autenticada por API key. Não consulta dívida, saldo, nível de margem ou juros da conta e não realiza empréstimos ou ordens.</p><button type="button" class="primary" id="loadMarginContext">Consultar contexto Margin</button><div id="marginContextResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
@@ -124,17 +124,19 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
   <div class="guided-workflow-head"><div><h4>Assistente de análise guiada</h4><p class="muted small">Selecione o objetivo. A análise completa usa os sete agentes reais e dados disponíveis no backend.</p></div><span class="tag green">Somente leitura</span></div>
   <div class="guided-step-counter" id="guidedStepCounter">ETAPA 1 DE 5</div>
   <div class="guided-step active" data-guided-step="0">
-   <h4>1. Escolha a plataforma</h4><p class="small muted">As opções só serão liberadas quando a fonte puder ser selecionada e validada de ponta a ponta.</p>
-   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5" disabled>MetaTrader 5 • ponte local em etapa posterior</option><option value="csv" disabled>IQ Option / Quotex • importação CSV em etapa posterior</option></select></div>
+   <h4>1. Escolha a plataforma</h4><p class="small muted">Escolha uma fonte suportada. A Central respeita a origem selecionada e informa quando os dados não estiverem disponíveis.</p>
+   <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5">MetaTrader 5 • ponte local read-only</option><option value="csv">CSV • IQ Option / Quotex / outra origem</option></select></div>
+    <div id="guidedCsvVenueWrap" class="hidden"><label for="guidedCsvVenue">Origem do CSV já importado</label><select id="guidedCsvVenue"><option>IQ Option</option><option>Quotex</option><option>Other</option></select><p class="small muted">Importe primeiro os candles dessa mesma origem na página Corretoras/Inteligência de mercado.</p><button type="button" id="guidedOpenCsvImporter">Abrir importação CSV</button></div>
+    <div id="guidedMt5HelpWrap" class="hidden"><p class="small muted">Exige snapshot recente recebido pela ponte MT5 local. A análise não lê conta, posições ou ordens.</p><button type="button" id="guidedOpenMt5Panel">Ver status da ponte MT5</button></div>
   </div>
   <div class="guided-step" data-guided-step="1">
-   <h4>2. Escolha a modalidade</h4><p class="small muted">A revisão multiagente completa deste fluxo está habilitada para Spot. Derivativos continuam disponíveis como painéis de contexto, sem aprovação de entrada neste fluxo.</p>
-   <div><label for="guidedMarketMode">Modalidade de mercado</label><select id="guidedMarketMode"><option value="spot">Spot • análise multiagente</option><option value="futures" disabled>Futures • contexto público somente</option><option value="options" disabled>Options • cadeia e Greeks somente</option><option value="margin" disabled>Cross Margin • contexto somente</option></select></div>
+   <h4>2. Escolha a modalidade</h4><p class="small muted">A análise usa candles da fonte selecionada. Futuros, opções e margem permanecem como painéis de contexto separados; não os trate como mercados integrados ao fluxo de operações.</p>
+   <div><label for="guidedMarketMode">Modalidade de mercado</label><select id="guidedMarketMode"><option value="spot">Candles da plataforma selecionada • análise multiagente</option><option value="futures" disabled>Futures • contexto público somente</option><option value="options" disabled>Options • cadeia e Greeks somente</option><option value="margin" disabled>Cross Margin • contexto somente</option></select></div>
   </div>
   <div class="guided-step" data-guided-step="2">
    <h4>3. Escolha um ativo ou procure oportunidades</h4>
    <div><label for="guidedAssetMode">Como deseja encontrar o ativo?</label><select id="guidedAssetMode"><option value="single">Escolher um ativo</option><option value="scan">Procurar oportunidades</option></select></div>
-   <div id="guidedSymbolWrap"><label for="guidedSymbol">Símbolo Binance</label><input id="guidedSymbol" maxlength="20" value="BTCUSDT" placeholder="Ex.: BTCUSDT"></div>
+   <div id="guidedSymbolWrap"><label id="guidedSymbolLabel" for="guidedSymbol">Símbolo da plataforma</label><input id="guidedSymbol" maxlength="32" value="BTCUSDT" placeholder="Ex.: BTCUSDT, EURUSD ou EURUSD-OTC"></div>
    <div class="guided-actions"><button type="button" id="guidedScan">Executar radar de oportunidades</button></div>
   </div>
   <div class="guided-step" data-guided-step="3">
@@ -620,14 +622,25 @@ function render(data){
  const i=data.indicators||{}, l=data.levels||{}, pa=data.price_action||{};
  $('#marketResult').innerHTML=`<div class="market-head"><div><h3>${esc(data.symbol)} <span class="tag">${esc(data.market)} • ${esc(data.interval)}</span></h3><p class="muted small">Fonte: ${esc(data.source)} • Observado em ${esc(new Date(data.observed_at).toLocaleString('pt-BR'))}</p></div><span class="tag ${data.bias==='altista'?'green':data.bias==='baixista'?'red':'yellow'}">Viés ${esc(data.bias)}</span></div><div class="market-grid"><div class="market-value"><span>Último preço</span><strong>${fmt(data.price,8)}</strong></div><div class="market-value"><span>RSI 14</span><strong>${fmt(i.rsi14)}</strong></div><div class="market-value"><span>SMA 20</span><strong>${fmt(i.sma20,8)}</strong></div><div class="market-value"><span>SMA 50</span><strong>${fmt(i.sma50,8)}</strong></div><div class="market-value"><span>Volume / média 20</span><strong>${i.volume_vs_avg20==null?'—':fmt(i.volume_vs_avg20)+'x'}</strong></div><div class="market-value"><span>Volume do candle</span><strong>${fmt(data.volume,4)}</strong></div></div><div class="market-levels"><div><span>Resistência observada (20)</span><strong>${fmt(l.resistance_20,8)}</strong></div><div><span>Suporte observado (20)</span><strong>${fmt(l.support_20,8)}</strong></div></div><h4>Gráfico de candles • leitura visual</h4>${candleChart(data.chart_candles)}<h4>Estrutura de preço (OHLCV)</h4><div class="market-levels"><div><span>Estrutura</span><strong>${esc(pa.structure||"indisponível")}</strong></div><div><span>Rompimento no fechamento</span><strong>${esc(pa.breakout||"indisponível")}</strong></div><div><span>Leitura do candle</span><strong>${esc(pa.last_candle_read||"indisponível")}</strong></div><div><span>Volatilidade</span><strong>${esc(pa.volatility_state||"indisponível")}</strong></div></div><p class="market-rationale">${esc(pa.structure_reason||"Estrutura não calculada.")}</p><p class="small muted">${esc(pa.classification_warning||"")}</p><p class="market-rationale">${esc(data.rationale)}</p><h4>Limitações desta leitura</h4><ul>${(data.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`;
 }
+$('#marketSource').addEventListener('change',()=>{
+ const source=$('#marketSource').value;
+ $('#marketVenueWrap').classList.toggle('hidden',source!=='manual_csv');
+ const weekly=$('#marketInterval').querySelector('option[value="1w"]');
+ if(weekly)weekly.disabled=source!=='binance_spot';
+ if(source!=='binance_spot'&&$('#marketInterval').value==='1w')$('#marketInterval').value='1h';
+});
+$('#marketVenue').addEventListener('change',()=>$('#manualCsvVenue').value=$('#marketVenue').value);
+$('#manualCsvVenue').addEventListener('change',()=>$('#marketVenue').value=$('#manualCsvVenue').value);
 form.addEventListener('submit',async e=>{
  e.preventDefault();
  const token=window.centralGetApiToken?.();
  if(!token){$('#marketStatus').textContent='Conecte o banco primeiro usando o botão no topo.';return;}
  const symbol=$('#marketSymbol').value.trim().toUpperCase(), interval=$('#marketInterval').value;
- const button=$('#marketSubmit');button.disabled=true;button.textContent='Consultando...';$('#marketStatus').textContent='Buscando candles públicos na Binance...';
+ const source=$('#marketSource').value,venue=source==='manual_csv'?$('#marketVenue').value:null;
+ const params={symbol,interval,limit:'100',source};if(venue)params.venue=venue;
+ const button=$('#marketSubmit');button.disabled=true;button.textContent='Consultando...';$('#marketStatus').textContent='Buscando candles da fonte selecionada...';
  try{
-  const url='/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'});
+  const url='/api/market/analysis?'+new URLSearchParams(params);
   const response=await fetch(url,{headers:{Authorization:'Bearer '+token}});
   const body=await response.json();
   if(!response.ok)throw Error(body.detail||'Falha ao consultar mercado ('+response.status+').');
@@ -994,7 +1007,7 @@ function nextGuidedStep(){
  if(guidedStep===2){
   if($('guidedAssetMode').value==='single'){
    const symbol=$('guidedSymbol').value.trim().toUpperCase();
-   if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
+   if(!/^[A-Z0-9._-]{3,32}$/.test(symbol)){status.textContent='Informe um símbolo válido da plataforma selecionada.';return;}
   }else if(!guidedCandidateSelected){
    status.textContent='Execute o radar e selecione um ativo antes de avançar.';return;
   }
@@ -1006,6 +1019,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function headers(){const t=token();if(!t)throw Error('Conecte o backend pelo botão no topo.');return {'Authorization':'Bearer '+t};}
 async function get(path){const r=await fetch(path,{headers:headers(),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Consulta não concluída ('+r.status+').');return d;}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{...headers(),'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Ação não concluída ('+r.status+').');return d;}
+function marketSourceParams(symbol,interval){
+ const platform=$('guidedPlatform').value;
+ const source=platform==='binance'?'binance_spot':platform==='mt5'?'mt5':'manual_csv';
+ const params={symbol,interval,limit:'100',source};
+ if(platform==='csv')params.venue=$('guidedCsvVenue').value;
+ return new URLSearchParams(params);
+}
 function card(title,body){const el=document.createElement('article');el.className='guided-result';const h=document.createElement('strong');h.textContent=title;const p=document.createElement('p');p.textContent=body;el.append(h,p);return el;}
 function renderCandidates(items){
  results.replaceChildren();
@@ -1029,7 +1049,7 @@ async function scan(){
   // Limit concurrency to reduce bursts against the public market-data endpoint.
   for(let offset=0;offset<symbols.length;offset+=2){
    const batch=await Promise.allSettled(symbols.slice(offset,offset+2).map(async symbol=>{
-    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}));
+    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot'}));
     const price=Number(d.price);
     if(!Number.isFinite(price)||price<=0)throw Error('Resposta sem preço válido.');
     return {symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,sma20:Number.isFinite(Number(d.indicators?.sma20))?Number(d.indicators.sma20):null,sma50:Number.isFinite(Number(d.indicators?.sma50))?Number(d.indicators.sma50):null};
@@ -1067,7 +1087,7 @@ function timeframeScore(d){
 async function bestTimeframe(symbol){
  const intervals=['15m','1h','4h','1d'];
  status.textContent='Comparando '+intervals.join(', ')+' com dados públicos. Isso mede aderência técnica preliminar, não identifica um timeframe universalmente melhor.';
- const settled=await Promise.allSettled(intervals.map(async interval=>({interval,data:await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}))})));
+ const settled=await Promise.allSettled(intervals.map(async interval=>({interval,data:await get('/api/market/analysis?'+marketSourceParams(symbol,interval))})));
  const valid=settled.filter(x=>x.status==='fulfilled').map(x=>x.value).sort((a,b)=>timeframeScore(b.data)-timeframeScore(a.data));
  if(!valid.length)throw Error('Não foi possível comparar timeframes com dados válidos.');
  const best=valid[0];$('guidedInterval').value=best.interval;
@@ -1078,19 +1098,24 @@ async function bestTimeframe(symbol){
 async function review(){
  if($('guidedAssetMode').value==='scan'){status.textContent='Selecione um ativo nos resultados do radar antes de executar os sete agentes.';return;}
  const symbol=$('guidedSymbol').value.trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
- if($('guidedPlatform').value!=='binance'){status.textContent='Nesta etapa, a análise guiada está conectada ao feed público Binance Spot. MT5 e CSV continuam nos painéis próprios até a seleção explícita de fonte ser integrada.';return;}
+ if(!/^[A-Z0-9._-]{3,32}$/.test(symbol)){status.textContent='Informe um símbolo válido da plataforma selecionada.';return;}
+ 
  $('guidedRunReview').disabled=true;results.replaceChildren();
  try{
   let interval=$('guidedInterval').value;
   if(interval==='best')interval=await bestTimeframe(symbol);
   status.textContent='Gerente-Geral coordenando os seis especialistas e consolidando o relatório...';
-  const data=await post('/api/market/agents?'+new URLSearchParams({symbol,interval,limit:'100'}),{});
+  const data=await post('/api/market/agents?'+marketSourceParams(symbol,interval),{});
   const plan=data.trade_plan||{};
   const summary=plan.status==='proposta'
    ? 'PROPOSTA ANALÍTICA — '+String(plan.direction||'').toUpperCase()+' • Entrada '+plan.entry+' • Stop '+plan.stop_loss+' • Alvo '+plan.take_profit+' • R:R '+plan.risk_reward+'. Ainda não foi aprovada nem aberta como paper trade.'
    : 'SEM ENTRADA — '+(plan.reason||'As condições não passaram pelos gates de validação.');
   results.append(card('Decisão do Gerente-Geral',summary));
+  if(data.manual_signal){
+   const signal=data.manual_signal;
+   const details='Direção: '+String(signal.direction||'—').toUpperCase()+' • Entrada: '+(signal.entry??'—')+' • Stop: '+(signal.stop_loss??'—')+' • Alvo: '+(signal.take_profit??'—')+' • R:R: '+(signal.risk_reward??'—')+'\nFonte: '+(signal.source||data.market_data_source||'—')+'\nMotivo: '+(signal.reason||'—')+'\nInvalidação: '+(signal.invalidation||'—')+'\n'+(signal.note||'');
+   results.append(card('Sinal informativo • avaliação manual do CEO',details));
+  }
   const objective=$('guidedObjective').selectedOptions[0]?.textContent||'Análise completa';
   results.append(card('Objetivo solicitado',objective+' • Toda proposta permanece sujeita à revisão do CEO; nenhuma ordem real é enviada.'));
   results.append(card('Relatório consolidado',data.manager_report||'Relatório não retornado.'));
@@ -1119,11 +1144,40 @@ async function review(){
    actions.append(yes,no);results.append(actions);
    results.append(card('Prazo de aprovação','A proposta expira em '+proposal.expires_at+'. O preço e a fonte serão revalidados no momento da aprovação.'));
   }
-  status.textContent='Revisão concluída. '+(data.proposal_record?'Proposta persistida aguardando decisão do CEO.':'Nenhuma proposta válida foi emitida; SEM ENTRADA permanece SEM ENTRADA.')+' Nenhuma ordem foi enviada.';
+  status.textContent='Revisão concluída. '+(data.proposal_record?'Proposta persistida aguardando decisão do CEO.':data.manual_signal?'Sinal informativo apresentado para avaliação manual do CEO.': 'Nenhuma proposta válida foi emitida; SEM ENTRADA permanece SEM ENTRADA.')+' Nenhuma ordem foi enviada.';
   await loadProposalDashboard();
  }catch(e){status.textContent='Análise não concluída: '+e.message;}
  finally{$('guidedRunReview').disabled=false;}
 }
+$('guidedPlatform').addEventListener('change',()=>{
+ const platform=$('guidedPlatform').value;
+ const isBinance=platform==='binance';
+ $('guidedCsvVenueWrap').classList.toggle('hidden',platform!=='csv');
+ $('guidedMt5HelpWrap').classList.toggle('hidden',platform!=='mt5');
+ $('guidedAssetMode').value='single';
+ $('guidedAssetMode').querySelector('option[value="scan"]').disabled=!isBinance;
+ $('guidedScan').disabled=!isBinance;
+ $('guidedSymbolLabel').textContent=isBinance?'Símbolo Binance Spot':'Símbolo da plataforma';
+ $('guidedSymbol').placeholder=isBinance?'Ex.: BTCUSDT':platform==='mt5'?'Ex.: EURUSD ou XAUUSD':'Ex.: EURUSD-OTC ou EURUSD';
+ $('guidedSymbol').value=isBinance?'BTCUSDT':'';
+ $('guidedInterval').querySelector('option[value="best"]').disabled=!isBinance;
+ if(!isBinance&&$('guidedInterval').value==='best')$('guidedInterval').value='1h';
+ if(!isBinance&&$('guidedObjective').value==='simulation')$('guidedObjective').value='analysis';
+ $('guidedObjective').querySelector('option[value="simulation"]').disabled=!isBinance;
+ if(platform==='csv')$('manualCsvVenue').value=$('guidedCsvVenue').value;
+ status.textContent=isBinance?'Binance Spot: análise multiagente e paper trading Spot conforme os gates.':platform==='mt5'?'MT5: análise informativa com snapshot local recente; propostas e paper trading ficam bloqueados nesta fase.':'CSV: análise informativa dos candles importados da origem selecionada; sem proposta de operação.';
+ guidedCandidateSelected=false;
+});
+$('guidedCsvVenue').addEventListener('change',()=>{$('manualCsvVenue').value=$('guidedCsvVenue').value;});
+$('manualCsvVenue').addEventListener('change',()=>{$('guidedCsvVenue').value=$('manualCsvVenue').value;});
+$('guidedOpenCsvImporter').addEventListener('click',()=>{
+ document.querySelector('[data-page="market"]')?.click();
+ window.setTimeout(()=>$('manualCsvPanel').scrollIntoView({behavior:'smooth',block:'start'}),40);
+});
+$('guidedOpenMt5Panel').addEventListener('click',()=>{
+ document.querySelector('[data-page="market"]')?.click();
+ window.setTimeout(()=>$('mt5BridgePanel').scrollIntoView({behavior:'smooth',block:'start'}),40);
+});
 $('guidedAssetMode').addEventListener('change',()=>{$('guidedSymbolWrap').classList.toggle('hidden',$('guidedAssetMode').value==='scan');guidedCandidateSelected=false;status.textContent=$('guidedAssetMode').value==='scan'?'Execute o radar para encontrar e selecionar um ativo.':'Informe o símbolo que deseja analisar.';});
 $('guidedBack').addEventListener('click',()=>{if(guidedStep>0){guidedStep--;renderGuidedStep();}});
 $('guidedNext').addEventListener('click',nextGuidedStep);

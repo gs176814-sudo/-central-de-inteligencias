@@ -1712,12 +1712,14 @@ def market_analysis(
     symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
+    source: str = Query(default="auto"),
+    venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Return a read-only technical snapshot from Binance Spot or a fresh local MT5 feed."""
+    """Return a read-only technical snapshot from the explicitly selected market source."""
     try:
         symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
-            symbol, interval, limit
+            symbol, interval, limit, source=source, venue=venue
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
@@ -1988,13 +1990,16 @@ def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return check_provider_connection()
 
 
-def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[dict[str, Any], dict[str, Any]]:
+def _build_market_agent_review(
+    symbol: str, interval: str, limit: int,
+    source: str = "auto", venue: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fetch public market context and run the hierarchical review once."""
     if not runtime_status()["configured"]:
         raise HTTPException(status_code=503, detail="Configure ao menos um provedor de IA no ambiente do Render para ativar os agentes.")
     try:
         symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
-            symbol, interval, limit
+            symbol, interval, limit, source=source, venue=venue
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
@@ -2069,16 +2074,47 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 "warning": "Memória histórica de previsões indisponível nesta consulta.",
             }
         review = generate_multi_agent_review(snapshot)
-        if data_source.startswith("Manual CSV:") and mt5_data.get("venue") in {"IQ Option", "Quotex"}:
-            policy_reason = (
-                "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
-                "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+        if data_source != "Binance Spot":
+            is_binary_platform = (
+                data_source.startswith("Manual CSV:")
+                and mt5_data.get("venue") in {"IQ Option", "Quotex"}
             )
+            original_plan = review.get("trade_plan")
+            if not isinstance(original_plan, dict):
+                original_manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+                original_plan = original_manager.get("trade_plan")
+            if (
+                not is_binary_platform
+                and isinstance(original_plan, dict)
+                and original_plan.get("status") == "proposta"
+                and data_source in {"MetaTrader5", "Manual CSV: Other"}
+            ):
+                review["manual_signal"] = {
+                    **original_plan,
+                    "status": "manual_only",
+                    "source": data_source,
+                    "execution": "manual_by_CEO_only",
+                    "note": "Sinal informativo para avaliação manual do CEO. A Central não envia ordem nem abre paper trade nesta fonte.",
+                }
+            if is_binary_platform:
+                policy_reason = (
+                    "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
+                    "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+                )
+                review["binary_options_policy"] = {
+                    "mode": "directional_context_only", "trade_proposal_allowed": False,
+                    "reason": policy_reason,
+                }
+            else:
+                policy_reason = (
+                    "Análise informativa da fonte selecionada. Propostas e paper trading estão restritos "
+                    "nesta fase à Binance Spot long, cuja revalidação e custos foram implementados e testados."
+                )
             blocked_plan = {
                 "status": "sem_entrada", "direction": None, "entry": None,
                 "stop_loss": None, "take_profit": None, "risk_reward": None,
                 "reason": policy_reason,
-                "invalidation": "Habilitar somente após modelar payout, expiração, liquidação e validação do feed da plataforma.",
+                "invalidation": "Habilitar propostas somente após modelo de risco, preço de referência, custos e monitoramento específicos da plataforma.",
             }
             manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
             manager["trade_plan"] = blocked_plan
@@ -2089,8 +2125,13 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
                 original_report + "\n\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
             ).strip()
             review["trade_plan"] = blocked_plan
-            review["binary_options_policy"] = {
-                "mode": "directional_context_only", "trade_proposal_allowed": False,
+            decision = review.get("decision") if isinstance(review.get("decision"), dict) else {}
+            decision["stance"] = "analysis_only"
+            decision["order_execution"] = "disabled"
+            decision["policy_reason"] = policy_reason
+            review["decision"] = decision
+            review["platform_policy"] = {
+                "mode": "analysis_only", "trade_proposal_allowed": False,
                 "reason": policy_reason,
             }
         review["market_data_source"] = data_source
@@ -2105,25 +2146,29 @@ def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[
 
 @app.get("/api/market/agents")
 def run_multi_agent_market_review(
-    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
+    source: str = Query(default="auto"),
+    venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Run a read-only review without changing stored state."""
-    _, review = _build_market_agent_review(symbol, interval, limit)
+    """Run a read-only review against the explicitly selected market source."""
+    _, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
     return review
 
 
 @app.post("/api/market/agents")
 def create_market_agent_forecast(
-    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
+    source: str = Query(default="auto"),
+    venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
     """Run the review and persist its decision for later outcome evaluation."""
-    snapshot, review = _build_market_agent_review(symbol, interval, limit)
+    snapshot, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
     forecast = build_market_forecast(snapshot, review)
     stored = configured_store().create_market_forecast(forecast)
     review["forecast_record"] = {
@@ -2516,12 +2561,51 @@ def _mt5_snapshot_fresh(snapshot: dict[str, Any], max_age_seconds: int = 300) ->
 
 
 def _load_market_candles(
-    symbol: str, interval: str, limit: int
+    symbol: str, interval: str, limit: int,
+    source: str = "auto", venue: str | None = None,
 ) -> tuple[str, str, int, list[list], str, dict[str, Any] | None]:
-    """Prefer Binance Spot; fall back to a fresh local MT5 snapshot when applicable."""
+    """Load candles from an explicitly selected source or the legacy safe fallback."""
     candidate = str(symbol or "").strip().upper()
     if not MT5_SYMBOL_PATTERN.fullmatch(candidate):
         raise ValueError("Símbolo inválido.")
+    source = str(source or "auto").strip().lower()
+    if source not in {"auto", "binance_spot", "mt5", "manual_csv"}:
+        raise ValueError("Fonte de mercado não suportada.")
+    if source == "manual_csv" and venue not in MANUAL_MARKET_VENUES:
+        raise ValueError("Selecione uma origem CSV válida: IQ Option, Quotex ou Other.")
+    if source != "manual_csv" and venue:
+        raise ValueError("Origem CSV só pode ser informada quando source=manual_csv.")
+
+    if source == "binance_spot":
+        candidate, interval, limit = validate_request(candidate, interval, limit)
+        candles = fetch_klines(candidate, interval, limit)
+        return candidate, interval, limit, candles, "Binance Spot", None
+
+    if source == "mt5":
+        if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
+            raise ValueError("Timeframe MT5 não suportado ou limite fora de 60–500 candles.")
+        mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
+        if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
+            raise MarketDataError("Não há snapshot MT5 recente para este símbolo/timeframe.")
+        candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+        if len(candles) < 60:
+            raise MarketDataError("O snapshot MT5 não contém candles fechados suficientes.")
+        return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+
+    if source == "manual_csv":
+        if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
+            raise ValueError("Timeframe CSV não suportado ou limite fora de 60–500 candles.")
+        manual_data = _latest_fresh_manual_snapshot(candidate, interval, venue=venue)
+        if not manual_data:
+            raise MarketDataError(
+                f"Não há CSV recente de {venue} para {candidate}/{interval}. Importe os candles dessa origem."
+            )
+        candles = _mt5_rates_to_klines(manual_data)[-limit:]
+        if len(candles) < 60:
+            raise MarketDataError("O CSV selecionado não contém candles fechados suficientes.")
+        return candidate, interval, limit, candles, manual_data["source"], manual_data
+
+    # Legacy automatic mode is retained for existing clients and historical routes.
     if re.fullmatch(r"[A-Z0-9]{5,20}", candidate):
         candidate, interval, limit = validate_request(candidate, interval, limit)
         try:
@@ -2713,9 +2797,13 @@ def _manual_snapshot_fresh(snapshot: dict[str, Any]) -> bool:
         return False
 
 
-def _latest_fresh_manual_snapshot(symbol: str, timeframe: str) -> dict[str, Any] | None:
+def _latest_fresh_manual_snapshot(
+    symbol: str, timeframe: str, venue: str | None = None
+) -> dict[str, Any] | None:
     store = configured_store()
     for item in store.list_manual_market_snapshots(symbol, timeframe, limit=20):
+        if venue and item.get("venue") != venue:
+            continue
         snapshot = store.get_manual_market_snapshot(item["venue"], symbol, timeframe)
         if snapshot and _manual_snapshot_fresh(snapshot):
             return snapshot
