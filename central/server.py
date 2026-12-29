@@ -1717,7 +1717,7 @@ def market_analysis(
     """Return a read-only technical snapshot from Binance Spot or a fresh local MT5 feed."""
     try:
         symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
-            symbol, interval, limit
+            symbol, interval, limit, source=source, venue=venue
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
@@ -1988,7 +1988,10 @@ def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return check_provider_connection()
 
 
-def _build_market_agent_review(symbol: str, interval: str, limit: int) -> tuple[dict[str, Any], dict[str, Any]]:
+def _build_market_agent_review(
+    symbol: str, interval: str, limit: int,
+    source: str = "auto", venue: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fetch public market context and run the hierarchical review once."""
     if not runtime_status()["configured"]:
         raise HTTPException(status_code=503, detail="Configure ao menos um provedor de IA no ambiente do Render para ativar os agentes.")
