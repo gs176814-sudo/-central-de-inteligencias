@@ -2516,12 +2516,51 @@ def _mt5_snapshot_fresh(snapshot: dict[str, Any], max_age_seconds: int = 300) ->
 
 
 def _load_market_candles(
-    symbol: str, interval: str, limit: int
+    symbol: str, interval: str, limit: int,
+    source: str = "auto", venue: str | None = None,
 ) -> tuple[str, str, int, list[list], str, dict[str, Any] | None]:
-    """Prefer Binance Spot; fall back to a fresh local MT5 snapshot when applicable."""
+    """Load candles from an explicitly selected source or the legacy safe fallback."""
     candidate = str(symbol or "").strip().upper()
     if not MT5_SYMBOL_PATTERN.fullmatch(candidate):
         raise ValueError("Símbolo inválido.")
+    source = str(source or "auto").strip().lower()
+    if source not in {"auto", "binance_spot", "mt5", "manual_csv"}:
+        raise ValueError("Fonte de mercado não suportada.")
+    if source == "manual_csv" and venue not in MANUAL_MARKET_VENUES:
+        raise ValueError("Selecione uma origem CSV válida: IQ Option, Quotex ou Other.")
+    if source != "manual_csv" and venue:
+        raise ValueError("Origem CSV só pode ser informada quando source=manual_csv.")
+
+    if source == "binance_spot":
+        candidate, interval, limit = validate_request(candidate, interval, limit)
+        candles = fetch_klines(candidate, interval, limit)
+        return candidate, interval, limit, candles, "Binance Spot", None
+
+    if source == "mt5":
+        if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
+            raise ValueError("Timeframe MT5 não suportado ou limite fora de 60–500 candles.")
+        mt5_data = configured_store().get_mt5_snapshot(candidate, interval)
+        if not mt5_data or not _mt5_snapshot_fresh(mt5_data):
+            raise MarketDataError("Não há snapshot MT5 recente para este símbolo/timeframe.")
+        candles = _mt5_rates_to_klines(mt5_data)[-limit:]
+        if len(candles) < 60:
+            raise MarketDataError("O snapshot MT5 não contém candles fechados suficientes.")
+        return candidate, interval, limit, candles, "MetaTrader5", mt5_data
+
+    if source == "manual_csv":
+        if interval not in MT5_TIMEFRAME_SECONDS or not 60 <= limit <= 500:
+            raise ValueError("Timeframe CSV não suportado ou limite fora de 60–500 candles.")
+        manual_data = _latest_fresh_manual_snapshot(candidate, interval, venue=venue)
+        if not manual_data:
+            raise MarketDataError(
+                f"Não há CSV recente de {venue} para {candidate}/{interval}. Importe os candles dessa origem."
+            )
+        candles = _mt5_rates_to_klines(manual_data)[-limit:]
+        if len(candles) < 60:
+            raise MarketDataError("O CSV selecionado não contém candles fechados suficientes.")
+        return candidate, interval, limit, candles, manual_data["source"], manual_data
+
+    # Legacy automatic mode is retained for existing clients and historical routes.
     if re.fullmatch(r"[A-Z0-9]{5,20}", candidate):
         candidate, interval, limit = validate_request(candidate, interval, limit)
         try:
