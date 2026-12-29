@@ -115,7 +115,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
   <div class="guided-workflow-head"><div><h4>Assistente de análise guiada</h4><p class="muted small">Selecione o objetivo. A análise completa usa os sete agentes reais e dados disponíveis no backend.</p></div><span class="tag green">Somente leitura</span></div>
   <div class="guided-step-counter" id="guidedStepCounter">ETAPA 1 DE 5</div>
   <div class="guided-step active" data-guided-step="0">
-   <h4>1. Escolha a plataforma</h4><p class="small muted">As opções só serão liberadas quando a fonte puder ser selecionada e validada de ponta a ponta.</p>
+   <h4>1. Escolha a plataforma</h4><p class="small muted">Escolha uma fonte suportada. A Central respeita a origem selecionada e informa quando os dados não estiverem disponíveis.</p>
    <div><label for="guidedPlatform">Plataforma / fonte</label><select id="guidedPlatform"><option value="binance">Binance Spot • dados públicos</option><option value="mt5">MetaTrader 5 • ponte local read-only</option><option value="csv">CSV • IQ Option / Quotex / outra origem</option></select></div>
     <div id="guidedCsvVenueWrap" class="hidden"><label for="guidedCsvVenue">Origem do CSV já importado</label><select id="guidedCsvVenue"><option>IQ Option</option><option>Quotex</option><option>Other</option></select><p class="small muted">Importe primeiro os candles dessa mesma origem na página Corretoras/Inteligência de mercado.</p><button type="button" id="guidedOpenCsvImporter">Abrir importação CSV</button></div>
     <div id="guidedMt5HelpWrap" class="hidden"><p class="small muted">Exige snapshot recente recebido pela ponte MT5 local. A análise não lê conta, posições ou ordens.</p><button type="button" id="guidedOpenMt5Panel">Ver status da ponte MT5</button></div>
@@ -1131,12 +1131,14 @@ $('guidedPlatform').addEventListener('change',()=>{
  $('guidedSymbol').value=isBinance?'BTCUSDT':'';
  $('guidedInterval').querySelector('option[value="best"]').disabled=!isBinance;
  if(!isBinance&&$('guidedInterval').value==='best')$('guidedInterval').value='1h';
+ if(!isBinance&&$('guidedObjective').value==='simulation')$('guidedObjective').value='analysis';
  $('guidedObjective').querySelector('option[value="simulation"]').disabled=!isBinance;
  if(platform==='csv')$('manualCsvVenue').value=$('guidedCsvVenue').value;
  status.textContent=isBinance?'Binance Spot: análise multiagente e paper trading Spot conforme os gates.':platform==='mt5'?'MT5: análise informativa com snapshot local recente; propostas e paper trading ficam bloqueados nesta fase.':'CSV: análise informativa dos candles importados da origem selecionada; sem proposta de operação.';
  guidedCandidateSelected=false;
 });
 $('guidedCsvVenue').addEventListener('change',()=>{$('manualCsvVenue').value=$('guidedCsvVenue').value;});
+$('manualCsvVenue').addEventListener('change',()=>{$('guidedCsvVenue').value=$('manualCsvVenue').value;});
 $('guidedOpenCsvImporter').addEventListener('click',()=>{
  document.querySelector('[data-page="market"]')?.click();
  window.setTimeout(()=>$('manualCsvPanel').scrollIntoView({behavior:'smooth',block:'start'}),40);
