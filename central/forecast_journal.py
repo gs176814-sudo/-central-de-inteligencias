@@ -82,6 +82,28 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
     elif plan.get("status") == "proposta" and not manager_complete:
         decision_reason = "Registro bloqueado: Gerente-Geral não concluiu."
 
+    raw_manual_signal = review.get("manual_signal")
+    manual_signal_record = None
+    if isinstance(raw_manual_signal, dict) and raw_manual_signal.get("status") == "manual_only":
+        def finite_signal_number(key: str) -> float | None:
+            try:
+                value = float(raw_manual_signal.get(key))
+                return value if math.isfinite(value) else None
+            except (TypeError, ValueError, OverflowError):
+                return None
+        manual_signal_record = {
+            "status": "manual_only",
+            "source": str(raw_manual_signal.get("source") or snapshot.get("source") or "unknown")[:160],
+            "direction": str(raw_manual_signal.get("direction") or "")[:20] or None,
+            "entry": finite_signal_number("entry"),
+            "stop_loss": finite_signal_number("stop_loss"),
+            "take_profit": finite_signal_number("take_profit"),
+            "risk_reward": finite_signal_number("risk_reward"),
+            "reason": str(raw_manual_signal.get("reason") or "")[:500],
+            "invalidation": str(raw_manual_signal.get("invalidation") or "")[:500],
+            "execution": "manual_by_CEO_only",
+        }
+
     role_audit = [{
         "agent": str(x.get("agent", ""))[:100],
         "group": str(x.get("group", ""))[:100],
@@ -127,6 +149,7 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
         "specialists_completed": sum(x.get("status") == "concluído" for x in specialists),
         "roles": role_audit,
         "decision_status": decision_status,
+        "manual_signal": manual_signal_record,
         "decision": {
             "direction": direction if decision_status == "proposta" else None,
             "entry": entry if decision_status == "proposta" else None,
