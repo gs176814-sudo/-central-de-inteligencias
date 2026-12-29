@@ -1999,7 +1999,7 @@ def _build_market_agent_review(
         raise HTTPException(status_code=503, detail="Configure ao menos um provedor de IA no ambiente do Render para ativar os agentes.")
     try:
         symbol, interval, limit, candles, data_source, mt5_data = _load_market_candles(
-            symbol, interval, limit
+            symbol, interval, limit, source=source, venue=venue
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
