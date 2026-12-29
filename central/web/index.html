@@ -145,6 +145,25 @@ const initial=()=>({tasks:[],agents:[
 let state;
 window.centralAiConnection={status:'not_checked'};
 let apiToken=''; window.centralGetApiToken=()=>apiToken;
+window.centralSessionState={status:'unknown'};
+window.centralHandleAuthFailure=()=>{
+ if(!apiToken)return;
+ apiToken='';snapshotRevision=null;
+ window.centralSessionState={status:'expired'};
+ $('#connectionStatus').textContent='SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO';
+ log('Sessão de acesso expirada; dados locais preservados e consultas protegidas interrompidas');
+ localStorage.setItem(KEY,JSON.stringify(state));
+ window.dispatchEvent(new Event('central-session-expired'));
+};
+const nativeFetch=window.fetch.bind(window);
+window.fetch=async(...args)=>{
+ const response=await nativeFetch(...args);
+ const requestUrl=typeof args[0]==='string'?args[0]:(args[0]?.url||'');
+ if(response.status===401&&requestUrl.includes('/api/')&&!requestUrl.includes('/api/session/login')&&!requestUrl.includes('/api/session/logout')){
+  window.centralHandleAuthFailure();
+ }
+ return response;
+};
 let snapshotRevision=null;
 let syncQueue=Promise.resolve();
 // Authentication and initial snapshot synchronization are separate concerns.
@@ -275,6 +294,7 @@ async function connectBackend(){
   }
   syncPaused=false;localStorage.removeItem(KEY+'.sync-paused');
   apiToken=token;
+  window.centralSessionState={status:'authenticated'};
   window.dispatchEvent(new Event('central-session-ready'));
   $('#connectionStatus').textContent='CONECTADO • BANCO SINCRONIZADO';
   log('Conexão com banco persistente estabelecida');localStorage.setItem(KEY,JSON.stringify(state));render();
@@ -308,11 +328,13 @@ async function restoreSession(){
   const auth=await fetch('/api/session/status',{credentials:'same-origin',cache:'no-store'});
   if(!auth.ok){
    apiToken='';snapshotRevision=null;
-   $('#connectionStatus').textContent='DESCONECTADO • SESSÃO NÃO RESTAURADA';
+   window.centralSessionState={status:'expired'};
+   $('#connectionStatus').textContent=auth.status===401?'SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO':'DESCONECTADO • SESSÃO NÃO RESTAURADA';
    log('Sessão do servidor não foi restaurada (HTTP '+auth.status+'); dados locais preservados');
    return;
   }
   apiToken='cookie-session';
+  window.centralSessionState={status:'authenticated'};
   window.dispatchEvent(new Event('central-session-ready'));
   if(syncPaused){
    $('#connectionStatus').textContent='BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA';
@@ -636,6 +658,10 @@ $('#paperOpen').addEventListener('click',async()=>{const b=$('#paperOpen');b.dis
 let monitoring=false;
 async function monitor(){
  if(monitoring||document.visibilityState==='hidden')return;
+ if(!window.centralGetApiToken?.()){
+  $('#paperMonitorStatus').textContent='Sessão expirada ou não conectada. Reconecte o backend para retomar o monitoramento.';
+  return;
+ }
  monitoring=true;$('#paperMonitorStatus').textContent='Verificando candles fechados da Binance Spot...';
  try{
   const result=await api('/api/paper/trades/monitor',{method:'POST',body:'{}'});
