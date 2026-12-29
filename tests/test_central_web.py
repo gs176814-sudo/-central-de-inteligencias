@@ -115,7 +115,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Dados públicos + paper trading", self.html)
         self.assertIn("Ponte local read-only", self.html)
         self.assertIn("CSV manual", self.html)
-        self.assertIn("Nenhuma ordem ou operação real é enviada", self.html)
+        self.assertIn("Nenhuma ordem ou operação é enviada", self.html)
         self.assertNotIn("Corretoras ainda não estão conectadas.", self.html)
         self.assertNotIn("Ainda não há login individual, APIs de IA, corretoras ou execução financeira.", self.html)
 
