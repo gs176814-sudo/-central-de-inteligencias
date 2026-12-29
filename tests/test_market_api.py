@@ -106,10 +106,11 @@ class MarketApiRouteTests(unittest.TestCase):
 
         response = self.client.get("/api/session/status")
         self.assertEqual(response.status_code, 200)
-        refreshed = self.client.cookies.get("central_session")
-        self.assertIsNotNone(refreshed)
+        set_cookie = response.headers.get("set-cookie", "")
+        self.assertIn("central_session=", set_cookie)
+        refreshed = set_cookie.split("central_session=", 1)[1].split(";", 1)[0]
         self.assertGreater(int(refreshed.split(".", 1)[0]), expires)
-        self.assertIn("httponly", response.headers.get("set-cookie", "").lower())
+        self.assertIn("httponly", set_cookie.lower())
 
     def test_expired_session_cookie_is_rejected(self):
         self.client.cookies.set("central_session", "1.invalid")
