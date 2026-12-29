@@ -10,8 +10,8 @@
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
 - PR #120 integrada: atalhos IQ Option/Quotex abrem importação CSV com origem pré-selecionada.
-- CI #120: run 52631472764, sucesso, 357 testes.
-- Render: deploy dep-dcq3k9h42hec73ad2djg live; logs com GET / e GET /health HTTP 200.
+- CI PR #122: run `52637263281` aprovado; CI pós-merge: run `52637496215` aprovado. O run `52631472764` (PR #120, 357 testes) é evidência histórica de entrega anterior, não CI do HEAD atual.
+- Render: deploy `dep-dcq4683rjlhs73f2kmhg` live; logs após o deploy confirmaram GET `/` e GET `/health` HTTP 200.
 - A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
 ## Engenharia em andamento
