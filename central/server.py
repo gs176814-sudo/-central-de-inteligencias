@@ -1484,9 +1484,11 @@ class CentralStore:
         self.initialize()
         query = (
             "SELECT id, memory_key, category, title, content, version, status, source, created_at, updated_at "
-            "FROM assistant_memory_documents WHERE status = ?"
+            "FROM assistant_memory_documents WHERE 1 = 1"
         )
-        params: list[Any] = ["archived" if include_archived else "active"]
+        params: list[Any] = []
+        if not include_archived:
+            query += " AND status = 'active'"
         if category:
             query += " AND category = ?"
             params.append(category[:64])
