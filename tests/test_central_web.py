@@ -120,5 +120,20 @@ class WebMvpTests(unittest.TestCase):
         self.assertNotIn("Ainda não há login individual, APIs de IA, corretoras ou execução financeira.", self.html)
 
 
+    def test_broker_catalog_distinguishes_platform_capabilities_and_limits(self):
+        self.assertIn('data-page="brokers"', self.html)
+        self.assertIn('id="brokers" class="page"', self.html)
+        for platform in ("Binance Spot", "Binance USD-M Futures", "Binance Options", "Binance Cross Margin", "MetaTrader 5", "IQ Option", "Quotex"):
+            with self.subTest(platform=platform):
+                self.assertIn(platform, self.html)
+        self.assertIn("Dados públicos", self.html)
+        self.assertIn("Ponte local read-only", self.html)
+        self.assertIn("CSV manual", self.html)
+        self.assertIn("data-broker-target=", self.html)
+        self.assertIn("broker-catalog-navigation", self.html)
+        self.assertIn("Nenhuma plataforma envia ordens reais", self.html)
+        self.assertIn("Nenhuma corretora adicional está declarada como integrada.", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
