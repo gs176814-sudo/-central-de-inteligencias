@@ -27,7 +27,7 @@
 
 ## Trabalho em andamento
 
-- **PR #117 — seleção explícita da fonte:** proposta aberta para selecionar Binance Spot, MT5 ou CSV (IQ Option, Quotex ou Other) sem fallback silencioso; limita proposta/paper trading a Binance Spot até modelos específicos. Não considerar concluída ou publicada antes de revisar diff, CI, merge e deploy.
+- **PR #117 — seleção explícita da fonte:** proposta aberta para selecionar Binance Spot, MT5 ou CSV (IQ Option, Quotex ou Other) sem fallback silencioso; limita proposta/paper trading a Binance Spot até modelos específicos. O diff foi revisado estaticamente e o check unit-tests passou no run 52630727198 (head 733b0ca). A branch, porém, está 14 commits atrás e 25 à frente do main atual; precisa de rebase/atualização e nova revisão antes de merge. Não considerar concluída ou publicada.
 - **PR #111 — teste de ordenação da auditoria:** permanece aberta com base antiga; verificar relevância e possibilidade de atualização antes de integrar ou fechar.
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
