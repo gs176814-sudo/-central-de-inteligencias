@@ -9,7 +9,7 @@
 
 ## Estado de referência
 
-- Main: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120).
+- Código funcional e deploy de referência: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120). Depois desse commit, houve apenas commits documentais em main; eles não alteram o runtime publicado.
 - PRs #115, #116, #118 e #120 integradas; PR #117 permanece aberta e não faz parte do main. PR #111 foi fechada como redundante após confirmar que o main já contém a expectativa newest-first.
 - CI do PR #120: run 52631472764, sucesso, 357 testes.
 - Render: deploy dep-dcq3k9h42hec73ad2djg, status live; logs confirmaram GET / e GET /health com HTTP 200.
