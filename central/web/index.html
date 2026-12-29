@@ -981,7 +981,7 @@ function nextGuidedStep(){
  if(guidedStep===2){
   if($('guidedAssetMode').value==='single'){
    const symbol=$('guidedSymbol').value.trim().toUpperCase();
-   if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
+   if(!/^[A-Z0-9._-]{3,32}$/.test(symbol)){status.textContent='Informe um símbolo válido da plataforma selecionada.';return;}
   }else if(!guidedCandidateSelected){
    status.textContent='Execute o radar e selecione um ativo antes de avançar.';return;
   }
@@ -993,6 +993,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function headers(){const t=token();if(!t)throw Error('Conecte o backend pelo botão no topo.');return {'Authorization':'Bearer '+t};}
 async function get(path){const r=await fetch(path,{headers:headers(),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Consulta não concluída ('+r.status+').');return d;}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{...headers(),'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Ação não concluída ('+r.status+').');return d;}
+function marketSourceParams(symbol,interval){
+ const platform=$('guidedPlatform').value;
+ const source=platform==='binance'?'binance_spot':platform==='mt5'?'mt5':'manual_csv';
+ const params={symbol,interval,limit:'100',source};
+ if(platform==='csv')params.venue=$('guidedCsvVenue').value;
+ return new URLSearchParams(params);
+}
 function card(title,body){const el=document.createElement('article');el.className='guided-result';const h=document.createElement('strong');h.textContent=title;const p=document.createElement('p');p.textContent=body;el.append(h,p);return el;}
 function renderCandidates(items){
  results.replaceChildren();
@@ -1016,7 +1023,7 @@ async function scan(){
   // Limit concurrency to reduce bursts against the public market-data endpoint.
   for(let offset=0;offset<symbols.length;offset+=2){
    const batch=await Promise.allSettled(symbols.slice(offset,offset+2).map(async symbol=>{
-    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}));
+    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot'}));
     const price=Number(d.price);
     if(!Number.isFinite(price)||price<=0)throw Error('Resposta sem preço válido.');
     return {symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,sma20:Number.isFinite(Number(d.indicators?.sma20))?Number(d.indicators.sma20):null,sma50:Number.isFinite(Number(d.indicators?.sma50))?Number(d.indicators.sma50):null};
@@ -1054,7 +1061,7 @@ function timeframeScore(d){
 async function bestTimeframe(symbol){
  const intervals=['15m','1h','4h','1d'];
  status.textContent='Comparando '+intervals.join(', ')+' com dados públicos. Isso mede aderência técnica preliminar, não identifica um timeframe universalmente melhor.';
- const settled=await Promise.allSettled(intervals.map(async interval=>({interval,data:await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100'}))})));
+ const settled=await Promise.allSettled(intervals.map(async interval=>({interval,data:await get('/api/market/analysis?'+marketSourceParams(symbol,interval))})));
  const valid=settled.filter(x=>x.status==='fulfilled').map(x=>x.value).sort((a,b)=>timeframeScore(b.data)-timeframeScore(a.data));
  if(!valid.length)throw Error('Não foi possível comparar timeframes com dados válidos.');
  const best=valid[0];$('guidedInterval').value=best.interval;
@@ -1065,14 +1072,14 @@ async function bestTimeframe(symbol){
 async function review(){
  if($('guidedAssetMode').value==='scan'){status.textContent='Selecione um ativo nos resultados do radar antes de executar os sete agentes.';return;}
  const symbol=$('guidedSymbol').value.trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent='Informe um símbolo válido, como BTCUSDT.';return;}
- if($('guidedPlatform').value!=='binance'){status.textContent='A fonte selecionada será consultada diretamente. Para MT5 ou CSV, confirme que há candles recentes importados/recebidos para o símbolo e timeframe.';return;}
+ if(!/^[A-Z0-9._-]{3,32}$/.test(symbol)){status.textContent='Informe um símbolo válido da plataforma selecionada.';return;}
+ 
  $('guidedRunReview').disabled=true;results.replaceChildren();
  try{
   let interval=$('guidedInterval').value;
   if(interval==='best')interval=await bestTimeframe(symbol);
   status.textContent='Gerente-Geral coordenando os seis especialistas e consolidando o relatório...';
-  const data=await post('/api/market/agents?'+new URLSearchParams({symbol,interval,limit:'100'}),{});
+  const data=await post('/api/market/agents?'+marketSourceParams(symbol,interval),{});
   const plan=data.trade_plan||{};
   const summary=plan.status==='proposta'
    ? 'PROPOSTA ANALÍTICA — '+String(plan.direction||'').toUpperCase()+' • Entrada '+plan.entry+' • Stop '+plan.stop_loss+' • Alvo '+plan.take_profit+' • R:R '+plan.risk_reward+'. Ainda não foi aprovada nem aberta como paper trade.'
@@ -1111,6 +1118,33 @@ async function review(){
  }catch(e){status.textContent='Análise não concluída: '+e.message;}
  finally{$('guidedRunReview').disabled=false;}
 }
+$('guidedPlatform').addEventListener('change',()=>{
+ const platform=$('guidedPlatform').value;
+ const isBinance=platform==='binance';
+ $('guidedCsvVenueWrap').classList.toggle('hidden',platform!=='csv');
+ $('guidedMt5HelpWrap').classList.toggle('hidden',platform!=='mt5');
+ $('guidedAssetMode').value='single';
+ $('guidedAssetMode').querySelector('option[value="scan"]').disabled=!isBinance;
+ $('guidedScan').disabled=!isBinance;
+ $('guidedSymbolLabel').textContent=isBinance?'Símbolo Binance Spot':'Símbolo da plataforma';
+ $('guidedSymbol').placeholder=isBinance?'Ex.: BTCUSDT':platform==='mt5'?'Ex.: EURUSD ou XAUUSD':'Ex.: EURUSD-OTC ou EURUSD';
+ $('guidedSymbol').value=isBinance?'BTCUSDT':'';
+ $('guidedInterval').querySelector('option[value="best"]').disabled=!isBinance;
+ if(!isBinance&&$('guidedInterval').value==='best')$('guidedInterval').value='1h';
+ $('guidedObjective').querySelector('option[value="simulation"]').disabled=!isBinance;
+ if(platform==='csv')$('manualCsvVenue').value=$('guidedCsvVenue').value;
+ status.textContent=isBinance?'Binance Spot: análise multiagente e paper trading Spot conforme os gates.':platform==='mt5'?'MT5: análise informativa com snapshot local recente; propostas e paper trading ficam bloqueados nesta fase.':'CSV: análise informativa dos candles importados da origem selecionada; sem proposta de operação.';
+ guidedCandidateSelected=false;
+});
+$('guidedCsvVenue').addEventListener('change',()=>{$('manualCsvVenue').value=$('guidedCsvVenue').value;});
+$('guidedOpenCsvImporter').addEventListener('click',()=>{
+ document.querySelector('[data-page="market"]')?.click();
+ window.setTimeout(()=>$('manualCsvPanel').scrollIntoView({behavior:'smooth',block:'start'}),40);
+});
+$('guidedOpenMt5Panel').addEventListener('click',()=>{
+ document.querySelector('[data-page="market"]')?.click();
+ window.setTimeout(()=>$('mt5BridgePanel').scrollIntoView({behavior:'smooth',block:'start'}),40);
+});
 $('guidedAssetMode').addEventListener('change',()=>{$('guidedSymbolWrap').classList.toggle('hidden',$('guidedAssetMode').value==='scan');guidedCandidateSelected=false;status.textContent=$('guidedAssetMode').value==='scan'?'Execute o radar para encontrar e selecionar um ativo.':'Informe o símbolo que deseja analisar.';});
 $('guidedBack').addEventListener('click',()=>{if(guidedStep>0){guidedStep--;renderGuidedStep();}});
 $('guidedNext').addEventListener('click',nextGuidedStep);
