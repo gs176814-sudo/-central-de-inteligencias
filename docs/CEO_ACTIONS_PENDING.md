@@ -16,7 +16,7 @@
 
 ## Engenharia em andamento
 
-- [ ] **PR #117 — seleção explícita de fonte:** revisar implementação, cobertura de testes e CI; só depois decidir merge. A proposta cobre Binance Spot, MT5 e CSV por origem, evita fallback silencioso e mantém proposta/paper trading bloqueados fora do fluxo Binance Spot.
+- [ ] **PR #117 — seleção explícita de fonte:** diff cobre 8 arquivos e foi revisado estaticamente. Check unit-tests anterior passou no run 52630727198 no head 733b0ca, mas a branch está 18 commits atrás e 25 à frente do main (merge-base 82bece598f5a44ddf9533032d5b85c60227b0b64). Atualizar/rebasear e revisar novamente antes de decidir merge. Propostas/paper trading seguem bloqueados fora do fluxo Binance Spot.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
 - [x] Corrigir o aviso de configuração da conta privada Binance: a interface deixou de instruir criar chave antes de confirmar elegibilidade; backend e UI agora orientam consultar o suporte oficial e não contornar HTTP 451. Commits 579eb924 e 6eee2d04. A publicação e validação funcional ficam pendentes.
 - [ ] Reconciliar README, matriz de integrações e demais documentos com o código e o deploy atuais.
