@@ -24,7 +24,7 @@ def account_connection_status() -> dict[str, Any]:
                            and os.getenv("BINANCE_API_SECRET", "").strip()),
         "mode": "read_only",
         "exchange": "Binance Spot",
-        "note": "Configure uma chave com permissão somente de leitura; não habilite trade ou saque.",
+        "note": "A leitura privada depende da elegibilidade da conta e região. Confirme com o suporte oficial antes de criar ou inserir credenciais; não contorne bloqueios.",
     }
 
 
