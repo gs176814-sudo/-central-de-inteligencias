@@ -967,8 +967,22 @@ async function loadProposalDashboard(){
   if(!items.length){node.append(card('Sem propostas','As propostas aprovadas, rejeitadas, pendentes ou invalidadas aparecerão aqui.'));return;}
   items.forEach(p=>{
    const plan=p.trade_plan||{};
-   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\nPreço de referência: '+(p.reference_price??'—')+' • Preço na aprovação: '+(p.price_at_approval??'—')+' • Desvio: '+(p.price_drift_pct??'—')+'%\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\n'+(p.decision_reason||'')
+   const body='Direção: '+(plan.direction||'—')+' • Entrada: '+(plan.entry??'—')+' • Stop: '+(plan.stop_loss??'—')+' • Alvo: '+(plan.take_profit??'—')+' • R:R: '+(plan.risk_reward??'—')+'\nFonte: '+(p.market_data_source||'—')+' • Timeframe: '+(p.interval||'—')+'\nPreço de referência: '+(p.reference_price??'—')+' • Preço na aprovação: '+(p.price_at_approval??'—')+' • Desvio: '+(p.price_drift_pct??'—')+'%\nCriada: '+(p.created_at||'—')+' • Expira: '+(p.expires_at||'—')+'\n'+(p.decision_reason||'');
    const el=card((p.symbol||'Ativo')+' • '+(p.status||'sem estado'),body);node.append(el);
+   if(p.status==='approved_pending_simulation_sizing'){
+    const button=document.createElement('button');button.type='button';button.className='primary';button.textContent='Dimensionar e abrir paper trade desta proposta';
+    button.addEventListener('click',async()=>{
+     const read=id=>{const value=document.getElementById(id)?.value;if(value==null||String(value).trim()==='')throw Error('Preencha todos os parâmetros de risco no painel de Paper Trading.');const number=Number(value);if(!Number.isFinite(number))throw Error('Parâmetro de risco inválido: '+id);return number;};
+     button.disabled=true;button.textContent='Revalidando preço e calculando risco...';
+     try{
+      const payload={payload_hash:p.payload_hash,equity:read('riskEquity'),risk_pct:read('riskPct'),fee_bps:read('paperFee'),slippage_bps:read('paperSlip'),current_exposure:read('riskExposure'),max_exposure_pct:read('riskMaxExposure'),daily_loss_used:read('riskDailyLoss'),max_daily_loss_pct:read('riskMaxDailyLoss')};
+      const result=await post('/api/market/proposals/'+encodeURIComponent(p.id)+'/paper-trade',payload);
+      node.append(card('Paper trade criado',result.trade.symbol+' • Quantidade: '+result.trade.quantity+' • Entrada: '+result.trade.entry_price+' • Stop: '+result.trade.stop_price+' • Alvo: '+result.trade.target_price+'\nVinculado à proposta '+result.proposal_id+' e hash aprovado. Nenhuma ordem real foi enviada.'));
+      await loadProposalDashboard();
+     }catch(e){button.disabled=false;button.textContent='Dimensionar e abrir paper trade desta proposta';node.append(card('Simulação não criada',e.message));}
+    });
+    el.append(button);
+   }
   });
  }catch(e){$('guidedProposalItems').replaceChildren(card('Painel indisponível',e.message));}
 }
