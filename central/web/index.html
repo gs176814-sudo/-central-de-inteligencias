@@ -29,6 +29,41 @@
 .guided-candidate button{padding:7px 10px}
 @media(max-width:560px){.guided-grid{grid-template-columns:1fr}.guided-workflow-head{flex-direction:column}}
 </style>
+
+<style id="central-appearance-themes">
+:root{--surface:#121d2e;--surface-raised:#18263a;--surface-soft:#101b2b;--input-bg:#0c1727;--accent-strong:#245c91;--accent-soft:#1d3550;--notice-bg:#302817;--notice-border:#665532;--notice-text:#f5d995;--success-bg:#112b26;--success-border:#28654f;--danger-border:#79434a;--body-glow:#182b43}
+:root[data-theme="light"]{color-scheme:light;--bg:#f3f6fb;--panel:#ffffff;--panel2:#edf2f8;--line:#d8e0eb;--text:#1d2939;--muted:#66758a;--surface:#ffffff;--surface-raised:#f1f5fa;--surface-soft:#f8fafc;--input-bg:#ffffff;--accent-strong:#1769aa;--accent-soft:#e5f1fb;--notice-bg:#fff7e6;--notice-border:#e7c979;--notice-text:#76520b;--success-bg:#eaf8f0;--success-border:#8ac8a5;--danger-border:#d89a9a;--body-glow:#e6eff9;--green:#157347;--yellow:#8a5b00;--red:#b42318}
+:root[data-accent="blue"]{--accent:#3989d6;--accent-strong:#245c91;--accent-soft:#1d3550}
+:root[data-accent="violet"]{--accent:#a78bfa;--accent-strong:#6941c6;--accent-soft:#38275f}
+:root[data-accent="teal"]{--accent:#2cb6a3;--accent-strong:#087f73;--accent-soft:#174a48}
+:root[data-accent="amber"]{--accent:#e5a93d;--accent-strong:#9a6410;--accent-soft:#59401d}
+:root[data-theme="light"][data-accent="blue"]{--accent:#1769aa;--accent-strong:#1769aa;--accent-soft:#e5f1fb}
+:root[data-theme="light"][data-accent="violet"]{--accent:#7045c4;--accent-strong:#7045c4;--accent-soft:#f0eaff}
+:root[data-theme="light"][data-accent="teal"]{--accent:#087f73;--accent-strong:#087f73;--accent-soft:#e4f7f4}
+:root[data-theme="light"][data-accent="amber"]{--accent:#9a6410;--accent-strong:#9a6410;--accent-soft:#fff3d9}
+body{background:radial-gradient(ellipse at top left,var(--body-glow) 0,transparent 42%),var(--bg)}
+.nav,.panel,.metric{background:var(--panel)}
+.item,.market-value,.market-levels>div,.guided-result{background:var(--surface-soft)}
+.market-rationale{background:var(--surface-soft)}
+input,select,textarea{background:var(--input-bg)}
+.manager-chat-messages{background:var(--surface-soft)}
+.manager-chat-message.user{background:var(--accent-soft);border-color:var(--accent)}
+.manager-chat-message.assistant{background:var(--surface-raised)}
+.guided-workflow{background:linear-gradient(145deg,var(--surface-raised),var(--surface-soft))}
+button.primary{background:var(--accent-strong);border-color:var(--accent);color:#fff}button.danger{color:var(--red)}.tag.green{color:var(--green)}.tag.yellow{color:var(--yellow)}.tag.red{color:var(--red)}
+.nav button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
+.status{border-color:var(--notice-border);background:var(--notice-bg);color:var(--notice-text)}
+.notice{border-color:var(--notice-border);background:var(--notice-bg);color:var(--notice-text)}
+.good{border-color:var(--success-border);background:var(--success-bg);color:var(--text)}
+.tag.green{border-color:var(--success-border)}
+.tag.yellow{border-color:var(--notice-border)}
+.tag.red{border-color:var(--danger-border)}
+.appearance-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.appearance-swatch{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1px solid #0002}
+.appearance-help{margin-top:10px;color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:560px){.appearance-options{grid-template-columns:1fr}}
+</style>
+
 </head>
 <body>
 <div class="shell">
@@ -45,7 +80,7 @@
 <button data-page="approvals">✓ Aprovações</button>
 <button data-page="memory">▧ Memória</button>
 <button data-page="projects">▧ Projetos</button>
-<button data-page="settings">⚙ Dados e limites</button>
+<button data-page="settings">⚙ Configurações</button>
 </nav>
 <main>
 <section id="market" class="page"><div class="heading"><div><h2>Inteligência de mercado</h2><p>Leitura técnica descritiva da Binance Spot. Somente consulta; nenhuma ordem é enviada.</p></div></div><div class="notice">Conecte o banco/token pelo botão no topo para habilitar a consulta autenticada. A análise não considera notícias ou macroeconomia e não é recomendação de investimento.</div><div class="panel"><h3>Consultar mercado</h3><form id="marketForm" class="form-grid"><div><label for="marketSymbol">Ativo</label><input id="marketSymbol" name="symbol" value="BTCUSDT" maxlength="32" required></div><div><label for="marketInterval">Período do candle</label><select id="marketInterval" name="interval"><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>4h</option><option>1d</option><option>1w</option></select></div><div class="full row"><button class="primary" id="marketSubmit" type="submit">Analisar ativo</button><span class="muted small" id="marketStatus">Aguardando conexão com o backend.</span></div></form></div><div id="marketResult" class="panel"><div class="empty">Escolha um ativo e solicite a análise para carregar dados públicos.</div></div>
@@ -101,7 +136,7 @@
 </section>
 <section id="overview" class="page"><div class="heading"><div><h2>Painel executivo</h2><p>Visão do trabalho registrado nesta instalação do navegador.</p></div><button class="primary" data-open="taskModal">+ Nova tarefa</button></div>
 <div class="metrics"><div class="metric"><span>Tarefas registradas</span><strong id="mTasks">0</strong></div><div class="metric"><span>Em andamento</span><strong id="mActive">0</strong></div><div class="metric"><span>Aguardando aprovação</span><strong id="mApprovals">0</strong></div><div class="metric"><span>Agentes cadastrados</span><strong id="mAgents">0</strong></div></div>
-<div class="notice">Sem conectar o banco, os dados ficam neste navegador. Ao conectar, tarefas, agentes, projetos, aprovações e memória são sincronizados com o banco persistente. Os sete papéis podem usar provedores de IA independentes (Groq, Gemini, SambaNova, Cloudflare e OpenRouter), conforme as credenciais gratuitas configuradas no servidor. Corretoras ainda não estão conectadas.</div>
+<div class="notice">Sem conectar o banco, os dados ficam neste navegador. Ao conectar, tarefas, agentes, projetos, aprovações e memória são sincronizados com o banco persistente. Os sete papéis podem usar provedores de IA independentes (Groq, Gemini, SambaNova, Cloudflare e OpenRouter), conforme as credenciais gratuitas configuradas no servidor. Há fontes públicas Binance Spot e painéis de contexto Futures/Options/Margin; MT5 depende da ponte local e IQ Option/Quotex usam CSV manual. Cada integração tem capacidades e limites próprios.</div>
 <div class="cols"><div class="panel"><h3>Atividade recente</h3><div id="recentList" class="list"></div></div><div class="panel"><h3>Agentes e conexão</h3><div id="agentSummary" class="list"></div></div></div></section>
 <section id="operations" class="page">
  <div class="heading"><div><h2>Operações e aprovações</h2><p>Propostas persistentes, decisões do CEO e carteira exclusivamente simulada.</p></div></div>
@@ -120,7 +155,35 @@
 <section id="approvals" class="page"><div class="heading"><div><h2>Central de aprovações</h2><p>Registro local de decisões do CEO; não autoriza nem executa ações externas.</p></div><button class="primary" data-open="approvalModal">+ Registrar solicitação</button></div><div class="notice">Aprovações registradas aqui são apenas controle local. Não devem ser usadas como autorização de ordens financeiras ou comandos externos.</div><div id="approvalList" class="list"></div></section>
 <section id="memory" class="page"><div class="heading"><div><h2>Memória institucional</h2><p>Notas e decisões persistidas neste navegador.</p></div><button class="primary" data-open="memoryModal">+ Nova nota</button></div><div id="memoryList" class="list"></div></section>
 <section id="projects" class="page"><div class="heading"><div><h2>Projetos</h2><p>Organize frentes de trabalho e seus objetivos.</p></div><button class="primary" data-open="projectModal">+ Novo projeto</button></div><div id="projectList" class="list"></div></section>
-<section id="settings" class="page"><div class="heading"><div><h2>Dados, segurança e limites</h2><p>Transparência sobre o que esta versão faz e não faz.</p></div></div><div class="panel"><h3>Persistência e privacidade</h3><p class="muted small">Sem conexão, os dados ficam no navegador. Com conexão, os registros principais são sincronizados com o banco. O token não é salvo no navegador: o servidor cria uma sessão temporária em cookie HTTPS, HttpOnly e SameSite, válida por até 12 horas. Divergências entre aparelho e banco pausam a sincronização para evitar sobrescrita.</p><div class="row"><button id="exportBtn2">Exportar cópia JSON</button><button class="danger" id="clearBtn">Apagar dados locais</button></div></div><div class="panel"><h3>Integrações</h3><table class="table"><thead><tr><th>Componente</th><th>Estado</th><th>Observação</th></tr></thead><tbody><tr><td>Chat do Gerente-Geral</td><td><span class="tag yellow">API do provedor</span></td><td>Conversa persistente com o modelo configurado no servidor; não utiliza automaticamente a assinatura ChatGPT.</td></tr><tr><td>Gemini</td><td><span class="tag red">Não conectado</span></td><td>Sem chave/API configurada.</td></tr><tr><td>Claude</td><td><span class="tag red">Não conectado</span></td><td>Sem chave/API configurada.</td></tr><tr><td>Corretoras e plataformas</td><td><span class="tag red">Desativado</span></td><td>Nenhuma ordem ou operação é enviada.</td></tr><tr><td>Memória compartilhada</td><td><span class="tag yellow">Banco ao conectar</span></td><td>Persistência compartilhada protegida por token de operador.</td></tr></tbody></table></div><div class="panel"><h3>Sobre a versão</h3><p class="muted small">Painel web com backend persistente e token compartilhado. O token não autentica o CEO por identidade individual; é uma proteção provisória de operador único. Ainda não há login individual, APIs de IA, corretoras ou execução financeira.</p><p class="small">Versão 0.1.0 • Orçamento de execução: R$ 0,00 • Execução externa: bloqueada</p></div></section>
+<section id="settings" class="page">
+<div class="heading"><div><h2>Configurações</h2><p>Aparência, persistência, integrações e limites reais da Central.</p></div></div>
+<div class="panel">
+<h3>Aparência da Central</h3>
+<p class="muted small">As preferências abaixo são salvas neste navegador e não alteram dados de mercado, memória institucional ou configurações do servidor.</p>
+<div class="appearance-options">
+<div><label for="appearanceTheme">Tema</label><select id="appearanceTheme"><option value="dark">Escuro</option><option value="light">Claro</option></select></div>
+<div><label for="appearanceAccent">Cor de destaque</label><select id="appearanceAccent"><option value="blue">Azul</option><option value="violet">Violeta</option><option value="teal">Verde-azulado</option><option value="amber">Âmbar</option></select></div>
+</div>
+<p class="appearance-help" id="appearanceStatus" role="status" aria-live="polite">Aparência aplicada somente a este navegador.</p>
+</div>
+<div class="panel"><h3>Persistência e privacidade</h3><p class="muted small">Sem conexão, os dados ficam no navegador. Com conexão, os registros principais são sincronizados com o banco. A sessão autenticada usa cookie HTTPS, HttpOnly e SameSite, renovado conforme a atividade. Divergências entre aparelho e banco pausam a sincronização para evitar sobrescrita.</p><div class="row"><button id="exportBtn2">Exportar cópia JSON</button><button class="danger" id="clearBtn">Apagar dados locais</button></div></div>
+<div class="panel"><h3>Provedores de IA</h3><table class="table"><thead><tr><th>Provedor</th><th>Capacidade</th><th>Observação</th></tr></thead><tbody>
+<tr><td>Groq</td><td><span class="tag yellow">Roteamento suportado</span></td><td>Disponibilidade depende da configuração, cota e saúde do provedor.</td></tr>
+<tr><td>Gemini</td><td><span class="tag yellow">Roteamento suportado</span></td><td>Usado em papéis definidos na política; disponibilidade depende da configuração e cota.</td></tr>
+<tr><td>SambaNova / OpenRouter</td><td><span class="tag yellow">Fallback configurável</span></td><td>Uso depende das credenciais gratuitas e da política de fallback configurada no servidor.</td></tr>
+<tr><td>Cloudflare Workers AI</td><td><span class="tag">Opção documentada</span></td><td>Não presumir que esteja ativo em cada papel sem teste de conexão.</td></tr>
+</tbody></table></div>
+<div class="panel"><h3>Corretoras e fontes de mercado</h3><table class="table"><thead><tr><th>Plataforma</th><th>Capacidade atual</th><th>Limite</th></tr></thead><tbody>
+<tr><td>Binance Spot</td><td><span class="tag green">Dados públicos + paper trading</span></td><td>Conta privada pode estar indisponível (HTTP 451); paper trading é separado da corretora.</td></tr>
+<tr><td>Binance Futures</td><td><span class="tag yellow">Contexto público</span></td><td>Dados de mercado read-only; fluxo guiado e simulação específica ainda pendentes.</td></tr>
+<tr><td>Binance Options</td><td><span class="tag yellow">Cadeia pública</span></td><td>Dados de cadeia/Greeks; payoff e simulação específicos pendentes.</td></tr>
+<tr><td>Binance Margin</td><td><span class="tag yellow">Consulta condicional</span></td><td>Leitura limitada; exige permissão MARKET_DATA quando aplicável.</td></tr>
+<tr><td>MetaTrader 5</td><td><span class="tag yellow">Ponte local read-only</span></td><td>Depende de terminal Windows conectado e configuração local do bridge.</td></tr>
+<tr><td>IQ Option / Quotex</td><td><span class="tag yellow">CSV manual</span></td><td>Sem API oficial varejista confirmada; sem automação de sessão ou ordens.</td></tr>
+<tr><td>Outras corretoras</td><td><span class="tag">Não avaliadas</span></td><td>Adicionar somente após validar API oficial, custo, permissões e cobertura.</td></tr>
+</tbody></table></div>
+<div class="panel"><h3>Limites operacionais e segurança</h3><p class="muted small">Nenhuma ordem ou operação é enviada para corretoras. A sessão de operador não autentica o CEO por identidade individual; ela protege o acesso ao painel. A Central oferece análise e paper trading conforme os módulos habilitados. A presença de uma corretora nesta tabela não significa integração completa nem acesso à conta. Cada mercado precisa passar por validação de dados, risco e testes antes de entrar no fluxo guiado.</p><p class="small">Orçamento de execução: R$ 0,00 • Execução externa: bloqueada • Paper trading: simulado</p></div>
+</section>
 </main></div><footer>Central de Inteligências • Controle do CEO • Nenhuma ação externa é executada por esta interface.</footer></div>
 <div class="modal" id="taskModal"><div class="dialog"><h3>Nova tarefa</h3><form id="taskForm"><label>Título</label><input name="title" required maxlength="120"><label>Objetivo / contexto</label><textarea name="description" required></textarea><div class="form-grid"><div><label>Projeto</label><select name="project"></select></div><div><label>Responsável</label><select name="agent"></select></div></div><label>Prioridade</label><select name="priority"><option>Normal</option><option>Alta</option><option>Crítica</option><option>Baixa</option></select><div class="dialog-actions"><button type="button" data-close>Cancelar</button><button class="primary">Salvar tarefa</button></div></form></div></div>
 <div class="modal" id="agentModal"><div class="dialog"><h3>Cadastrar agente</h3><form id="agentForm"><label>Nome do agente/modelo</label><input name="name" required placeholder="Ex.: Gemini"><label>Especialidade</label><input name="role" required placeholder="Pesquisa, revisão, análise..."><label>Modo de participação</label><select name="mode"><option value="manual">Manual / assistido</option><option value="api">API (não conectada)</option></select><div class="dialog-actions"><button type="button" data-close>Cancelar</button><button class="primary">Cadastrar</button></div></form></div></div>
@@ -1015,6 +1078,42 @@ async function loadProposalDashboard(){
 }
 window.addEventListener('central-session-ready',loadProposalDashboard);
 if(token())loadProposalDashboard();
+})();
+</script>
+
+<script id="central-appearance-controller">
+(()=>{'use strict';
+const STORAGE_KEY='central-inteligencias-appearance-v1';
+const root=document.documentElement;
+const themeSelect=document.getElementById('appearanceTheme');
+const accentSelect=document.getElementById('appearanceAccent');
+const status=document.getElementById('appearanceStatus');
+const allowedThemes=new Set(['dark','light']);
+const allowedAccents=new Set(['blue','violet','teal','amber']);
+const defaults={theme:'dark',accent:'blue'};
+function readPreferences(){
+ try{
+  const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+  return {theme:allowedThemes.has(value.theme)?value.theme:defaults.theme,accent:allowedAccents.has(value.accent)?value.accent:defaults.accent};
+ }catch(_){return {...defaults};}
+}
+function applyPreferences(preferences,save){
+ const next={theme:allowedThemes.has(preferences.theme)?preferences.theme:defaults.theme,accent:allowedAccents.has(preferences.accent)?preferences.accent:defaults.accent};
+ root.dataset.theme=next.theme;
+ root.dataset.accent=next.accent;
+ if(themeSelect)themeSelect.value=next.theme;
+ if(accentSelect)accentSelect.value=next.accent;
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.content=next.theme==='light'?'#f3f6fb':'#101827';
+ if(save){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));}catch(_){}
+ }
+ if(status)status.textContent='Tema '+(next.theme==='light'?'claro':'escuro')+' • destaque '+({blue:'azul',violet:'violeta',teal:'verde-azulado',amber:'âmbar'}[next.accent])+' • salvo neste navegador.';
+}
+applyPreferences(readPreferences(),false);
+themeSelect?.addEventListener('change',()=>applyPreferences({...readPreferences(),theme:themeSelect.value},true));
+accentSelect?.addEventListener('change',()=>applyPreferences({...readPreferences(),accent:accentSelect.value},true));
+window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY)applyPreferences(readPreferences(),false);});
 })();
 </script>
 </body></html>

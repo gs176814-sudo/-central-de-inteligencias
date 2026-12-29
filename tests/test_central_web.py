@@ -102,5 +102,23 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("vela que já estava em formação", self.html)
 
 
+    def test_appearance_preferences_support_light_dark_and_accent_palettes(self):
+        self.assertIn('id="appearanceTheme"', self.html)
+        self.assertIn('id="appearanceAccent"', self.html)
+        self.assertIn('data-theme="light"', self.html)
+        self.assertIn('data-accent="violet"', self.html)
+        self.assertIn("central-inteligencias-appearance-v1", self.html)
+        self.assertIn("localStorage.setItem(STORAGE_KEY", self.html)
+        self.assertIn("applyPreferences(readPreferences(),false)", self.html)
+
+    def test_integration_status_copy_matches_real_capabilities(self):
+        self.assertIn("Dados públicos + paper trading", self.html)
+        self.assertIn("Ponte local read-only", self.html)
+        self.assertIn("CSV manual", self.html)
+        self.assertIn("Nenhuma ordem ou operação é enviada", self.html)
+        self.assertNotIn("Corretoras ainda não estão conectadas.", self.html)
+        self.assertNotIn("Ainda não há login individual, APIs de IA, corretoras ou execução financeira.", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
