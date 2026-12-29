@@ -836,7 +836,7 @@ class MarketApiRouteTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertNotIn("proposal_record", response.json())
-        self.assertEqual(configured_store().list_trade_proposals(), [])
+        self.assertEqual(configured_store().list_trade_proposals(limit=10), [])
         self.assertEqual(len(configured_store().list_market_forecasts(limit=10)), 1)
 
 
