@@ -1,4 +1,6 @@
 import os
+import hashlib
+import json
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -94,6 +96,101 @@ class MarketApiRouteTests(unittest.TestCase):
         self.client.close()
         self.env.stop()
         self.temp.cleanup()
+
+    def test_approved_proposal_endpoint_creates_linked_paper_trade_once(self):
+        from datetime import timedelta
+        store = configured_store()
+        now = datetime.now(timezone.utc)
+        immutable = {
+            "symbol": "BTCUSDT", "interval": "1h",
+            "market_data_source": "Binance Spot",
+            "source": "Binance public market-data API",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": now.isoformat(),
+            "reference_price": 100.0,
+            "trade_plan": {
+                "direction": "long", "entry": 100.0,
+                "stop_loss": 95.0, "take_profit": 110.0,
+                "invalidation": "Perda do suporte confirmado.",
+            },
+        }
+        digest = hashlib.sha256(json.dumps(
+            immutable, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")).hexdigest()
+        proposal = store.create_trade_proposal({
+            "kind": "trade_proposal", **immutable, "payload_hash": digest,
+            "manager_report": "Tese sintética suficientemente longa para o teste.",
+            "status": "pending", "expires_at": (now + timedelta(minutes=8)).isoformat(),
+        })
+        store.decide_trade_proposal(proposal["id"], {
+            "status": "approved_pending_simulation_sizing",
+            "decided_by": "CEO", "decided_at": now.isoformat(),
+            "price_at_approval": 100.0,
+        })
+        payload = {
+            "payload_hash": digest, "equity": 1000, "risk_pct": 1,
+            "fee_bps": 10, "slippage_bps": 5, "current_exposure": 0,
+            "max_exposure_pct": 100, "daily_loss_used": 0,
+            "max_daily_loss_pct": 5,
+        }
+        with (
+            patch("central.server.fetch_order_book", return_value={}),
+            patch("central.server.analyze_order_book", return_value={
+                "observed_at": now.isoformat(), "mid_price": 100.0,
+            }),
+            patch("central.server.calculate_long_spot_size", return_value={"quantity": 1.0}),
+        ):
+            response = self.client.post(
+                f"/api/market/proposals/{proposal['id']}/paper-trade",
+                json=payload, headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        self.assertEqual(body["execution"], "paper_only")
+        self.assertEqual(body["trade"]["origin"], "approved_proposal")
+        self.assertEqual(body["trade"]["proposal_id"], proposal["id"])
+        self.assertEqual(store.get_trade_proposal(proposal["id"])["status"], "consumed_simulation")
+        self.assertEqual(len(store.list_paper_trades()), 1)
+        duplicate = self.client.post(
+            f"/api/market/proposals/{proposal['id']}/paper-trade",
+            json=payload, headers=self.headers,
+        )
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(len(store.list_paper_trades()), 1)
+
+    def test_approved_proposal_endpoint_rejects_modified_hash(self):
+        from datetime import timedelta
+        store = configured_store()
+        now = datetime.now(timezone.utc)
+        immutable = {
+            "symbol": "BTCUSDT", "interval": "1h",
+            "market_data_source": "Binance Spot",
+            "source": "Binance public market-data API",
+            "observed_at": now.isoformat(), "last_candle_close_time": now.isoformat(),
+            "reference_price": 100.0,
+            "trade_plan": {"direction": "long", "entry": 100.0, "stop_loss": 95.0, "take_profit": 110.0},
+        }
+        digest = hashlib.sha256(json.dumps(
+            immutable, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")).hexdigest()
+        proposal = store.create_trade_proposal({
+            "kind": "trade_proposal", **immutable, "payload_hash": digest,
+            "status": "pending", "expires_at": (now + timedelta(minutes=8)).isoformat(),
+        })
+        store.decide_trade_proposal(proposal["id"], {
+            "status": "approved_pending_simulation_sizing",
+            "decided_by": "CEO", "decided_at": now.isoformat(), "price_at_approval": 100.0,
+        })
+        response = self.client.post(
+            f"/api/market/proposals/{proposal['id']}/paper-trade",
+            json={"payload_hash": "0" * 64, "equity": 1000, "risk_pct": 1,
+                  "fee_bps": 10, "slippage_bps": 5, "current_exposure": 0,
+                  "max_exposure_pct": 100, "daily_loss_used": 0, "max_daily_loss_pct": 5},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(store.list_paper_trades(), [])
+        self.assertEqual(store.get_trade_proposal(proposal["id"])["status"], "approved_pending_simulation_sizing")
 
     def test_manual_csv_import_and_market_analysis_fallback(self):
         payload = manual_csv_payload()
