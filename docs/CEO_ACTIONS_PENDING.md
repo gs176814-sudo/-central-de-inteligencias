@@ -5,7 +5,7 @@
 
 ## Estado publicado — evidência técnica
 
-- Código funcional mais recente no main: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Render ainda serve deploy anterior da PR #120; AutoDeploy está desligado. A PR #121 também aguarda CI/revisão; não publicar até CI aprovado e revisão concluída.
+- Código funcional no main e no Render: `323991f20ca6928b5694ceb88b86e3b434a96e1a`. Deploy `dep-dcq4683rjlhs73f2kmhg` live; AutoDeploy continua desligado.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
@@ -16,9 +16,9 @@
 
 ## Engenharia em andamento
 
-- [ ] **PR #121 — seleção explícita de fonte:** branch nova criada sobre main atual, 8 arquivos (397 adições/36 remoções), draft e mergeable=true. Preserva mudanças recentes de UI e aviso Binance HTTP 451. CI run 52636926210 enfileirado; aguardar resultado e revisar diff/testes antes de marcar pronta. PR #117 encerrada como obsoleta, sem merge.
+- [x] **PR #122 — seleção explícita de fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. CI PR `52637263281` e pós-merge `52637496215` aprovados. Render deploy `dep-dcq4683rjlhs73f2kmhg` live; `/` e `/health` responderam HTTP 200. PRs #117 e #121 encerradas como branches obsoletas.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
-- [x] Corrigir o aviso de configuração da conta privada Binance: a interface deixou de instruir criar chave antes de confirmar elegibilidade; backend e UI agora orientam consultar o suporte oficial e não contornar HTTP 451. Commits 579eb924 e 6eee2d04. A publicação e validação funcional ficam pendentes.
+- [x] Corrigir o aviso de configuração da conta privada Binance: UI/backend orientam confirmar elegibilidade com suporte oficial antes de qualquer credencial e não contornar HTTP 451. Correção publicada no Render no commit `323991f`.
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 
