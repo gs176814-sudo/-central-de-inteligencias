@@ -30,7 +30,7 @@ Funcionalidades já implementadas no código:
 ## O que ainda não está validado ou implementado
 
 - **Persistência em produção:** conexão PostgreSQL/Neon confirmada em 28/12/2026. O banco contém os registros-base do painel e o diário `public.market_forecasts`. Uma execução real de BTCUSDT/1h foi persistida com os sete papéis concluídos, validação independente aprovada (17 verificações, zero falhas), revisor e síntese liberados. A sincronização do snapshot local do navegador continua sendo uma verificação separada e não deve ser presumida apenas pela existência dos forecasts.
-- A conexão de conta Binance depende de chaves configuradas pelo usuário e de permissões efetivamente somente leitura. O conector não envia ordens.
+- A leitura privada de conta Binance depende de elegibilidade confirmada para conta/região. A interface não orienta criar ou inserir chaves antes dessa confirmação; não contornar HTTP 451. Se futuramente elegível, usar somente leitura e manter trade/saques desativados. O conector não envia ordens.
 - A disponibilidade e a qualidade das fontes externas podem variar; falhas de notícias, macro ou livro de ofertas devem ser tratadas como dados ausentes, não como sinal de mercado.
 - O calendário cobre Copom, FOMC e BLS, não todos os eventos globais; datas futuras do FOMC são provisórias, e as categorias de impacto são heurísticas editoriais da Central, não previsões de volatilidade.
 - O backtest implementado é uma estratégia didática simples, não uma estratégia comprovadamente lucrativa nem uma previsão.
@@ -70,9 +70,7 @@ Variáveis usadas pelo backend:
 - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY e OPENROUTER_API_KEY: opcionais; cada papel usa o provedor definido em `central/ai_providers.py`, com fallback controlado quando aplicável.
 - `CENTRAL_AGENT_PROVIDER_<PAPEL>`: opcional, para sobrescrever o provedor de um papel específico; valores permitidos dependem dos provedores configurados.
 - Variáveis de modelo por provedor: `CENTRAL_GEMINI_MODEL`, `CENTRAL_AI_MODEL` (Groq), `CENTRAL_SAMBANOVA_MODEL` e `CENTRAL_OPENROUTER_MODEL`.
-- BINANCE_API_KEY e BINANCE_API_SECRET: opcionais, somente para consulta de conta Spot.
-
-Para Binance, criar uma chave restrita a leitura. Manter negociação, saques, margem e futuros desabilitados. Nunca enviar segredos pelo chat.
+- BINANCE_API_KEY e BINANCE_API_SECRET: variáveis opcionais, não configurar até o suporte oficial confirmar elegibilidade da conta/região. Se habilitado no futuro, somente leitura; manter negociação e saques desativados. Nunca enviar segredos pelo chat.
 
 ## Desenvolvimento e testes
 
