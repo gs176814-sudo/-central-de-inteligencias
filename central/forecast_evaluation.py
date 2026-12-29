@@ -209,7 +209,31 @@ def apply_forecast_evaluation(
 def evaluate_market_forecast(
     record: dict[str, Any], now: datetime | None = None
 ) -> dict[str, Any]:
-    """Fetch data only when at least one forecast horizon has matured."""
+    """Evaluate only against the same supported source; never proxy MT5/CSV with Binance."""
+    source = str(record.get("source") or "").strip()
+    if source and not source.startswith("Binance Spot"):
+        updated = json.loads(json.dumps(record, ensure_ascii=False))
+        current = _now_utc(now)
+        observed = _parse_aware(_forecast_anchor(updated))
+        evaluation = updated.get("evaluation")
+        if not isinstance(evaluation, dict):
+            evaluation = {}
+        reason = (
+            "Avaliação histórica automática ainda suporta somente Binance Spot. "
+            "Nenhum feed de outra corretora será usado como proxy."
+        )
+        for horizon, seconds in HORIZONS.items():
+            state = evaluation.get(horizon)
+            if not isinstance(state, dict) or state.get("status", "pending") == "pending":
+                evaluation[horizon] = {
+                    "status": "unavailable", "reason": reason,
+                    "target_at": (observed + timedelta(seconds=seconds)).isoformat(),
+                    "evaluated_at": current.isoformat(),
+                }
+        updated["evaluation"] = evaluation
+        updated["evaluation_status"] = "unavailable"
+        updated["evaluation_last_checked_at"] = current.isoformat()
+        return updated
     matured = matured_pending_horizons(record, now)
     if not matured:
         return record
