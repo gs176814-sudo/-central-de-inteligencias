@@ -10,7 +10,7 @@
 ## Estado de referência
 
 - Main: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120).
-- PRs #115, #116, #118 e #120 integradas; PR #117 e PR #111 permanecem abertas e não fazem parte do main.
+- PRs #115, #116, #118 e #120 integradas; PR #117 permanece aberta e não faz parte do main. PR #111 foi fechada como redundante após confirmar que o main já contém a expectativa newest-first.
 - CI do PR #120: run 52631472764, sucesso, 357 testes.
 - Render: deploy dep-dcq3k9h42hec73ad2djg, status live; logs confirmaram GET / e GET /health com HTTP 200.
 - Isso comprova integração, CI e saúde básica do serviço. Não comprova validação visual/E2E pelo CEO.
