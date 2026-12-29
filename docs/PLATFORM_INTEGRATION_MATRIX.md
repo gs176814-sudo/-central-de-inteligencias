@@ -1,6 +1,6 @@
 # Matriz de integração de plataformas
 
-**Revisão:** 28/12/2026  
+**Revisão:** 29/12/2026  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
@@ -14,7 +14,7 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 | Binance Options — cadeia, mark price, IV e Greeks | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; não calcula payoff nem envia ordens |
 | Binance Cross Margin — elegibilidade do par e price index | Implementado em modo somente leitura, dependente de API key | Consulta MARKET_DATA com API key no header; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
 | Binance Spot — conta privada | Bloqueado por HTTP 451 | Não contornar; confirmar elegibilidade com suporte oficial |
-| MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local; análise multiagente usa snapshots recentes e avaliação histórica usa candles MT5 |
+| MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local. A análise pode usar snapshot recente no fallback legado do backend; seleção explícita e unificada no fluxo guiado está proposta na PR #117, ainda aberta. Avaliação histórica não deve ser presumida como validada para MT5 |
 | IQ Option | Importação manual CSV implementada; API pública oficial não localizada | Candles exportados pelo usuário; sem senha, sessão, scraping ou automação de conta |
 | Quotex | Importação manual CSV implementada; sem API pública oficial localizada; contrato aponta servidor da plataforma como referência de cotações | Somente CSV obtido pelo CEO na própria plataforma; sem login, scraping, bot ou execução automática |
 | Outras corretoras/mercados | Não avaliados individualmente | Adicionar somente após passar pelos critérios de aceitação abaixo |
@@ -31,6 +31,13 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 - Não usar proxy, VPN, troca artificial de IP, hospedagem em outra região ou qualquer método para contornar elegibilidade/restrições.
 - Próximo passo permitido: obter confirmação do suporte oficial sobre disponibilidade da API para a conta e jurisdição.
 - A chave permanece somente leitura; não habilitar saques, transferências, empréstimos ou ordens.
+
+## Estado da seleção de fonte no produto
+
+- Na versão main publicada (PR #120), a experiência guiada ainda não deve ser descrita como seleção multi-plataforma concluída.
+- A PR #117, ainda aberta e não integrada, propõe selecionar explicitamente Binance Spot, MT5 ou CSV por origem, sem fallback silencioso, e propagar a origem para análise técnica, revisão multiagente e histórico.
+- A PR #117 mantém propostas e paper trading restritos ao fluxo Binance Spot; MT5 e CSV permanecem análise informativa até existirem sizing, custos, preço de referência e monitoramento específicos.
+- Não considerar a PR #117 concluída antes de revisão, CI aprovado, merge e deploy. Testes manuais do CEO estão adiados.
 
 ## MetaTrader 5
 
