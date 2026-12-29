@@ -44,6 +44,12 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("if(apiToken&&!syncPaused)", self.html)
         self.assertIn("BACKEND AUTENTICADO • SINCRONIZAÇÃO PAUSADA", self.html)
 
+    def test_expired_session_is_detected_and_reconnect_is_requested(self):
+        self.assertIn("window.centralHandleAuthFailure", self.html)
+        self.assertIn("response.status===401", self.html)
+        self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
+        self.assertIn("central-session-expired", self.html)
+
     def test_paper_trading_uses_restored_http_only_session_without_token(self):
         start = self.html.index("const panel=document.getElementById('paperTradingPanel')")
         end = self.html.index("</script>", start)
