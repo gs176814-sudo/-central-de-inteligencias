@@ -112,5 +112,19 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(result, record)
 
 
+    def test_non_binance_forecasts_are_not_evaluated_using_binance_proxy(self):
+        for source in ("MetaTrader5 local bridge", "Manual CSV: Quotex"):
+            with self.subTest(source=source):
+                record = forecast()
+                record["source"] = source
+                now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=25)
+                with patch("central.forecast_evaluation.fetch_evaluation_candles") as fetch:
+                    result = evaluate_market_forecast(record, now)
+                fetch.assert_not_called()
+                self.assertEqual(result["evaluation_status"], "unavailable")
+                self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
+                self.assertIn("somente Binance Spot", result["evaluation"]["1h"]["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()
