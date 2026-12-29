@@ -2075,7 +2075,28 @@ def _build_market_agent_review(
             }
         review = generate_multi_agent_review(snapshot)
         if data_source != "Binance Spot":
-            if data_source.startswith("Manual CSV:") and mt5_data.get("venue") in {"IQ Option", "Quotex"}:
+            is_binary_platform = (
+                data_source.startswith("Manual CSV:")
+                and mt5_data.get("venue") in {"IQ Option", "Quotex"}
+            )
+            original_plan = review.get("trade_plan")
+            if not isinstance(original_plan, dict):
+                original_manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+                original_plan = original_manager.get("trade_plan")
+            if (
+                not is_binary_platform
+                and isinstance(original_plan, dict)
+                and original_plan.get("status") == "proposta"
+                and data_source in {"MetaTrader5", "Manual CSV: Other"}
+            ):
+                review["manual_signal"] = {
+                    **original_plan,
+                    "status": "manual_only",
+                    "source": data_source,
+                    "execution": "manual_by_CEO_only",
+                    "note": "Sinal informativo para avaliação manual do CEO. A Central não envia ordem nem abre paper trade nesta fonte.",
+                }
+            if is_binary_platform:
                 policy_reason = (
                     "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
                     "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
@@ -2104,6 +2125,11 @@ def _build_market_agent_review(
                 original_report + "\n\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
             ).strip()
             review["trade_plan"] = blocked_plan
+            decision = review.get("decision") if isinstance(review.get("decision"), dict) else {}
+            decision["stance"] = "analysis_only"
+            decision["order_execution"] = "disabled"
+            decision["policy_reason"] = policy_reason
+            review["decision"] = decision
             review["platform_policy"] = {
                 "mode": "analysis_only", "trade_proposal_allowed": False,
                 "reason": policy_reason,
