@@ -148,5 +148,11 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Fallback de:", self.html)
 
 
+    def test_broker_catalog_selects_correct_manual_csv_venue(self):
+        self.assertIn('data-broker-venue="IQ Option"', self.html)
+        self.assertIn('data-broker-venue="Quotex"', self.html)
+        self.assertIn("venue.value=button.dataset.brokerVenue", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
