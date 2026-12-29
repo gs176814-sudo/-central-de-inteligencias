@@ -181,5 +181,49 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(result["checked_candles"], 0)
 
 
+    def test_approved_proposal_is_consumed_atomically_with_linked_paper_trade(self):
+        store = CentralStore(":memory:")
+        proposal = {
+            "kind": "trade_proposal", "symbol": "BTCUSDT", "interval": "1h",
+            "market_data_source": "Binance Spot", "payload_hash": "a" * 64,
+            "trade_plan": {"direction": "long"},
+            "status": "pending", "expires_at": "2026-12-29T23:59:59+00:00",
+        }
+        saved = store.create_trade_proposal(proposal)
+        approved = store.decide_trade_proposal(saved["id"], {
+            "status": "approved_pending_simulation_sizing", "decided_by": "CEO",
+        })
+        self.assertEqual(approved["status"], "approved_pending_simulation_sizing")
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "stop_price": 95, "target_price": 110,
+            "origin": "approved_proposal", "proposal_id": saved["id"],
+            "proposal_hash": "a" * 64,
+        })
+        created = store.create_paper_trade_from_approved_proposal(saved["id"], "a" * 64, trade)
+        self.assertIsNotNone(created)
+        self.assertEqual(created["proposal_id"], saved["id"])
+        self.assertEqual(store.get_trade_proposal(saved["id"])["status"], "consumed_simulation")
+        self.assertEqual(store.get_trade_proposal(saved["id"])["consumed_trade_id"], created["id"])
+        self.assertEqual(store.list_paper_trades()[0]["proposal_hash"], "a" * 64)
+        self.assertIsNone(store.create_paper_trade_from_approved_proposal(saved["id"], "a" * 64, trade))
+        events = store.audit_events(newest_first=True)
+        self.assertIn("trade_proposal_consumed_simulation", [event["event"] for event in events])
+
+    def test_approved_proposal_rejects_hash_mismatch_without_creating_trade(self):
+        store = CentralStore(":memory:")
+        saved = store.create_trade_proposal({
+            "kind": "trade_proposal", "symbol": "BTCUSDT", "interval": "1h",
+            "market_data_source": "Binance Spot", "payload_hash": "b" * 64,
+            "trade_plan": {"direction": "long"}, "status": "pending",
+        })
+        store.decide_trade_proposal(saved["id"], {
+            "status": "approved_pending_simulation_sizing", "decided_by": "CEO",
+        })
+        trade = open_paper_trade({"symbol": "BTCUSDT", "entry_price": 100, "quantity": 1})
+        self.assertIsNone(store.create_paper_trade_from_approved_proposal(saved["id"], "c" * 64, trade))
+        self.assertEqual(store.list_paper_trades(), [])
+        self.assertEqual(store.get_trade_proposal(saved["id"])["status"], "approved_pending_simulation_sizing")
+
 if __name__ == "__main__":
     unittest.main()

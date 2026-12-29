@@ -295,6 +295,19 @@ class PaperRiskSizingInput(BaseModel):
     max_daily_loss_pct: float = Field(ge=0, le=100)
 
 
+class ApprovedProposalPaperTradeInput(BaseModel):
+    # Market levels and evidence are server-owned, never accepted from the client.
+    payload_hash: str = Field(min_length=64, max_length=64)
+    equity: float = Field(gt=0)
+    risk_pct: float = Field(ge=0.01, le=100)
+    fee_bps: float = Field(ge=0, le=100)
+    slippage_bps: float = Field(ge=0, le=100)
+    current_exposure: float = Field(ge=0)
+    max_exposure_pct: float = Field(ge=0, le=100)
+    daily_loss_used: float = Field(ge=0)
+    max_daily_loss_pct: float = Field(ge=0, le=100)
+
+
 class PaperTradeCloseInput(BaseModel):
     exit_price: float = Field(gt=0)
     exit_source: str = Field(min_length=3, max_length=160)
@@ -791,6 +804,9 @@ class CentralStore:
             "status_after": after.get("status"),
             "symbol": after.get("symbol"),
             "side": after.get("side"),
+            "origin": after.get("origin", "manual_unlinked"),
+            "proposal_id": after.get("proposal_id"),
+            "proposal_hash": after.get("proposal_hash"),
             "entry_price": after.get("entry_price"),
             "quantity": after.get("quantity"),
             "source": after.get("source"),
@@ -821,6 +837,69 @@ class CentralStore:
                 "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
                 "VALUES (?, ?, ?, ?, ?)",
                 ("paper_trade_created", "paper_trades", record_id, now, details)
+            )
+        return {**data, "id": record_id, "created_at": now, "updated_at": now}
+
+    def create_paper_trade_from_approved_proposal(
+        self, proposal_id: str, expected_hash: str, data: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Atomically consume one approved proposal and create its linked paper trade."""
+        self.initialize()
+        record_id, now = str(uuid.uuid4()), utc_now()
+        encoded_trade = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self.session() as db:
+            row = db.execute(
+                "SELECT status, data FROM trade_proposals WHERE id = ?", (proposal_id,)
+            ).fetchone()
+            if row is None or row["status"] != "approved_pending_simulation_sizing":
+                return None
+            proposal = json.loads(row["data"])
+            if not hmac.compare_digest(str(proposal.get("payload_hash") or ""), expected_hash):
+                return None
+            if (
+                data.get("origin") != "approved_proposal"
+                or data.get("proposal_id") != proposal_id
+                or not hmac.compare_digest(str(data.get("proposal_hash") or ""), expected_hash)
+            ):
+                return None
+            if proposal.get("market_data_source") != "Binance Spot":
+                return None
+            if str((proposal.get("trade_plan") or {}).get("direction") or "").lower() != "long":
+                return None
+            updated_proposal = {
+                **proposal, "status": "consumed_simulation",
+                "consumed_at": now, "consumed_trade_id": record_id,
+                "execution": "paper_trade_created",
+            }
+            encoded_proposal = json.dumps(
+                updated_proposal, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            )
+            cursor = db.execute(
+                "UPDATE trade_proposals SET status = ?, data = ?, updated_at = ? "
+                "WHERE id = ? AND status = 'approved_pending_simulation_sizing'",
+                ("consumed_simulation", encoded_proposal, now, proposal_id),
+            )
+            if cursor.rowcount != 1:
+                return None
+            db.execute(
+                "INSERT INTO paper_trades(id, data, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                (record_id, encoded_trade, now, now),
+            )
+            trade_details = self._paper_trade_audit_details(None, data)
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("paper_trade_created", "paper_trades", record_id, now, trade_details),
+            )
+            proposal_details = json.dumps({
+                "status": "consumed_simulation", "proposal_id": proposal_id,
+                "proposal_hash": expected_hash, "paper_trade_id": record_id,
+                "symbol": data.get("symbol"),
+            }, ensure_ascii=False, separators=(",", ":"))
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("trade_proposal_consumed_simulation", "trade_proposals", proposal_id, now, proposal_details),
             )
         return {**data, "id": record_id, "created_at": now, "updated_at": now}
 
@@ -1585,10 +1664,105 @@ def calculate_paper_risk_size(
 @app.post("/api/paper/trades", status_code=201)
 def create_paper_trade(payload: PaperTradeInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
     try:
-        trade = open_paper_trade(payload.dict())
+        trade = open_paper_trade({**payload.dict(), "origin": "manual_unlinked"})
         return configured_store().create_paper_trade(trade)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/market/proposals/{proposal_id}/paper-trade", status_code=201)
+def create_paper_trade_from_approved_proposal(
+    proposal_id: str,
+    payload: ApprovedProposalPaperTradeInput,
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Create one paper-only position from the exact CEO-approved proposal."""
+    store = configured_store()
+    proposal = store.get_trade_proposal(proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="Proposta não encontrada.")
+    if proposal.get("status") != "approved_pending_simulation_sizing":
+        raise HTTPException(status_code=409, detail="A proposta não está aprovada e disponível para dimensionamento.")
+    immutable = {
+        "symbol": proposal.get("symbol"), "interval": proposal.get("interval"),
+        "market_data_source": proposal.get("market_data_source"),
+        "source": proposal.get("source"), "observed_at": proposal.get("observed_at"),
+        "last_candle_close_time": proposal.get("last_candle_close_time"),
+        "reference_price": proposal.get("reference_price"),
+        "trade_plan": proposal.get("trade_plan"),
+    }
+    digest = hashlib.sha256(json.dumps(
+        immutable, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(digest, str(proposal.get("payload_hash") or "")) or not hmac.compare_digest(digest, payload.payload_hash):
+        raise HTTPException(status_code=409, detail="Hash da proposta não confere. Nenhuma simulação foi criada.")
+    if proposal.get("market_data_source") != "Binance Spot" or str((proposal.get("trade_plan") or {}).get("direction") or "").lower() != "long":
+        raise HTTPException(status_code=409, detail="Somente propostas long da Binance Spot são compatíveis com este simulador.")
+    now = datetime.now(timezone.utc)
+    try:
+        expires_at = datetime.fromisoformat(str(proposal["expires_at"]).replace("Z", "+00:00"))
+        approved_at = datetime.fromisoformat(str(proposal["decided_at"]).replace("Z", "+00:00"))
+        if expires_at.tzinfo is None or approved_at.tzinfo is None or now >= expires_at.astimezone(timezone.utc):
+            raise ValueError("A janela de validade da proposta terminou.")
+        approval_age = (now - approved_at.astimezone(timezone.utc)).total_seconds()
+        if approval_age < -5 or approval_age > 600:
+            raise ValueError("A aprovação está fora da janela de 10 minutos.")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail="A aprovação expirou ou não possui horário válido. Gere nova análise.") from exc
+    try:
+        live_book = analyze_order_book(fetch_order_book(str(proposal["symbol"])))
+        quote_time = datetime.fromisoformat(str(live_book["observed_at"]).replace("Z", "+00:00"))
+        quote_age = (now - quote_time.astimezone(timezone.utc)).total_seconds() if quote_time.tzinfo else float("inf")
+        current_price = float(live_book["mid_price"])
+        approved_price = float(proposal["price_at_approval"])
+        drift_pct = abs(current_price - approved_price) / approved_price * 100.0
+        if quote_time.tzinfo is None or quote_age < -5 or quote_age > 30 or not math.isfinite(current_price) or current_price <= 0:
+            raise ValueError("Cotação atual inválida ou com mais de 30 segundos.")
+        if not math.isfinite(drift_pct) or drift_pct > 0.20:
+            raise ValueError("Preço mudou além do limite operacional de 0,20% desde a aprovação.")
+    except (MarketDataError, ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
+        raise HTTPException(status_code=409, detail="Revalidação final falhou: " + str(exc)) from exc
+    plan = proposal.get("trade_plan") or {}
+    try:
+        stop_price, target_price = float(plan["stop_loss"]), float(plan["take_profit"])
+        if not stop_price < current_price < target_price:
+            raise ValueError("A cotação atual saiu da faixa entre stop e alvo aprovados.")
+        sizing = calculate_long_spot_size({
+            "equity": payload.equity, "risk_pct": payload.risk_pct,
+            "entry_price": current_price, "stop_price": stop_price,
+            "target_price": target_price, "fee_bps": payload.fee_bps,
+            "slippage_bps": payload.slippage_bps,
+            "current_exposure": payload.current_exposure,
+            "max_exposure_pct": payload.max_exposure_pct,
+            "daily_loss_used": payload.daily_loss_used,
+            "max_daily_loss_pct": payload.max_daily_loss_pct,
+        })
+        quantity = float(sizing.get("quantity") or 0)
+        if not math.isfinite(quantity) or quantity <= 0:
+            raise ValueError("O dimensionamento de risco resultou em quantidade zero.")
+        trade = open_paper_trade({
+            "symbol": proposal["symbol"], "entry_price": current_price,
+            "quantity": quantity, "fee_bps": payload.fee_bps,
+            "slippage_bps": payload.slippage_bps, "source": "Binance Spot order book",
+            "observed_at": quote_time.isoformat(), "interval": proposal["interval"],
+            "thesis": str(proposal.get("manager_report") or "Proposta aprovada pelo CEO.")[:2000],
+            "invalidation": str(plan.get("invalidation") or "Perda do stop aprovado.")[:1000],
+            "stop_price": stop_price, "target_price": target_price,
+            "origin": "approved_proposal", "proposal_id": proposal_id,
+            "proposal_hash": digest, "risk_sizing": sizing,
+            "price_at_creation": current_price, "price_drift_from_approval_pct": round(drift_pct, 6),
+        })
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Não foi possível dimensionar a proposta: " + str(exc)) from exc
+    created = store.create_paper_trade_from_approved_proposal(proposal_id, digest, trade)
+    if created is None:
+        raise HTTPException(status_code=409, detail="A proposta foi consumida ou alterada por outra solicitação. Atualize o painel.")
+    return {
+        "status": "paper_trade_created", "execution": "paper_only",
+        "proposal_id": proposal_id, "proposal_hash": digest,
+        "sizing": sizing, "trade": created,
+        "note": "Operação exclusivamente simulada; nenhuma ordem foi enviada à corretora.",
+    }
 
 
 @app.post("/api/paper/trades/{trade_id}/close")

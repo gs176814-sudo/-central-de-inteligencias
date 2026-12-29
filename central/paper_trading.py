@@ -69,8 +69,21 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
     notional = entry * quantity
     stop_effective = stop * (1 - slippage_bps / 10000) if stop is not None else None
     risk_per_unit = max(entry - stop_effective, 0) if stop_effective is not None else None
+    origin = str(data.get("origin") or "manual_unlinked")
+    if origin not in {"manual_unlinked", "approved_proposal"}:
+        raise ValueError("Origem da operação simulada inválida.")
+    proposal_id = data.get("proposal_id")
+    proposal_hash = data.get("proposal_hash")
+    if origin == "approved_proposal":
+        if not isinstance(proposal_id, str) or not proposal_id or not isinstance(proposal_hash, str) or len(proposal_hash) != 64:
+            raise ValueError("Vínculo da proposta aprovada incompleto.")
     return {
         "kind": "paper_trade", "symbol": symbol, "side": "long",
+        "origin": origin, "proposal_id": proposal_id if origin == "approved_proposal" else None,
+        "proposal_hash": proposal_hash if origin == "approved_proposal" else None,
+        "risk_sizing": data.get("risk_sizing") if origin == "approved_proposal" else None,
+        "price_at_creation": data.get("price_at_creation") if origin == "approved_proposal" else None,
+        "price_drift_from_approval_pct": data.get("price_drift_from_approval_pct") if origin == "approved_proposal" else None,
         "entry_reference_price": entry_reference, "entry_price": entry,
         "quantity": quantity, "fee_bps": fee_bps, "slippage_bps": slippage_bps,
         "entry_notional": round(notional, 8),
