@@ -9,7 +9,7 @@
 
 ## Estado de referência
 
-- Código funcional e deploy de referência: 63d6b0fa950c7a4eb628be36022a15c9105e5984 (PR #120). Depois desse commit, houve apenas commits documentais em main; eles não alteram o runtime publicado.
+- Código funcional do main mais recente: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Deploy Render ainda aponta para o runtime anterior (PR #120), pois AutoDeploy está desligado e a mudança aguarda CI/revisão antes de publicação.
 - PRs #115, #116, #118 e #120 integradas; PR #117 permanece aberta e não faz parte do main. PR #111 foi fechada como redundante após confirmar que o main já contém a expectativa newest-first.
 - CI do PR #120: run 52631472764, sucesso, 357 testes.
 - Render: deploy dep-dcq3k9h42hec73ad2djg, status live; logs confirmaram GET / e GET /health com HTTP 200.
@@ -27,8 +27,8 @@
 
 ## Trabalho em andamento
 
-- **PR #117 — seleção explícita da fonte:** proposta aberta para selecionar Binance Spot, MT5 ou CSV (IQ Option, Quotex ou Other) sem fallback silencioso; limita proposta/paper trading a Binance Spot até modelos específicos. O diff foi revisado estaticamente e o check unit-tests passou no run 52630727198 (head 733b0ca). A branch, porém, está 14 commits atrás e 25 à frente do main atual; precisa de rebase/atualização e nova revisão antes de merge. Não considerar concluída ou publicada.
-- **PR #111 — teste de ordenação da auditoria:** permanece aberta com base antiga; verificar relevância e possibilidade de atualização antes de integrar ou fechar.
+- **PR #117 — seleção explícita da fonte:** proposta aberta para selecionar Binance Spot, MT5 ou CSV (IQ Option, Quotex ou Other) sem fallback silencioso; limita proposta/paper trading a Binance Spot até modelos específicos. O diff foi revisado estaticamente e o check unit-tests passou no run 52630727198 (head 733b0ca). A branch, porém, está 18 commits atrás e 25 à frente do main atual; precisa de rebase/atualização e nova revisão antes de merge. Não considerar concluída ou publicada.
+- **PR #111 — teste de ordenação da auditoria:** fechada sem merge como redundante; main já contém a expectativa newest-first.
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
 
@@ -36,7 +36,7 @@
 
 ### P0 — integridade e documentação
 1. Manter estado de produção, CI, PRs e limitações documentados com evidência.
-2. Atualizar textos antigos da interface que afirmam genericamente não haver APIs de IA ou corretoras conectadas; corrigir também o aviso do conector privado Binance que ainda instrui criar uma chave, apesar do HTTP 451 anterior. Informar status individual por capacidade e não induzir configuração de segredo enquanto a elegibilidade não for confirmada.
+2. Atualizar textos antigos da interface que afirmam genericamente não haver APIs de IA ou corretoras conectadas; corrigir mensagens antigas de capacidade e manter o aviso de elegibilidade Binance, cuja orientação de criar chave foi removida no commit 579eb92 (UI) e 6eee2d0 (backend). Informar status individual por capacidade e não induzir configuração de segredo enquanto a elegibilidade não for confirmada.
 3. Reconciliar README, matriz de integrações, pendências do CEO e issues com o código atual.
 4. Revisar PR #117 e #111, sem integrar mudança sem CI e revisão do diff.
 5. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
