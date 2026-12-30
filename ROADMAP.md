@@ -1,6 +1,6 @@
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 29/12/2026  
+**Revisão:** 29/12/2026 após PR #127  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -9,10 +9,10 @@
 
 ## Estado de referência
 
-- Código funcional do main mais recente: 6eee2d04d43bdb9c13e58debc5675008906d4c60. Deploy Render ainda aponta para o runtime anterior (PR #120), pois AutoDeploy está desligado e a mudança aguarda CI/revisão antes de publicação.
-- PRs #115, #116, #118, #120 e #122 integradas. PRs #117 e #121 encerradas como branches obsoletas após a reconstrução da seleção explícita de fontes. PR #111 fechada como redundante.
-- CI do PR #120: run 52631472764, sucesso, 357 testes.
-- Render: deploy dep-dcq3k9h42hec73ad2djg, status live; logs confirmaram GET / e GET /health com HTTP 200.
+- Código mais recente no main: `8536d7b1b7d850e90aa9423ce6927afa4d92264b` (PR #127). O Render ainda executa `323991f20ca6928b5694ceb88b86e3b434a96e1a`; publicação manual do novo commit pendente, pois AutoDeploy está desligado.
+- PRs #115, #116, #118, #120, #122 e #127 integradas. PRs #117, #121 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
+- CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
+- Render: versão anterior continua live; novo commit do main ainda aguarda deploy manual e health-check.
 - Isso comprova integração, CI e saúde básica do serviço. Não comprova validação visual/E2E pelo CEO.
 - Neon: dados consultados em 29/12 sem alterações; 6 forecasts, 8 mensagens de chat, 9 documentos/eventos de memória, 15 registros de auditoria, zero paper trades e zero propostas.
 - Execução real desabilitada. Paper trading atual permanece restrito ao fluxo Binance Spot long-only.
@@ -24,11 +24,12 @@
 - **PR #116:** página Central de Corretoras, com status/capacidades descritos por plataforma; não cria integração nova.
 - **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
 - **PR #120:** atalhos IQ Option e Quotex abrem a importação CSV com a plataforma correspondente pré-selecionada.
-- As entregas acima foram integradas, passaram CI e foram publicadas no deploy de referência. A validação manual pelo CEO está deliberadamente adiada para uma etapa posterior.
+- PRs #115/#116/#118/#120/#122 estão integradas e publicadas no deploy anterior. PR #127 está integrada no main e passou CI; aguarda publicação manual no Render. A validação manual pelo CEO está deliberadamente adiada.
 
 ## Trabalho em andamento
 
-- **PR #122 — seleção explícita da fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. Binance Spot, MT5 e CSV selecionáveis sem fallback silencioso; propostas/paper trading seguem restritos à Binance Spot. MT5/CSV em modo informativo e avaliação histórica sem feed proxy. CI PR `52637263281` e pós-merge `52637496215` passaram. Deploy Render `dep-dcq4683rjlhs73f2kmhg` live; logs `/`, `/health` HTTP 200.
+- **PR #127 — Macro e Notícias:** integrada no main `8536d7b1b7d850e90aa9423ce6927afa4d92264b`; CI PR `52644313794` e pós-merge `52644538387` passaram com 369 testes. Publicação no Render aguarda confirmação do workspace e deploy manual.
+- **PR #122 — seleção explícita da fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. Binance Spot, MT5 e CSV selecionáveis sem fallback silencioso; propostas/paper trading seguem restritos à Binance Spot. MT5/CSV em modo informativo e avaliação histórica sem feed proxy. CI PR `52637263281` e pós-merge `52637496215` passaram. Essa versão permanece no Render até a próxima publicação.
 - **PR #111 — teste de ordenação da auditoria:** fechada sem merge como redundante; main já contém a expectativa newest-first.
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
