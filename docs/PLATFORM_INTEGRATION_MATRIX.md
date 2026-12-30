@@ -11,6 +11,8 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 
 **PR #144:** integrada e publicada; CI `52663297732` aprovado (398 testes). Status Spot inclui timestamp da última vela e stale acima de duas horas; Futures exibe timestamps de mark/open interest; Options exibe timestamp do índice subjacente. Publicada no Render no deploy `dep-dcq6qbd9el5s7381sd80`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200.
 
+**PR #145 integrada:** fechamento manual de paper trade consulta spread atual do livro Spot, registra fonte e horário; fallback para spread de entrada é identificado se o livro estiver indisponível. CI `52664504495` aprovado; deploy pendente.
+
 **Última publicação:** Render deploy `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
 
 **Atualizações integradas desde a última revisão:**
