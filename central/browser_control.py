@@ -49,24 +49,26 @@ def digest(value: str) -> str:
 def _public_https_origin(value: str) -> str:
     try:
         parsed = urlsplit(value.strip())
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            raise ValueError
-        if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
-            raise ValueError
-        host = parsed.hostname.lower().rstrip(".")
-        ip = ipaddress.ip_address(host)
-        if not ip.is_global:
-            raise ValueError
+        host = (parsed.hostname or "").lower().rstrip(".")
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Origem HTTPS inválida.") from exc
+    if (parsed.scheme != "https" or not host or parsed.username or parsed.password
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+        raise ValueError("Origem precisa ser uma URL HTTPS pública.")
+    try:
+        address = ipaddress.ip_address(host)
     except ValueError:
-        if "parsed" not in locals() or not parsed.hostname:
-            raise ValueError("Origem precisa ser uma URL HTTPS pública.")
-        host = parsed.hostname.lower().rstrip(".")
-        if host in {"localhost"} or "." not in host:
+        if host == "localhost" or "." not in host or host.startswith("."):
             raise ValueError("Origem local ou privada não é permitida.")
+    else:
+        if not address.is_global:
+            raise ValueError("Endereços IP privados não são permitidos.")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("Porta inválida.")
     if any(term in host for term in SENSITIVE_HOSTS):
         raise ValueError("Domínio financeiro ou de corretora bloqueado.")
-    return f"https://{host}" + (f":{parsed.port}" if parsed.port and parsed.port != 443 else "")
-
+    return f"https://{host}" + (f":{port}" if port and port != 443 else "")
 
 def _find(store, kind: str, *, record_id: str | None = None) -> dict | None:
     for item in store.list_records(RESOURCE, limit=500):
