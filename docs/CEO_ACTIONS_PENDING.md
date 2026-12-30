@@ -1,6 +1,6 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PRs #173–#185; ativação do cron depende do secret CEO.  
+**Revisão:** 30/12/2026 após PRs #173–#186; PR #186 aguarda deploy; cron depende do secret CEO.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, issues ou repositório.
 
@@ -8,7 +8,7 @@
 
 - Main contém PRs #145 e #149–#184 integradas; PRs #181 e #183 encerradas como duplicatas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
 - **Render:** deploy live `dep-dcqgimnb9u1s73cnd250`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`, inclui PR #184. Build/deploy concluídos; startup, `/health`, `/`, `/api/session/status` e `POST /api/paper/trades/monitor` responderam 200. AutoDeploy desligado.
-- **CI completo mais recente:** PR #184, run `52761015620`, 440 testes, resultado `OK` em 7,429s. O catálogo completo está no mapa mental (36 módulos/440 testes). Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
+- **CI completo mais recente:** PR #185, run `52761854283`, 440 testes, resultado `OK` em 3,893s. PR #186 run `52763220741` aprovou 142 testes direcionados. Catálogo completo: 36 módulos/441 testes. Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
 - Neon não foi alterado manualmente nesta continuidade. Nenhuma credencial foi publicada, nenhuma permissão de trading foi habilitada e nenhuma ordem real foi enviada.
 
 ## Entregas recentes confirmadas
@@ -24,10 +24,12 @@
 - **PR #182:** ajuste de eficiência do seletor CI integrado; run `52759765320` aprovou 12 testes direcionados em 0,001s. Nenhuma mudança de runtime ou deploy.
 - **PR #185:** workflow GitHub Actions integrado em `cb359ed4ae5a6256d85702fb82456388e42c4902`; agendamento a cada 15 minutos + `workflow_dispatch`, limitado a três previsões maduras por chamada. CI `52761854283` aprovou 440 testes em 3,893s. Depende do secret Actions `CENTRAL_CEO_TOKEN` com o mesmo valor do Render `CEO_TOKEN`; sem ele, nenhuma chamada é feita.
 - **PR #184:** provenance do spread automático integrada; run `52761015620` aprovou 440 testes; deploy `dep-dcqgimnb9u1s73cnd250` está `live`.
-- **Mapa mental:** catálogo completo de 36 módulos/440 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
+- **PR #186:** performance de previsões separada por provedor de IA; run `52763220741` aprovou 142 testes direcionados. Altera API/UI; deploy Render manual pendente.
+- **Mapa mental:** catálogo completo de 36 módulos/441 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
 
 ## Pendências de engenharia que permanecem
 
+- [x] **Dimensão de provedor na avaliação:** PR #186 agrupa separadamente por provedor de IA, sem misturar grupos `unknown` com provedores identificados.
 - [ ] **Avaliação automática:** workflow gratuito da PR #185 já integrado e validado (440 testes). Falta cadastrar o secret `CENTRAL_CEO_TOKEN` em GitHub → Settings → Secrets and variables → Actions, com o mesmo valor do `CEO_TOKEN` do Render. Não enviar o token pelo chat; sem ele, o workflow emite aviso e não chama a API.
 - [ ] **Walk-forward e seleção:** PR #180 usa validação interna por mediana e proporção positiva antes do OOS externo. Permanece pendente ampliar amostras OOS além de 999 candles e avaliar estabilidade por regime; a nova seleção não elimina múltiplos testes nem sobreajuste.
 - [x] **Spread de saída automática:** PR #184 usa snapshot do livro Spot apenas na janela -5s/+30s do candle gatilho, grava origem/defasagem e usa fallback explícito fora dela. Histórico bid-ask exato não é fornecido pela API depth.
