@@ -70,7 +70,7 @@ jobs:
           echo "Selected test scope:"
           cat /tmp/test-selection.txt
       - name: Validate Chrome extension syntax and manifest
-        if: contains(github.event.pull_request.changed_files, 'extension')
+        if: hashFiles('extension/chrome-control/manifest.json') != ''
         run: |
           python -m json.tool extension/chrome-control/manifest.json > /dev/null
           node --check extension/chrome-control/service-worker.js
