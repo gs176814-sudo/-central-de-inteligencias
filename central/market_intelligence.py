@@ -323,7 +323,14 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     base_total = sum(volumes[-20:])
     taker_buy_ratio = (
         taker_total / base_total
-        if taker_buy_base and base_total > 0 and 0 <= taker_total <= base_total * 1.000001
+        if has_trade_count and base_total > 0 and 0 <= taker_total <= base_total * 1.000001
+        else None
+    )
+    quote_taker_total = sum(taker_buy_quote[-20:]) if taker_buy_quote else 0.0
+    quote_total = sum(quote_volumes[-20:]) if quote_volumes else 0.0
+    taker_buy_quote_ratio = (
+        quote_taker_total / quote_total
+        if has_quote_volume and quote_total > 0 and 0 <= quote_taker_total <= quote_total * 1.000001
         else None
     )
     price_action = _analyze_price_action(opens, highs, lows, closes, volumes, open_times)
@@ -386,6 +393,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "quote_volume_20_sum": round(sum(quote_volumes[-20:]), 8) if has_quote_volume else None,
             "trade_count_20_sum": int(sum(trade_counts[-20:])) if has_trade_count else None,
             "taker_buy_ratio_20": round(taker_buy_ratio, 4) if taker_buy_ratio is not None else None,
+            "taker_buy_quote_ratio_20": round(taker_buy_quote_ratio, 4) if taker_buy_quote_ratio is not None else None,
         },
         "volume_evidence": {
             "status": volume_evidence_status,
@@ -398,7 +406,9 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "quote_volume_available": has_quote_volume,
             "trade_count_available": has_trade_count,
             "taker_buy_ratio_available": taker_buy_ratio is not None,
+            "taker_buy_quote_ratio_available": taker_buy_quote_ratio is not None,
             "taker_buy_ratio_method": "Soma taker-buy base volume / soma base volume dos últimos 20 candles; indisponível quando a fonte não fornece campos válidos.",
+            "taker_buy_quote_ratio_method": "Soma taker-buy quote volume / soma quote volume dos últimos 20 candles; indisponível quando a fonte não fornece campos válidos.",
             "limitations": [
                 "Volume reportado não é, por si só, prova de fluxo institucional ou direção futura.",
                 "Tick volume de corretoras não equivale necessariamente a volume negociado em bolsa.",
