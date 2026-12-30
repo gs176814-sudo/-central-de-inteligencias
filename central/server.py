@@ -2022,7 +2022,8 @@ def connector_status(
         symbol, _, _ = validate_request(symbol.strip().upper(), "1h", 60)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    checked_at = datetime.now(timezone.utc).isoformat()
+    checked_at_dt = datetime.now(timezone.utc)
+    checked_at = checked_at_dt.isoformat()
     with ThreadPoolExecutor(max_workers=3) as executor:
         spot_future = executor.submit(fetch_klines, symbol, "1h", 60)
         futures_future = executor.submit(fetch_futures_context, symbol)
@@ -2059,7 +2060,28 @@ def connector_status(
             "source": latest.get("source"),
         }
 
-    spot_status = "available" if isinstance(spot_data, list) and len(spot_data) >= 2 else "unavailable"
+    spot_close_time_ms = None
+    if isinstance(spot_data, list) and spot_data and isinstance(spot_data[-1], (list, tuple)) and len(spot_data[-1]) > 6:
+        try:
+            spot_close_time_ms = int(float(spot_data[-1][6]))
+        except (TypeError, ValueError, OverflowError):
+            spot_close_time_ms = None
+    spot_age_seconds = (
+        max(0.0, checked_at_dt.timestamp() - spot_close_time_ms / 1000.0)
+        if spot_close_time_ms is not None else None
+    )
+    spot_freshness = (
+        "unknown" if spot_age_seconds is None else
+        "fresh" if spot_age_seconds <= 7200 else "stale"
+    )
+    spot_close_at = (
+        datetime.fromtimestamp(spot_close_time_ms / 1000.0, timezone.utc).isoformat()
+        if spot_close_time_ms is not None else None
+    )
+    spot_status = (
+        "unavailable" if not isinstance(spot_data, list) or len(spot_data) < 2 else
+        "stale" if spot_freshness == "stale" else "available"
+    )
     futures_status = str(futures_data.get("status") or "unavailable") if isinstance(futures_data, dict) else "unavailable"
     options_status = str(options_data.get("status") or "unavailable") if isinstance(options_data, dict) else "unavailable"
 
@@ -2072,6 +2094,9 @@ def connector_status(
                 "name": "Binance Spot",
                 "status": spot_status,
                 "last_used": latest_source_use(("binance spot",)),
+                "feed_observed_at": spot_close_at,
+                "freshness_status": spot_freshness,
+                "freshness_age_seconds": round(spot_age_seconds, 1) if spot_age_seconds is not None else None,
                 "detail": "Verificação pontual de candles públicos; não verifica conta privada.",
                 "error_type": spot_error,
                 "execution_enabled": False,
@@ -2081,6 +2106,9 @@ def connector_status(
                 "name": "Binance USD-M Futures",
                 "status": futures_status,
                 "last_used": latest_source_use(("binance usd-m futures", "binance futures")),
+                "feed_observed_at": futures_data.get("observed_at") if isinstance(futures_data, dict) else None,
+                "mark_data_at": futures_data.get("mark_data_at") if isinstance(futures_data, dict) else None,
+                "open_interest_data_at": futures_data.get("open_interest_data_at") if isinstance(futures_data, dict) else None,
                 "detail": "Verificação pública de mark/funding e open interest; não verifica conta ou posições.",
                 "mark_price_available": bool(isinstance(futures_data, dict) and futures_data.get("mark_price") is not None),
                 "open_interest_available": bool(isinstance(futures_data, dict) and futures_data.get("open_interest_contracts") is not None),
@@ -2092,6 +2120,8 @@ def connector_status(
                 "name": "Binance Options",
                 "status": options_status,
                 "last_used": latest_source_use(("binance options",)),
+                "feed_observed_at": options_data.get("observed_at") if isinstance(options_data, dict) else None,
+                "underlying_index_time": options_data.get("underlying_index_time") if isinstance(options_data, dict) else None,
                 "detail": "Verificação pública do catálogo/cadeia de opções; não verifica conta nem payoff personalizado.",
                 "active_contract_count": options_data.get("active_contract_count") if isinstance(options_data, dict) else None,
                 "selected_contract_count": options_data.get("selected_contract_count") if isinstance(options_data, dict) else None,
