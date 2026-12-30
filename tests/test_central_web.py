@@ -35,6 +35,13 @@ class WebMvpTests(unittest.TestCase):
             "radar_gate",
             "Gates aprovados",
             "Profundidade passiva não equivale a volume executado",
+            "volumeSma5:",
+            "takerBuy:",
+            "bidDepth01:",
+            "bidDepth05:",
+            "gapCount:",
+            "Média 5/20",
+            "Profundidade bid/ask 0,1%",
         ):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.html)
