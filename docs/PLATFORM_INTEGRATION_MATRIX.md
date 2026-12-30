@@ -8,7 +8,7 @@
 
 # Matriz de integração de plataformas
 
-**Revisão:** 30/12/2026 — PRs #132–#142 integradas; PR #142 CI aprovado (394 testes); Render live  
+**Revisão:** 30/12/2026 — PRs #145–#185 integradas; CI #185 aprovado (440 testes); Render live após PR #184  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
@@ -19,7 +19,7 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 
 **PR #144:** integrada e publicada; CI `52663297732` aprovado (398 testes). Status Spot inclui timestamp da última vela e stale acima de duas horas; Futures exibe timestamps de mark/open interest; Options exibe timestamp do índice subjacente. Publicada no Render no deploy `dep-dcq6qbd9el5s7381sd80`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200.
 
-**PR #145 integrada:** fechamento manual de paper trade consulta spread atual do livro Spot, registra fonte e horário; fallback para spread de entrada é identificado se o livro estiver indisponível. CI `52664504495` aprovado; deploy pendente.
+**Estado atual após PRs #184–#185:** PR #184 aprimora o spread de saída automática em paper trading: snapshot do livro Spot é usado somente se o horário local de recebimento estiver entre -5s e +30s do fechamento do candle gatilho; fora dessa janela/falha, usa spread de entrada e registra timestamp, origem e defasagem. PR #185 agenda avaliação de previsões via GitHub Actions a cada 15 minutos + execução manual, limite 3 por chamada, cursor persistente e sem ordens. CI completo `52761854283` aprovou 440 testes. Render deploy `dep-dcqgimnb9u1s73cnd250` está `live` com PR #184. A ativação do cron depende do secret Actions `CENTRAL_CEO_TOKEN` (mesmo valor do `CEO_TOKEN` do Render).
 
 **Última publicação:** Render deploy `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
 
@@ -62,16 +62,16 @@ Nenhuma dessas mudanças habilita execução financeira real. Nenhuma credencial
 - Implementada e publicada na PR #122: seleção explícita Binance Spot, MT5 ou CSV (com origem IQ Option, Quotex ou Other), propagada para análise técnica, revisão multiagente e histórico.
 - Quando MT5 ou CSV são selecionados, a API não consulta Binance como fallback; exige snapshot fresco e quantidade mínima de candles fechados.
 - Propostas e paper trading continuam restritos ao fluxo Binance Spot. MT5/CSV são análise informativa; sinais podem aparecer como manual_only e nunca se tornam proposta nem paper trade.
-- A avaliação histórica automática permanece limitada à Binance Spot; previsões de outras fontes são marcadas indisponíveis, sem usar candles de outra corretora como proxy.
+- A avaliação histórica usa candles da própria fonte: Binance Spot pública, snapshots históricos MT5 ou CSV manual da origem selecionada. Fonte sem histórico suficiente permanece indisponível; nunca usa candles de outra corretora como proxy.
 - IQ Option/Quotex seguem sem proposta CALL/PUT sem payout, expiração, liquidação e feed/timestamp específicos. Testes manuais do CEO continuam adiados.
 
 ## Custos, backtest e avaliação de previsões
 
 - Paper sizing e paper trading usam spread total bid-ask; aplicam meia-spread na entrada e na saída. Propostas aprovadas derivam a largura atual do livro Binance Spot; trades manuais exigem premissa explícita.
-- O spread de saída de paper trade é mantido igual à premissa observada na entrada. Sem histórico de bid/ask de saída, não alegamos reconstrução realista de spread variável.
+- No fechamento manual, paper trade consulta o livro Spot atual. No monitor automático, PR #184 usa snapshot do livro somente se o horário local de recebimento estiver entre -5s e +30s do fechamento do candle gatilho; fora da janela/falha, aplica spread de entrada e registra fallback, timestamp, origem e defasagem. Binance depth não fornece histórico bid/ask sincronizado com o candle; o snapshot é aproximação temporal, não fill garantido.
 - Backtest SMA20/SMA50 exige spread total explícito e aplica meia-spread por lado. O OHLC é tratado como proxy mid/indicativo; spread histórico não está disponível no feed de candles.
-- Walk-forward expanding-window seleciona SMA10/20/30 × SMA40/50/60 somente em janelas anteriores e testa em janelas OOS posteriores não sobrepostas. Cada fold reinicia o capital; drawdown é reportado por fold. Grade e amostra até 500 candles são limitadas e podem sobreajustar.
-- Avaliação de previsões usa até 500 registros recentes e agrupa por símbolo, timeframe, fonte, regime, direção e horizonte. Acurácia e retornos médios/medianos ficam ocultos abaixo de n=30; para n≥30, acurácia vem com IC95% Wilson. n≥100 continua descritivo, não calibrado. Retornos são brutos e não representam PnL líquido.
+- Walk-forward expanding-window mantém blocos OOS externos posteriores e não sobrepostos; PR #180 seleciona parâmetros pela mediana dos retornos em blocos internos sequenciais do treino, proporção de blocos positivos e drawdown mediano. Cada fold reinicia o capital; drawdown é reportado por fold. O teto atual é 999 candles e a grade SMA ainda pode sobreajustar.
+- Avaliação de previsões varre janelas cronológicas de até 500 registros por chamada, com cursor persistente; o resumo estatístico agrupa por símbolo, timeframe, fonte, regime, direção e horizonte. Acurácia e retornos médios/medianos ficam ocultos abaixo de n=30; para n≥30, acurácia vem com IC95% Wilson. n≥100 continua descritivo, não calibrado. Retornos são brutos e não representam PnL líquido.
 
 ## MetaTrader 5
 
