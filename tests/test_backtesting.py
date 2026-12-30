@@ -36,6 +36,16 @@ class BacktestTests(unittest.TestCase):
             run_sma_backtest(candles)
 
 
+    def test_walk_forward_accepts_999_candles_and_rejects_1000(self):
+        candles = make_candles([100.0 + index * 0.01 for index in range(999)])
+        result = run_walk_forward_backtest(candles, train_window=200, test_window=100)
+        self.assertGreater(result["folds_count"], 0)
+        with self.assertRaises(ValueError):
+            run_walk_forward_backtest(
+                make_candles([100.0 + index * 0.01 for index in range(1000)]),
+                train_window=200, test_window=100,
+            )
+
     def test_accepts_999_candles_and_rejects_1000(self):
         result = run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(999)]))
         self.assertEqual(result["candles"], 999)
