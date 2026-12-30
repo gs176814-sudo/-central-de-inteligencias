@@ -43,7 +43,7 @@
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis; PR #128 já publicada.
 - PR #131 integrada e CI verde; publicação manual concluída no deploy `dep-dcq5r53rjlhs73f83e0g`, status `live`; AutoDeploy desligado.
 - PR #132 e PR #133 integradas; CI pós-merge da #132 aprovado; deploy manual `dep-dcq5ub59el5s73futs10` iniciado. Confirmar `live` e health checks.
-- **PR #135 — curva completa do backtest:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/135. Remove truncamento de 200 observações da equity curve; limite de entrada continua em 500 candles. Adiciona teste de regressão de 500 candles para reconstruir max drawdown a partir da curva retornada. CI run `52655433681` estava queued na última consulta; não integrada nem publicada.
+- **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` concluído com sucesso (`unit-tests`). Remove truncamento de 200 observações da equity curve; limite de entrada permanece em 500 candles. Teste regressivo com 500 candles reconstrói max drawdown a partir da curva retornada. Deploy Render pendente.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
 
 ## Prioridades
