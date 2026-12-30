@@ -603,7 +603,7 @@ Uma integração de corretora só pode ser marcada concluída após documentaç�
 python -m unittest discover -s tests -p "test_*.py" -v
 ~~~
 
-Workflow: .github/workflows/central-tests.yml — Python 3.12. A suíte completa roda automaticamente em pull requests para main e nos pushes configurados.
+Workflow: .github/workflows/central-tests.yml — Python 3.12. Após PR #177, os gatilhos usam filtros de caminho: mudanças em código, testes, dependências, arquivos de build ou no próprio workflow executam a suíte; alterações exclusivamente documentais não. workflow_dispatch permanece disponível para uma execução completa deliberada.
 
 ### Catálogo de todos os módulos de teste
 
@@ -693,6 +693,9 @@ python -m unittest tests.test_central_store tests.test_market_api -v
 | CI PR #175 corrigido — run 52750984426 | b3110065eede728f5368b8f5dcb833d3d0a43661 | 420 testes aprovados | Painéis agrupados por grupo real do runtime |
 | PR #175 | Merge 687bb8f31a3498b1a2919621c9a32bc8d06568be | Integrada | Agrupamento dos cartões por Grupo 1, Grupo 2 e Gerência-Geral |
 | CI pós-merge PR #175 — run 52751197682 | 687bb8f31a3498b1a2919621c9a32bc8d06568be | 420 testes aprovados | Baseline da main após integração dos painéis agrupados |
+| CI PR #176 — run 52751342980 | f4f07f72a01a3df880f849a4f2d9a0f8d4492f6e | 421 testes aprovados | Reorganização da página Inteligência de Mercado |
+| PR #176 | Merge c2a5f12820467ca36fe5e8439484c17ab85e5ad6 | Integrada | Navegação por Mercado, Derivativos, Fontes, Estudo, Contexto e Conta |
+| CI pós-merge PR #176 — run 52751576590 | c2a5f12820467ca36fe5e8439484c17ab85e5ad6 | 421 testes aprovados | Baseline da main após reorganização de Mercado |
 
 Links de evidência:
 - https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749070033
