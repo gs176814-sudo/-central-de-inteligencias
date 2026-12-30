@@ -282,7 +282,7 @@ def summarize_forecast_performance(
 
     grouped: dict[tuple[str, str, str, str, str, str], list[tuple[bool, float]]] = {}
     evaluated_horizons = pending_horizons = unavailable_horizons = 0
-    neutral_outcomes = non_directional_outcomes = 0
+    neutral_outcomes = non_directional_outcomes = invalid_outcomes = 0
 
     for record in records:
         if not isinstance(record, dict):
@@ -319,7 +319,10 @@ def summarize_forecast_performance(
                 directional_return = float(state.get("directional_return_pct"))
             except (TypeError, ValueError, OverflowError):
                 directional_return = float("nan")
-            if not isinstance(correct, bool) or not math.isfinite(directional_return):
+            if not math.isfinite(directional_return) or (correct is not None and not isinstance(correct, bool)):
+                invalid_outcomes += 1
+                continue
+            if correct is None:
                 neutral_outcomes += 1
                 continue
             key = (symbol, interval, source, regime, direction, horizon)
@@ -374,6 +377,7 @@ def summarize_forecast_performance(
         "directional_outcomes": sum(item["n"] for item in summaries),
         "neutral_outcomes": neutral_outcomes,
         "non_directional_outcomes": non_directional_outcomes,
+        "invalid_outcomes": invalid_outcomes,
         "pending_horizons": pending_horizons,
         "unavailable_horizons": unavailable_horizons,
         "groups_count": groups_count,
