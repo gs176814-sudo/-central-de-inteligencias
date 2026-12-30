@@ -58,9 +58,9 @@ Funcionalidades já implementadas no código:
 - PR #142: resumo de desempenho de previsões com gate de amostra.
 - PR #140 foi encerrada sem merge e substituída pela PR #141.
 
-**Última publicação Render:** deploy `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
+**Última publicação Render:** deploy `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
 
-PR #144 integrada por squash em `0a415e2c362be7ec34d66fd6441c0b732e8fcc2c`; CI `52663297732` aprovado (398 testes). A Central de Corretoras agora mostra timestamps de feed e marca a última vela Spot como desatualizada quando passa de duas horas; Futures/Options exibem timestamps de suas fontes públicas.
+PR #144 integrada por squash em `0a415e2c362be7ec34d66fd6441c0b732e8fcc2c`; CI `52663297732` aprovado (398 testes); Publicada no Render no deploy `dep-dcq6qbd9el5s7381sd80`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200. A Central de Corretoras agora mostra timestamps de feed e marca a última vela Spot como desatualizada quando passa de duas horas; Futures/Options exibem timestamps de suas fontes públicas.
 
 ## Documentação de operação
 
