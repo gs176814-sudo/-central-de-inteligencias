@@ -54,6 +54,14 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(trade["source"], "Binance Spot klines")
         self.assertEqual(trade["interval"], "1h")
 
+    def test_rejects_spread_that_erases_net_target_distance(self):
+        with self.assertRaises(ValueError):
+            open_paper_trade({
+                "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+                "fee_bps": 0, "slippage_bps": 0, "spread_bps": 1000,
+                "stop_price": 95, "target_price": 100.5,
+            })
+
     def test_close_rejects_corrupted_spread_assumption(self):
         trade = open_paper_trade({
             "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
