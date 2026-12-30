@@ -816,7 +816,7 @@ $('#calculatePaperRisk').addEventListener('click',async()=>{
   const payload={equity:n('riskEquity'),risk_pct:n('riskPct'),entry_price:n('paperEntry'),stop_price:n('paperStop'),target_price:n('paperTarget'),fee_bps:n('paperFee'),slippage_bps:n('paperSlip'),spread_bps:n('paperSpread'),current_exposure:n('riskExposure'),max_exposure_pct:n('riskMaxExposure'),daily_loss_used:n('riskDailyLoss'),max_daily_loss_pct:n('riskMaxDailyLoss')};
   const d=await api('/api/paper/risk/size',{method:'POST',body:JSON.stringify(payload)});
   latestRiskQuantity=d.quantity;$('#useRiskQuantity').disabled=!(d.quantity>0);
-  $('#paperRiskResult').textContent='Quantidade simulada: '+d.quantity+' • Notional estimado: '+d.estimated_notional+' USDT • Perda estimada no stop: '+d.estimated_loss_at_stop+' USDT • Orçamento de risco aplicado: '+d.risk_budget_applied+' USDT • R:R líquido: '+(d.risk_reward_net??'indisponível')+' • Limitador: '+d.limiting_factor+'. '+(d.quantity>0?'Revise custos, liquidez e filtros da corretora.':'Limite atingido: quantidade zero.')+' Execução de ordens: desabilitada.';
+  $('#paperRiskResult').textContent='Quantidade simulada: '+d.quantity+' • Notional estimado: '+d.estimated_notional+' USDT • Perda estimada no stop: '+d.estimated_loss_at_stop+' USDT • Orçamento de risco aplicado: '+d.risk_budget_applied+' USDT • Spread total: '+d.quoted_spread_bps+' bps • R:R líquido: '+(d.risk_reward_net??'indisponível')+' • Limitador: '+d.limiting_factor+'. '+(d.quantity>0?'Revise custos, liquidez e filtros da corretora.':'Limite atingido: quantidade zero.')+' Execução de ordens: desabilitada.';
  }catch(e){$('#paperRiskResult').textContent=e.message;}
  finally{b.disabled=false;}
 });
