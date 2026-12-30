@@ -107,7 +107,6 @@ class BacktestTests(unittest.TestCase):
         self.assertGreater(result["out_of_sample_compounded_return_pct"], 0)
 
     @patch("central.backtesting.run_sma_backtest")
-    @patch("central.backtesting.run_sma_backtest")
     def test_walk_forward_selects_by_inner_validation_stability_not_full_train_return(self, run):
         def fake_backtest(
             candles, initial_capital=1000.0, fee_bps=10.0, slippage_bps=5.0,
