@@ -11,6 +11,14 @@
 > - **Regra de sincronização:** após cada mudança relevante neste mapa, atualizar também o espelho público e verificar o link publicado.
 
 ---
+
+> **Auditoria de continuidade do mapa — 30/12/2026, após PR #172:**
+> - Estado de referência confirmado: PRs #145 e #149–#172 integradas; PR #170 está no deploy Render `dep-dcqduf7lot8c7381mva0` (`live`). PRs #171–#172 são documentação/CI e não exigem novo deploy de runtime.
+> - PR #173 (`fix/forecast-evaluation-rotating-cursor`) está aberta e não integrada. CI run `52736491543` falhou em `test_forecast_evaluation_cursor_reaches_records_beyond_first_500` por ausência do argumento mockado `evaluate`; não marcar como concluída nem publicar.
+> - Auditoria estática da PR #173 também identificou limites ainda não resolvidos: cursor mantido apenas em variável JavaScript (perde-se ao recarregar), avanço de apenas `limit=3` apesar da janela de 500 itens e contagem `pending` restrita à janela consultada. Corrigir o desenho de retomada/contagem, não apenas o teste.
+> - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
+> - A validação manual visual/E2E do CEO permanece adiada por decisão explícita; é uma etapa de aceite posterior, não autorização para parar a engenharia nem evidência de conclusão funcional.
+> - Este mapa contém blocos históricos preservados de 29/12. Só os trechos explicitamente identificados como históricos devem ser usados para reconstruir estados antigos; não tratá-los como estado operacional atual.
 > **Estado de continuidade — 30/12/2026, atualização após PR #160:** PR #145 integrada e publicada; PR #149 integrada e publicada (`0dbb4116e7e2e256d772214047c5462cb42b1ad2`, CI `52726189588` aprovado); PR #150 integrada (`5d253156a2d56584f66952fbb0aea59dee90bf54`); PR #151 integrada (`69fa10df41e5da65a15809449328b00872a880d6`); PR #152 integrada (`0fa492d48702339d43a8d27cb888f7f8dde1f044`); PR #153 integrada e publicada (`61f6dcf37437e36ee21cb5a0c30afb6748ec4796`).
 >
 > **PR #154 — Visão Geral:** integrada por squash em `c27c7d1b94962dae2a06b34bca2848636a037f6c`. A Visão Geral passou a ser centro de comando orientado ao mercado, com quatro atalhos funcionais para Mercado, Plataformas, Equipe de IA e Operações. Métricas internas foram mantidas separadas de métricas de mercado. Handler `data-page` preserva todos os seletores e sincroniza navegação ativa.
@@ -268,9 +276,9 @@ MT5 envia candles fechados e bid/ask. O tick_volume não deve ser tratado como v
 ### Documentação que precisa ser reconciliada
 
 - `ROADMAP.md` foi substituído por um roadmap atual da Central; o conteúdo antigo de julho/2026 foi preservado em `docs/LEGACY_ROADMAP_2026-07.md` para rastreabilidade. Não usar o documento legado como plano atual.
-- `docs/CEO_ACTIONS_PENDING.md` e issue #29 foram reconciliadas em 29/12 com PRs #115, #116, #118 e #120, CI/deploy atuais e testes manuais adiados a pedido do CEO.
+- `docs/CEO_ACTIONS_PENDING.md` e issue #29 foram reconciliadas até PR #171; após PR #172, este mapa registra a atualização e a PR #173 em CI falho/aberto. Manter todos os três alinhados.
 - A tela `Dados, segurança e limites` em `central/web/index.html` contém texto de versão antigo que afirma que ainda não há APIs de IA nem corretoras, e marca corretoras como desativadas. Isso contradiz parcialmente os endpoints e painéis de dados públicos/CSV já existentes; atualizar os textos para descrever capacidades reais por nível, sem sugerir que execução esteja ativa.
-- Correção aplicada em `central/web/index.html` e `central/binance_account.py`: quando não configurado, o conector não orienta mais criar/inserir chave; pede confirmação de elegibilidade com suporte oficial devido ao HTTP 451 anterior. A alteração ainda aguarda CI/revisão e publicação.
+- Correção de orientação sobre HTTP 451 e fonte padrão deve ser julgada pelo estado integrado atual: PR #149 define Binance Spot explicitamente como padrão e `source=auto` opt-in legado. Não orientar contorno de bloqueio nem solicitar credenciais no chat.
 - A página inicial também afirma genericamente que corretoras ainda não estão conectadas, embora existam feeds públicos Binance, bridge MT5 e importação CSV. Substituir o aviso por status individual por plataforma e fonte.
 - `docs/ARCHITECTURE_CENTRAL.md` descreve uma arquitetura futura que inclui adaptadores de execução; isso é intenção de longo prazo, não capacidade disponível hoje.
 - Issue #34 permanece aberta como checklist de segurança para eventual execução real; não é autorização para implementá-la nem habilitar ordens.
@@ -364,8 +372,8 @@ MT5 envia candles fechados e bid/ask. O tick_volume não deve ser tratado como v
 
 ### P2 — produto, documentação e operação
 
-- [ ] Reconciliar `ROADMAP.md` com o produto Central atual e separar/arquivar roadmap do bot legado.
-- [ ] Atualizar `docs/CEO_ACTIONS_PENDING.md`, issue #29 e README para refletir PRs #112–#114, estado do Neon e testes ainda pendentes.
+- [x] Reconciliar `ROADMAP.md` com o produto Central atual e separar/arquivar roadmap do bot legado (PRs #150–#151; legado preservado em `docs/LEGACY_ROADMAP_2026-07.md`).
+- [x] Reconciliar `docs/CEO_ACTIONS_PENDING.md`, issue #29 e README com o estado técnico e as pendências manuais do CEO (reconciliações documentais até PR #172; revisar novamente após cada mudança relevante).
 - [x] PR #111 encerrada sem merge como redundante após verificação do main.
 - [ ] Medir latência Render Oregon ↔ Neon São Paulo e avaliar impacto; não migrar região sem evidência e aprovação.
 - [ ] Melhorar fluxo guiado e UX mobile sem remover recursos existentes.
@@ -473,22 +481,22 @@ Esta seção compara o que o usuário já pediu, o que a interface atual realmen
 
 | Requisito | Estado encontrado | Conclusão |
 |---|---|---|
-| Tema claro | CSS define \`color-scheme: dark\` e paleta escura fixa | **Ausente** |
+| Tema claro | PR #115 adicionou seletor claro/escuro e tokens de aparência | Implementado no código; validação visual pelo CEO pendente |
 | Tema escuro | PR #115 adicionou seletor claro/escuro | Implementado no código; validação visual pendente |
 | Troca de cor/acento | PR #115 oferece quatro cores de destaque | Implementado no código; validação visual pendente |
 | Preferência de aparência persistente | PR #115 persiste preferências no navegador | Implementado no código; validar após recarga posteriormente |
 | Dashboard profissional | Há cards, tabelas, avisos e painéis funcionais, mas o visual é uma interface técnica simples | Existe base; redesign solicitado pendente |
-| Chat na primeira tela | Chat está na página Gerente-Geral + Radar, primeira página da navegação | Implementado na posição atual; melhorar hierarquia visual |
+| Página inicial e Gerente-Geral | PR #163 define Visão Geral como página inicial e mantém Gerente-Geral no menu com atalho destacado | Navegação inicial implementada; incorporar melhor o chat do Gerente-Geral à Visão Geral ainda pendente |
 | Área visual dos sete agentes | PR #118 mostra estado individual da última execução persistida, provedor, modelo e latência | Implementado; não é monitoramento em tempo real; validação visual pendente |
 | Cadastro de agentes | Tela separada permite cadastro manual; texto alerta que cadastro não significa integração | Não confundir com painel de agentes reais |
 | Navegação | Menu lateral desktop; em telas menores vira faixa horizontal rolável | Funcional, mas precisa redesign e validação mobile |
 | Responsividade | CSS tem breakpoints 900px e 560px | Existe responsividade básica; não comprova boa experiência completa em todos os aparelhos |
 | Gráficos | Gráfico OHLCV de candles existe na área de análise | Implementado; falta integrar em painel executivo mais claro |
-| Configurações de interface | Página Dados e Limites trata persistência, segurança e integrações | Não há configurações de tema, cores, layout ou preferências visuais |
+| Configurações de interface | PR #115 adiciona preferências de tema/acento persistidas; página Dados e Limites mantém controles técnicos | Preferências visuais implementadas; validar persistência e experiência visual no navegador |
 
 ### Estado real das corretoras e modalidades na interface
 
-- O backend já consegue usar candles MT5/CSV como fallback quando Binance Spot não fornece o símbolo, mas a seleção de fonte ainda é automática e baseada em símbolo/disponibilidade. O fluxo guiado do dashboard continua habilitando somente Binance Spot. Isso não atende à seleção explícita de corretora/origem desejada; implementar `source/venue` explícitos em análise, agentes, proposta e revalidação, com gates por plataforma, antes de habilitar opções no fluxo guiado.
+- PR #149 tornou Binance Spot a fonte padrão explícita em análise/agentes; `source=auto` permanece opt-in legado. MT5/CSV explicitamente selecionados não fazem fallback silencioso para Binance. A lacuna restante é unificar a seleção explícita de plataforma/mercado/ativo/timeframe no fluxo guiado, proposta e paper trade; o fluxo operacional continua limitado ao Spot validado.
 
 
 O seletor do fluxo guiado no código atual habilita somente Binance Spot. MetaTrader 5 e IQ Option/Quotex aparecem desabilitados no seletor guiado, embora existam painéis separados para status MT5 e importação CSV. Futures, Options e Cross Margin têm painéis de contexto próprios, mas as opções correspondentes estão desabilitadas no seletor da análise guiada. Isso é uma diferença relevante entre ter endpoints/painéis isolados e oferecer uma operação multi-plataforma integrada.
@@ -523,8 +531,8 @@ O seletor do fluxo guiado no código atual habilita somente Binance Spot. MetaTr
 
 #### P0 — requisito de produto e definição
 
-- [ ] Formalizar arquitetura de informação e mapa de telas antes de novo redesign.
-- [ ] Inventariar todos os requisitos históricos de interface, corretoras e mercados e reconciliá-los com esta seção.
+- [x] Formalizar arquitetura de informação e mapa de telas (`docs/INFORMATION_ARCHITECTURE.md`, PR #150).
+- [x] Inventariar páginas/rotas e reconciliar requisitos históricos de interface e plataformas (PRs #151–#152; inventário estático das 12 páginas/rotas).
 - [ ] Definir o catálogo de corretoras/plataformas e a matriz de capacidade por mercado: dados, conta, análise, paper e execução (execução continua bloqueada).
 - [ ] Não liberar no fluxo guiado opções cujo caminho de dados/análise/risco/paper ainda não esteja validado.
 
