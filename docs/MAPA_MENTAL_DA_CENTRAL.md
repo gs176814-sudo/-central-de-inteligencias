@@ -1,6 +1,6 @@
 > **Espelho público para consulta — 30/12/2026.**
-> Este arquivo é uma cópia de consulta do mapa mantido no repositório privado gs176814-sudo/central-obsidian.
-> A fonte oficial permanece privada. Atualizações futuras do mapa devem ser refletidas neste espelho.
+> Cópia do mapa mantido no repositório privado `gs176814-sudo/central-obsidian`.
+> A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
 
 ---
 > **Atualização de continuidade — 30/12/2026, após PR #172:**
@@ -14,7 +14,7 @@
 
 > **Auditoria de continuidade do mapa — 30/12/2026, após PR #172:**
 > - Estado de referência confirmado: PRs #145 e #149–#172 integradas; PR #170 está no deploy Render `dep-dcqduf7lot8c7381mva0` (`live`). PRs #171–#172 são documentação/CI e não exigem novo deploy de runtime.
-> - PR #173 (`fix/forecast-evaluation-rotating-cursor`) está aberta e não integrada. O CI inicial `52736491543` falhou porque o novo teste não tinha o decorator de mock para `evaluate`; correção aplicada no commit `a481da1e3073b544409d801682ff0d3b3d4f1454`, com novo CI `52748327338` em execução na última consulta. Não marcar como concluída nem publicar até CI aprovado e revisão do desenho.
+> - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy de runtime ainda precisa ser confirmado nesta continuidade.
 > - Auditoria estática da PR #173 também identificou limites ainda não resolvidos: cursor mantido apenas em variável JavaScript (perde-se ao recarregar), avanço de apenas `limit=3` apesar da janela de 500 itens e contagem `pending` restrita à janela consultada. Corrigir o desenho de retomada/contagem, não apenas o teste.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
 > - A validação manual visual/E2E do CEO permanece adiada por decisão explícita; é uma etapa de aceite posterior, não autorização para parar a engenharia nem evidência de conclusão funcional.
@@ -710,3 +710,157 @@ Links de evidência:
 - https://github.com/gs176814-sudo/-central-de-inteligencias/pull/173
 
 **Regra de manutenção:** novo módulo, remoção, mudança de escopo ou teste relevante deve ser registrado neste inventário no mesmo ciclo em que for implementado. Antes de criar teste novo, pesquisar por cobertura equivalente neste catálogo.
+
+
+## 13. Catálogo único de testes e regra de execução — 30/12/2026
+
+**Inventário da branch main após PR #173:** 35 módulos de teste e 418 métodos `test_*`. A relação abaixo foi extraída dos arquivos de teste do commit integrado `70075de2f38e262340c7b9ecb70df3f694613528`. Este é o índice para selecionar testes existentes antes de criar novos; não duplicar um teste sem verificar se o caso já está coberto.
+
+### Protocolo obrigatório: trabalha → registra → trabalha → registra
+
+1. Antes de editar, identificar arquivos, funções e contratos afetados e consultar este catálogo.
+2. Mapear cada mudança para os testes existentes que já cobrem a lógica. Reutilizar/estender o caso existente quando ele cobre a mesma regra; criar novo teste somente para comportamento novo ou lacuna demonstrada.
+3. Depois da alteração, executar primeiro o menor conjunto relevante (método/classe/módulo) e registrar imediatamente commit, comando, resultado e evidência.
+4. Se o teste direcionado falhar, corrigir antes de ampliar a execução; não repetir testes aprovados sem mudança no código ou na hipótese testada.
+5. Ampliar para módulos adjacentes quando houver interface/contrato compartilhado, autenticação, persistência, fonte de dados, estado global ou integração entre componentes afetados.
+6. Executar a suíte completa antes de merge de mudanças de backend, schema, autenticação, runtime de agentes, risco, dados compartilhados ou quando o impacto não puder ser isolado.
+7. Após CI completo aprovado no mesmo SHA, não rodar novamente a suíte completa apenas por ter ocorrido o merge. Verificar o status do CI já executado; repetir somente se o commit mudou, o CI falhou/cancelou, ou apareceu evidência de regressão.
+8. Mudanças apenas documentais não exigem testes de runtime; mudanças apenas de workflow/CI exigem validar o próprio workflow, sem deploy da aplicação.
+9. Deploy manual somente após CI aprovado quando o código de runtime mudar. Após publicar, verificar deploy e health; isso não substitui E2E manual.
+10. Toda execução deve ser registrada no **Registro de execuções** abaixo. Não marcar teste como executado sem run ID/saída verificável.
+
+### Comandos de referência
+
+- Teste específico: `python -m unittest tests.test_<modulo>.Classe.test_nome`
+- Módulo afetado: `python -m unittest tests.test_<modulo>`
+- Suíte completa: usar exatamente o comando do workflow `.github/workflows/central-tests.yml` (não criar uma segunda bateria equivalente).
+- Verificar workflow/CI: consultar o run associado ao SHA; não iniciar novo run se o existente já está em execução ou terminou com sucesso.
+
+### Matriz de agrupamento dos módulos
+
+- **Agentes, provedores e validação:** `test_agent_runtime.py`, `test_agent_validation.py`, `test_ai_providers.py`, `test_analysis_workflow.py`, `test_forecast_journal.py`.
+- **Mercado, origem e conectores:** `test_market_intelligence.py`, `test_market_api.py`, `test_order_book.py`, `test_binance_account.py`, `test_binance_futures.py`, `test_binance_margin.py`, `test_binance_options.py`, `test_mt5_bridge.py`, `test_manual_market_data.py`.
+- **Macro, notícias e calendário:** `test_macro_intelligence.py`, `test_global_news.py`, `test_economic_calendar.py`.
+- **Previsões, avaliação e aprendizagem:** `test_forecast_evaluation.py`, `test_forecast_journal.py`, `test_learning_engine.py`, `test_attribution.py`.
+- **Persistência, API, interface e memória:** `test_central_store.py`, `test_central_web.py`, `test_central_core.py`, `test_assistant_memory.py`, `test_manager_chat.py`.
+- **Risco, simulação e proteção:** `test_risk_engine.py`, `test_paper_risk_api.py`, `test_paper_trading.py`, `test_sizing.py`, `test_circuit_breakers.py`, `test_take_profit.py`, `test_gate_alert.py`, `test_anomaly_alerts.py`.
+- **Infraestrutura e formatação:** `test_backtesting.py`, `test_log_format.py`.
+
+### Relação completa dos casos existentes
+
+### `tests/test_agent_runtime.py` — 29 testes
+test_reports_unconfigured_without_secret · test_single_agent_uses_server_side_key · test_manager_payload_compacts_raw_audit_vectors_but_keeps_gate_results · test_large_snapshot_is_compacted_below_request_limit · test_transient_primary_failure_uses_openrouter_free · test_deprecated_model_404_uses_openrouter_free_fallback · test_non_transient_primary_failure_does_not_use_openrouter · test_http_413_has_specific_provider_message · test_provider_connection_check_verifies_live_call · test_provider_connection_check_reports_missing_key · test_provider_quota_headers_update_token_budget · test_generates_two_groups_of_three_and_manager_gate · test_extracts_text_from_openai_compatible_content_parts · test_rejects_malformed_provider_response_with_specific_reason · test_audit_inputs_are_forwarded_to_agent_context · test_groq_token_reset_duration_formats_are_parsed · test_daily_request_budget_blocks_when_rpd_is_exhausted · test_provider_pacer_waits_for_token_window_reset · test_primary_auth_or_payment_failure_uses_openrouter_free_fallback · test_sambanova_payment_required_is_openrouter_fallback_eligible · test_gemini_default_uses_current_flash_lite_model · test_trade_plan_requires_independent_validation_and_all_review_gates · test_trade_plan_accepts_valid_long_and_short_with_fresh_data · test_trade_plan_rejects_stale_local_observation · test_trade_plan_rejects_stale_candle_and_missing_timestamps · test_trade_plan_rejects_invalid_geometry_and_low_reward_ratio · test_manager_blocks_trade_plan_when_one_specialist_is_unavailable · test_retry_after_http_date_is_respected_and_rate_headers_are_captured · test_technical_agent_payload_receives_price_action_and_recent_ohlcv
+
+### `tests/test_agent_validation.py` — 9 testes
+test_valid_snapshot_passes_all_deterministic_checks · test_rejects_audit_windows_that_do_not_match_full_close_history · test_rejects_tampered_sma_and_rsi · test_rejects_inconsistent_spread_and_depth · test_rejects_stale_snapshot · test_future_macro_data_fails_closed · test_missing_audit_or_order_book_is_inconclusive · test_reviewer_gate_requires_explicit_clear_json · test_synthesis_gate_blocks_unresolved_divergence
+
+### `tests/test_ai_providers.py` — 16 testes
+test_role_routes_to_gemini_when_configured · test_general_manager_routes_to_groq_when_configured · test_risk_management_routes_to_gemini_when_configured · test_gemini_default_uses_current_free_tier_flash_lite · test_volume_and_liquidity_routes_to_gemini_when_configured · test_unconfigured_role_falls_back_to_groq · test_cloudflare_requires_account_id_as_well_as_token · test_recoverable_model_and_payment_http_errors_allow_free_fallback · test_compatible_call_normalizes_payload_and_never_returns_secret · test_response_text_accepts_plain_string_and_text_parts · test_response_text_ignores_reasoning_without_final_answer · test_response_text_rejects_non_text_content_parts · test_response_text_accepts_legacy_choice_text · test_response_text_accepts_object_output_text_and_refusal · test_response_text_skips_empty_choice_and_uses_next_visible_answer · test_response_text_diagnostics_describe_shape_without_leaking_reasoning
+
+### `tests/test_analysis_workflow.py` — 7 testes
+test_returns_seven_distinct_review_roles · test_does_not_claim_probability_or_enable_execution · test_marks_missing_macro_and_order_book_data · test_reports_official_macro_values_when_available · test_reports_official_news_when_macro_series_unavailable · test_reports_calendar_context_even_without_upcoming_events · test_reports_order_book_spread_and_depth_when_available
+
+### `tests/test_anomaly_alerts.py` — 5 testes
+test_volume_spike_is_never_announced · test_breakout_warning_is_never_announced · test_critical_while_active_wakes_the_loop_without_its_own_message · test_critical_while_halted_sends_one_compact_alert · test_emergency_wake_text_names_the_trigger
+
+### `tests/test_assistant_memory.py` — 7 testes
+test_memory_is_versioned_and_append_audited · test_memory_isolated_from_dashboard_snapshot_and_records · test_archived_memory_is_hidden_from_default_list · test_rejects_invalid_memory_keys_and_status · test_memory_api_requires_ceo_authentication · test_memory_api_saves_reads_and_exposes_version_history · test_memory_api_rejects_invalid_payload
+
+### `tests/test_attribution.py` — 17 testes
+test_bullish_leading_text · test_bearish_headwinds · test_mixed_and_empty_are_neutral · test_bull_and_bear_mentions_tally · test_action_maps_to_decision_agent · test_ml_gate_flags · test_small_sample_is_insufficient · test_under_target_is_accumulating · test_zero_spread_at_target_flags_review · test_positive_spread_at_target_contributes · test_spread_is_bull_avg_minus_bear_avg · test_decisive_hits_use_2pct_band · test_ml_gate_scores_only_gate_cycles · test_regime_split_records_aligned_move · test_calibration_buckets · test_corrupt_cross_symbol_rows_excluded · test_report_text_renders
+
+### `tests/test_backtesting.py` — 14 testes
+test_flat_series_has_no_trades_and_no_return · test_rising_market_enters_without_lookahead · test_rejects_invalid_costs_and_prices · test_walk_forward_accepts_999_candles_and_rejects_1000 · test_accepts_999_candles_and_rejects_1000 · test_final_liquidation_costs_are_included_in_drawdown_and_equity_curve · test_returns_complete_equity_curve_for_drawdown_audit · test_spread_reduces_net_return_and_is_reported · test_walk_forward_uses_expanding_train_and_later_test_windows · test_walk_forward_parameter_selection_does_not_see_future_test_data · test_walk_forward_requires_full_train_and_test_window · test_rejects_invalid_spread_assumption · test_rejects_inconsistent_ohlc_and_invalid_volume · test_rejects_unsorted_candles
+
+### `tests/test_binance_account.py` — 4 testes
+test_unconfigured_status · test_fetches_only_nonzero_balances · test_rejects_exchange_auth_failure · test_451_exposes_sanitized_exchange_reason
+
+### `tests/test_binance_futures.py` — 7 testes
+test_returns_mark_basis_funding_and_open_interest · test_negative_funding_identifies_shorts_paying_longs · test_one_failed_endpoint_returns_partial_context · test_invalid_mark_response_degrades_to_partial_when_open_interest_is_valid · test_both_endpoints_unavailable_raise_safe_error · test_rejects_invalid_symbol_before_network · test_non_finite_funding_rate_degrades_to_partial_context
+
+### `tests/test_binance_margin.py` — 6 testes
+test_returns_cross_margin_eligibility_and_price_index · test_non_marginable_pair_is_explicit_false_not_missing · test_pair_endpoint_failure_returns_partial_when_index_exists · test_rejects_invalid_symbol_before_network · test_requires_api_key_without_exposing_it · test_both_market_data_endpoints_unavailable_raise_safe_error
+
+### `tests/test_binance_options.py` — 4 testes
+test_returns_near_money_contracts_with_greeks_and_iv · test_index_failure_returns_partial_with_explicit_proxy_selection · test_rejects_invalid_underlying_before_network · test_catalog_failure_raises_safe_error
+
+### `tests/test_central_core.py` — 6 testes
+test_exact_scope_and_one_time_consumption · test_changed_quantity_cannot_reuse_approval · test_pending_and_rejected_requests_cannot_be_consumed · test_expired_request_cannot_be_approved · test_registry_rejects_duplicate_venues · test_live_submission_fails_closed_by_default
+
+### `tests/test_central_store.py` — 52 testes
+test_postgres_url_selects_postgres_backend · test_configured_store_prefers_database_url · test_persists_records_between_store_instances · test_in_memory_database_persists_between_connections · test_record_listing_supports_bounded_pagination · test_update_and_delete_are_scoped_to_resource · test_audit_log_records_mutations · test_crud_mutations_increment_snapshot_revision · test_stale_snapshot_cannot_overwrite_crud_mutations · test_rejects_unknown_resource · test_server_generated_id_cannot_be_overridden_by_record_data · test_allowed_resources_are_explicit · test_snapshot_round_trip_preserves_records_and_audits_replacement · test_stale_snapshot_revision_cannot_overwrite_newer_data · test_snapshot_rejects_duplicate_ids_without_replacing_existing_data · test_audit_events_support_newest_first_pagination_without_changing_default · test_paper_trade_lifecycle_is_recorded_in_audit_log · test_trade_proposals_persist_and_accept_only_one_terminal_decision · test_trade_proposals_reject_invalid_records_and_terminal_states · test_market_forecast_journal_persists_and_updates_without_touching_snapshot · test_market_forecast_history_supports_offset_pagination_and_total_count · test_market_forecast_history_can_be_ordered_oldest_first · test_runtime_state_persists_between_store_instances · test_market_forecast_update_is_guarded_by_expected_snapshot · test_market_forecast_rejects_invalid_kind_and_non_finite_json · test_manager_chat_routes_live_market_requests_to_guided_workflow · test_manager_chat_does_not_route_general_education_as_live_market_request · test_market_proposal_requires_ceo_decision_and_live_price_revalidation · test_private_api_responses_are_not_cacheable_and_have_security_headers · test_health_does_not_require_authentication · test_health_probe_does_not_wait_for_or_query_the_database · test_health_requires_server_authentication_secret · test_authenticated_system_diagnostics_pings_database · test_system_diagnostics_reports_database_failure_without_leaking_details · test_data_routes_reject_missing_or_invalid_token · test_oversized_request_body_is_rejected · test_api_pagination_and_limit_validation · test_snapshot_requires_authentication_and_round_trips · test_snapshot_rejects_duplicate_ids · test_web_interface_is_served_from_api_origin · test_authenticated_crud_and_audit · test_login_creates_secure_cookie_and_restores_authenticated_session · test_login_rejects_invalid_token_without_session_cookie · test_mt5_snapshots_upsert_latest_and_audit_without_unbounded_history · test_mt5_snapshot_rejects_out_of_order_older_data · test_manual_market_snapshots_upsert_per_venue_and_audit · test_manual_market_snapshot_rejects_out_of_order_import · test_manual_market_snapshot_rejects_older_candles_even_if_uploaded_later · test_paper_trade_api_requires_evidence_and_risk_then_persists_close · test_manual_close_returns_conflict_if_trade_changed_concurrently · test_authenticated_monitor_closes_virtual_trade_when_closed_candle_hits_target · test_monitor_requires_ceo_authentication
+
+### `tests/test_central_web.py` — 25 testes
+test_dashboard_is_standalone_and_portuguese · test_multi_agent_market_review_persists_forecast · test_external_execution_is_explicitly_disabled · test_core_workflows_are_present · test_cancel_keeps_local_data_but_keeps_backend_authenticated · test_expired_session_is_detected_and_reconnect_is_requested · test_paper_trade_ui_displays_entry_and_exit_spread_provenance · test_connector_status_panel_is_explicit_about_live_and_historical_state · test_forecast_evaluation_uses_backend_persistent_cursor · test_forecast_history_shows_sample_gated_performance_summary · test_walk_forward_ui_calls_oos_endpoint_and_shows_folds · test_backtest_requires_and_passes_explicit_spread · test_paper_risk_and_manual_trade_include_quoted_spread · test_paper_trading_uses_restored_http_only_session_without_token · test_docker_entrypoint_forwards_termination_to_uvicorn · test_agent_status_uses_effective_provider_instead_of_hardcoding_groq · test_agent_execution_exposes_operational_status_not_internal_findings · test_no_remote_script_or_stylesheet_dependencies · test_paper_monitor_runs_every_minute_only_when_page_visible · test_appearance_preferences_support_light_dark_and_accent_palettes · test_integration_status_copy_matches_real_capabilities · test_broker_catalog_distinguishes_platform_capabilities_and_limits · test_agent_team_panel_reads_last_persisted_role_status · test_broker_catalog_selects_correct_manual_csv_venue · test_guided_analysis_uses_explicit_broker_and_manual_csv_source
+
+### `tests/test_circuit_breakers.py` — 19 testes
+test_healthy_portfolio_proceeds · test_new_peak_updates_baseline · test_daily_loss_halts_and_persists · test_daily_loss_at_2_9_pct_does_not_halt · test_weekly_loss_halts_and_persists · test_new_iso_week_resets_baseline · test_consecutive_losses_halt · test_win_breaks_the_streak · test_drawdown_10pct_halves_sizing · test_recovery_restores_full_sizing · test_drawdown_20pct_halts · test_auto_start_suppressed_while_halted · test_auto_start_runs_when_not_halted · test_frozen_window_halts_without_a_watermark · test_trades_at_or_before_the_watermark_are_ignored · test_start_sets_the_watermark_to_the_newest_trade · test_breaker_check_after_start_proceeds · test_new_losses_after_start_still_halt · test_start_with_no_trades_does_not_crash
+
+### `tests/test_economic_calendar.py` — 8 testes
+test_parses_ics_with_timezone_and_folded_lines · test_parses_all_day_event · test_rejects_oversized_or_invalid_payload · test_impact_heuristic_is_explicit · test_policy_meetings_and_strategy_events_match_official_schedule · test_policy_events_have_sources_and_ids · test_calendar_filters_horizon_and_keeps_partial_sources · test_rejects_naive_now
+
+### `tests/test_forecast_evaluation.py` — 14 testes
+test_only_matured_horizons_are_selected · test_long_forecast_records_raw_and_directional_return · test_short_forecast_uses_inverse_directional_return · test_flat_price_is_neutral_not_a_directional_miss · test_no_entry_records_market_return_without_directional_hit · test_missing_candle_is_marked_unavailable_not_guessed · test_mixed_evaluated_and_unavailable_horizons_are_partial · test_missing_horizon_state_is_treated_as_pending · test_evaluator_does_not_fetch_before_any_horizon_matures · test_performance_summary_hides_accuracy_below_minimum_sample · test_performance_summary_groups_by_asset_timeframe_source_regime_direction_and_horizon · test_performance_summary_does_not_count_unavailable_or_no_entry_as_directional · test_performance_summary_keeps_sources_separate_for_same_market_group · test_non_binance_forecasts_are_not_evaluated_using_binance_proxy
+
+### `tests/test_forecast_journal.py` — 10 testes
+test_persists_provider_fallback_and_independent_gate_metadata · test_persists_exact_market_source_and_market_label · test_builds_complete_proposal_with_market_and_agent_audit · test_blocks_proposal_when_independent_validation_or_review_gates_are_missing · test_blocks_proposal_when_any_specialist_is_unavailable · test_blocks_proposal_when_manager_is_unavailable · test_records_sem_entrada_without_inventing_direction_or_levels · test_blocks_proposal_when_reference_price_or_timestamps_are_missing · test_still_records_sem_entrada_when_market_reference_data_is_missing · test_persists_manual_only_signal_without_upgrading_it_to_a_proposal
+
+### `tests/test_gate_alert.py` — 5 testes
+test_no_gate_no_alert · test_buy_gate_numbers_match_validated_barriers · test_sell_gate_flips_direction · test_gate_sends_alert_and_logs_event · test_hold_cycle_stays_silent
+
+### `tests/test_global_news.py` — 4 testes
+test_parses_rss_items · test_parses_atom_items · test_rejects_oversized_feed · test_global_reader_returns_partial_sources
+
+### `tests/test_learning_engine.py` — 13 testes
+test_create_valid_observation · test_rejects_invalid_observation · test_rejects_non_finite_reference_prices · test_rejects_non_finite_realized_prices · test_resolves_directional_outcome · test_equal_price_is_neutral_not_incorrect · test_neutral_observations_do_not_distort_directional_accuracy · test_resolved_observation_cannot_be_resolved_twice · test_summary_warns_about_small_sample · test_forecast_feedback_is_grouped_by_horizon_and_source · test_forecast_feedback_marks_small_samples_insufficient · test_trade_feedback_uses_only_matching_closed_symbol_and_interval · test_trade_feedback_empty_sample_is_explicit
+
+### `tests/test_log_format.py` — 2 testes
+test_no_source_uses_a_thousands_separator_in_percent_format · test_httpx_logger_has_its_own_warning_level
+
+### `tests/test_macro_intelligence.py` — 5 testes
+test_fetch_sgs_series_parses_official_values · test_rejects_future_sgs_observation · test_rejects_unknown_series · test_fetches_official_ibc_br_series · test_macro_snapshot_keeps_partial_data
+
+### `tests/test_manager_chat.py` — 5 testes
+test_chat_persists_user_and_manager_reply_without_changing_snapshot_revision · test_chat_history_is_isolated_by_conversation · test_chat_records_user_message_when_no_provider_is_configured · test_chat_requires_ceo_authentication · test_chat_validates_conversation_id_and_message_length
+
+### `tests/test_manual_market_data.py` — 7 testes
+test_parses_fresh_iq_option_csv · test_parses_semicolon_csv_with_decimal_comma · test_rejects_bad_ohlc_and_unsupported_columns · test_rejects_candle_spacing_that_does_not_match_timeframe · test_rejects_malformed_quoted_csv · test_rejects_too_few_rows_and_invalid_timestamp_timezone · test_marks_historical_manual_snapshot_stale
+
+### `tests/test_market_api.py` — 44 testes
+test_session_cookie_slides_forward_on_authenticated_activity · test_expired_session_cookie_is_rejected · test_manual_paper_close_uses_current_public_order_book_spread · test_manual_paper_close_falls_back_to_entry_spread_if_order_book_unavailable · test_approved_proposal_endpoint_creates_linked_paper_trade_once · test_approved_proposal_endpoint_rejects_modified_hash · test_manual_csv_import_and_market_analysis_fallback · test_manual_binary_options_feed_never_produces_an_entry_plan · test_manual_csv_forecast_is_evaluated_from_same_venue_candles · test_manual_csv_is_used_after_binance_and_mt5_are_unavailable · test_manual_csv_import_rejects_stale_data_and_bad_auth · test_mt5_bridge_requires_a_separate_configured_token · test_mt5_bridge_receives_allow_listed_market_snapshot · test_mt5_bridge_rejects_wrong_token_and_extra_account_fields · test_mt5_forecast_horizon_is_evaluated_from_local_closed_candles · test_mt5_technical_analysis_accepts_broker_suffix_symbols · test_mt5_snapshot_can_feed_multi_agent_review_when_binance_lacks_symbol · test_market_routes_require_ceo_authentication · test_market_analysis_route_uses_public_candle_pipeline · test_integrated_report_route_consolidates_seven_roles · test_backtest_route_validates_and_runs_without_order_execution · test_walk_forward_route_passes_explicit_costs_and_windows · test_backtest_routes_reject_1000_closed_candles · test_connector_status_checks_public_feeds_without_private_margin_access · test_connector_status_marks_old_spot_candle_stale · test_connector_status_rejects_invalid_symbol_before_network_checks · test_llm_agent_route_passes_public_context_and_keeps_execution_disabled · test_post_agent_route_persists_forecast_and_get_lists_it · test_forecast_evaluation_route_updates_only_the_journal · test_evaluation_skips_newest_immature_forecasts_to_process_older_matured_one · test_forecast_evaluation_cursor_persists_and_reaches_records_beyond_first_500 · test_forecast_evaluation_route_requires_ceo_authentication · test_futures_context_route_is_public_data_only_and_authenticated · test_options_context_route_is_authenticated_and_read_only · test_margin_context_route_is_authenticated_and_read_only · test_market_forecast_history_endpoint_paginates_and_reports_total · test_market_forecast_history_requires_ceo_authentication · test_market_analysis_defaults_to_binance_spot_without_implicit_fallback · test_explicit_mt5_source_does_not_fall_back_to_binance · test_explicit_manual_csv_source_selects_exact_venue · test_explicit_manual_source_requires_valid_venue_and_source_mode · test_mt5_multi_agent_review_is_analysis_only_until_its_paper_workflow_exists · test_agent_review_route_passes_selected_manual_venue · test_analysis_only_source_persists_forecast_without_creating_proposal
+
+### `tests/test_market_intelligence.py` — 16 testes
+test_validate_request_normalizes_symbol · test_accepts_maximum_closed_candle_limit_and_rejects_above_binance_api_limit · test_rejects_invalid_interval_and_limit · test_analysis_returns_traceable_read_only_result · test_wilder_rsi_handles_flat_and_one_directional_series · test_fetch_discards_open_candle_and_keeps_requested_closed_count · test_fetch_uses_binance_1000_row_cap_for_999_closed_candles · test_fetch_rejects_too_few_closed_candles · test_rejects_non_finite_candle_prices · test_rejects_non_finite_candle_volume · test_rejects_inconsistent_ohlc_ranges · test_rejects_non_chronological_or_duplicate_candles · test_rejects_invalid_candle_time_range · test_rejects_insufficient_candles · test_price_action_reports_structure_and_closed_candles_for_chart · test_price_action_requires_close_for_breakout
+
+### `tests/test_mt5_bridge.py` — 4 testes
+test_collect_snapshot_uses_closed_bars_only · test_rejects_unsupported_timeframe · test_post_snapshot_uses_separate_bearer_token · test_bridge_source_has_no_trading_or_account_access_calls
+
+### `tests/test_order_book.py` — 6 testes
+test_calculates_spread_and_bid_depth_imbalance · test_reports_snapshot_metadata_and_top_of_book_microprice · test_rejects_unsorted_or_duplicate_book_levels · test_rejects_crossed_book · test_rejects_non_finite_prices_and_quantities · test_rejects_empty_book
+
+### `tests/test_paper_risk_api.py` — 4 testes
+test_requires_all_simulation_assumptions_explicitly · test_spread_assumption_is_required · test_calculates_without_creating_a_trade_or_order · test_daily_loss_lockout_returns_zero_quantity
+
+### `tests/test_paper_trading.py` — 24 testes
+test_open_and_close_trade_after_fees · test_manual_exit_spread_overrides_entry_assumption_and_is_audited · test_automatic_exit_falls_back_to_entry_spread_when_no_exit_quote_exists · test_rejects_invalid_open · test_rejects_double_close · test_paper_trade_store_persists_separately · test_summary_counts_only_closed_results · test_evidence_risk_and_slippage_are_recorded · test_rejects_spread_that_erases_net_target_distance · test_close_rejects_corrupted_spread_assumption · test_quoted_spread_is_applied_on_both_sides · test_stop_and_target_must_match_long_direction · test_timezone_is_required_for_market_evidence · test_exit_slippage_and_r_multiple_are_included · test_summary_reports_profit_factor_drawdown_and_expectancy · test_monitor_triggers_stop_on_closed_candle · test_monitor_triggers_target_and_records_reason · test_monitor_assumes_stop_first_when_both_levels_hit_same_candle · test_monitor_ignores_candles_that_closed_before_entry · test_monitor_flags_entry_older_than_available_history · test_monitor_close_update_is_idempotent_against_stale_snapshot · test_monitor_ignores_entry_candle_that_started_before_position_was_saved · test_approved_proposal_is_consumed_atomically_with_linked_paper_trade · test_approved_proposal_rejects_hash_mismatch_without_creating_trade
+
+### `tests/test_risk_engine.py` — 7 testes
+test_sizes_position_under_risk_and_exposure_caps · test_daily_loss_limit_blocks_new_risk · test_existing_exposure_limits_size · test_quoted_spread_reduces_quantity_and_net_reward · test_non_positive_net_reward_after_costs_blocks_sizing · test_rejects_wrong_long_price_order · test_rejects_non_finite_inputs
+
+### `tests/test_sizing.py` — 8 testes
+test_plain_buy_uses_risk_recommendation · test_drawdown_scale_halves_the_executed_amount · test_scale_never_drops_below_the_floor · test_gate_buy_earns_the_multiplier · test_gate_buy_respects_the_ceiling · test_gate_multiplier_stacks_on_drawdown_scale · test_sell_ignores_the_buy_gate · test_hold_style_decisions_untouched
+
+### `tests/test_take_profit.py` — 5 testes
+test_dust_below_min_notional_is_refused_before_submit · test_position_above_min_notional_is_sold · test_success_line_is_actually_written_to_the_log · test_exchange_rejection_feeds_the_execution_health_monitor · test_gate_skip_does_not_count_as_an_execution_outcome
+
+### Registro de execuções
+
+| Data | SHA/PR | Escopo | Resultado | Evidência |
+|---|---|---|---|---|
+| 30/12/2026 | PR #173, head `986a88f202463cb70f144d1bf8cad87ffbbf9ce4` | Suíte completa; 418 testes | **Aprovado** antes do merge | CI run `52749070033`; log final `Ran 418 tests`, `OK`. PR integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. |
+| 30/12/2026 | PR #173, commit anterior `f2cf2fa571475a83b810b58fd638036acb1b43aa` | Suíte completa; 416 testes | Falhou em 1 novo teste por falta de decorator de mock | CI run `52736491543`; corrigido antes do CI aprovado. Não repetir esse erro: o caso atualizado já está no catálogo. |
+
+**Não duplicar:** antes de escrever qualquer teste novo, procurar o comportamento no nome e no corpo dos casos acima; se já existir, estender o teste ou adicionar uma asserção específica no mesmo caso. Teste novo exige registrar qual lacuna não é coberta pelos casos existentes.
+
+**Limite do catálogo:** ele descreve testes automatizados existentes no repositório. Não inclui validação visual/E2E manual, que continua adiada por decisão do CEO e deve permanecer em lista separada até autorização.
+
