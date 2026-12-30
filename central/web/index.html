@@ -121,6 +121,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div class="nav-group"><span class="nav-group-label">Operações</span>
 <button data-page="operations">▣ Operações e paper trading</button>
 <button data-page="approvals">✓ Aprovações</button>
+<button data-page="browser">▣ Controle do navegador</button>
 </div>
 <div class="nav-group"><span class="nav-group-label">Equipe de IA</span>
 <button data-page="intelligence">◇ Equipe de IA</button>
@@ -259,6 +260,40 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <p>O catálogo pode crescer, mas cada conector exige API oficial, custo zero, disponibilidade regional, permissões mínimas, dados verificáveis e testes de falha.</p>
 <ul><li>Nenhuma corretora adicional está declarada como integrada.</li><li>Não serão usadas APIs não oficiais, scraping ou credenciais de sessão.</li></ul>
 </article>
+</div>
+</section>
+<section id="browser" class="page">
+<div class="heading"><div><h2>Controle seguro do navegador</h2><p>Pareamento revogável, fila persistente e execução sequencial em abas explicitamente autorizadas.</p></div></div>
+<div class="notice">A extensão nunca recebe o token CEO. O pareamento usa código temporário de uso único; cada navegador recebe credencial própria revogável. A autorização da aba é iniciada no popup da extensão. Somente HTTPS e origens explicitamente permitidas. Sites financeiros, senhas, envio de formulários e ações destrutivas permanecem bloqueados.</div>
+<div class="panel">
+<h3>1. Parear um navegador</h3>
+<p class="small muted">Informe as origens HTTPS públicas que este dispositivo poderá controlar. Use apenas páginas não financeiras e de confiança. Exemplo: https://example.com</p>
+<label for="browserAllowedOrigins">Origens autorizadas (separadas por vírgula)</label>
+<input id="browserAllowedOrigins" value="https://example.com" maxlength="2000">
+<div class="row"><button type="button" class="primary" id="browserCreatePairing">Gerar código temporário</button><span id="browserPairingStatus" class="small muted">Código válido por 5 minutos e utilizável uma única vez.</span></div>
+<div id="browserPairingCode" class="notice hidden" style="font-size:18px;font-weight:800;letter-spacing:.12em"></div>
+</div>
+<div class="panel">
+<div class="row" style="justify-content:space-between"><h3>2. Dispositivos pareados</h3><button type="button" id="browserRefreshDevices">Atualizar</button></div>
+<p class="small muted">No Chrome, abra o popup da extensão, cole o código temporário e clique em “Parear dispositivo”. Depois, abra uma página permitida e clique em “Autorizar esta aba para tarefas remotas”.</p>
+<div id="browserDevices" class="list"><div class="empty">Conecte a sessão para consultar dispositivos.</div></div>
+</div>
+<div class="panel">
+<h3>3. Enviar uma tarefa autorizada</h3>
+<div class="form-grid">
+<div><label for="browserDevice">Dispositivo</label><select id="browserDevice"><option value="">Nenhum dispositivo ativo</option></select></div>
+<div><label for="browserOrigin">Origem permitida</label><select id="browserOrigin"><option value="">Selecione um dispositivo</option></select></div>
+<div><label for="browserAction">Ação</label><select id="browserAction"><option value="inspect">Inspecionar página</option><option value="click">Clicar em controle simples</option><option value="type">Preencher campo comum</option><option value="navigate">Navegar na mesma origem</option></select></div>
+<div><label for="browserSelector">Seletor CSS (clique/preenchimento)</label><input id="browserSelector" maxlength="300" placeholder="Ex.: button#continue"></div>
+<div class="full"><label for="browserValue">Texto (preenchimento)</label><input id="browserValue" maxlength="2000"></div>
+<div class="full"><label for="browserUrl">URL (navegação dentro da origem)</label><input id="browserUrl" maxlength="2000" placeholder="https://example.com/pagina"></div>
+</div>
+<button type="button" class="primary" id="browserQueueCommand">Adicionar tarefa à fila</button>
+<p class="small muted">A fila é persistente no banco. A extensão consulta em intervalos, executa uma tarefa por vez e envia o resultado. Comandos expiram; repetição usa chave idempotente.</p>
+</div>
+<div class="panel">
+<div class="row" style="justify-content:space-between"><h3>4. Histórico e evidências</h3><button type="button" id="browserRefreshCommands">Atualizar histórico</button></div>
+<div id="browserCommandHistory" class="list"><div class="empty">Nenhuma tarefa consultada.</div></div>
 </div>
 </section>
 <section id="operations" class="page">
@@ -1515,6 +1550,70 @@ async function load(){
 refresh.addEventListener('click',load);
 window.addEventListener('central-session-ready',load);
 if(window.centralGetApiToken?.())load();
+})();
+</script>
+<script id="browser-control-ui">
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const devices=$('browserDevices'),deviceSelect=$('browserDevice'),originSelect=$('browserOrigin'),history=$('browserCommandHistory');
+if(!devices||!deviceSelect||!history)return;
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,options={}){
+ const response=await fetch(path,{...options,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(options.headers||{})}});
+ const data=await response.json();if(!response.ok)throw Error(data.detail||'Falha na operação ('+response.status+').');return data;
+}
+function renderDevices(items){
+ devices.replaceChildren();deviceSelect.replaceChildren();
+ const active=items.filter(x=>x.status==='active');
+ if(!items.length)devices.append(Object.assign(document.createElement('div'),{className:'empty',textContent:'Nenhum dispositivo pareado.'}));
+ active.forEach(x=>{const card=document.createElement('article');card.className='item';
+ const title=document.createElement('strong');title.textContent=x.label+' • '+x.status;
+ const detail=document.createElement('p');detail.textContent='ID: '+x.id+'\nOrigens: '+(x.allowed_origins||[]).join(', ')+'\nÚltimo contato: '+(x.last_seen_at||'ainda não observado');
+ card.append(title,detail);
+ if(x.status==='active'){const revoke=document.createElement('button');revoke.type='button';revoke.className='danger';revoke.textContent='Revogar dispositivo';revoke.addEventListener('click',async()=>{if(!confirm('Revogar este dispositivo? A extensão perderá acesso à fila.'))return;try{await api('/api/browser/devices/'+encodeURIComponent(x.id)+'/revoke',{method:'POST'});await loadDevices();}catch(e){alert(e.message);}});card.append(revoke);}
+ devices.append(card);
+ });
+ items.filter(x=>x.status==='revoked').forEach(x=>{const p=document.createElement('p');p.className='small muted';p.textContent=x.label+' • revogado';devices.append(p);});
+ active.forEach(x=>{const option=document.createElement('option');option.value=x.id;option.textContent=x.label+' • '+x.id.slice(0,8);option.dataset.origins=JSON.stringify(x.allowed_origins||[]);deviceSelect.append(option);});
+ refreshOrigins();
+}
+function refreshOrigins(){const selected=deviceSelect.selectedOptions[0];originSelect.replaceChildren();const origins=selected?JSON.parse(selected.dataset.origins||'[]'):[];origins.forEach(origin=>{const option=document.createElement('option');option.value=origin;option.textContent=origin;originSelect.append(option);});}
+async function loadDevices(){try{const data=await api('/api/browser/devices');renderDevices(data.items||[]);}catch(e){devices.textContent='Não foi possível consultar dispositivos: '+e.message;}}
+async function loadCommands(){
+ const id=deviceSelect.value;if(!id){history.textContent='Selecione um dispositivo ativo.';return;}
+ try{const data=await api('/api/browser/commands?device_id='+encodeURIComponent(id)+'&limit=50');history.replaceChildren();const items=data.items||[];
+ if(!items.length){history.append(Object.assign(document.createElement('div'),{className:'empty',textContent:'Nenhuma tarefa registrada para este dispositivo.'}));return;}
+ items.forEach(x=>{const card=document.createElement('article');card.className='item';const title=document.createElement('strong');title.textContent=x.action+' • '+x.status;const detail=document.createElement('p');detail.textContent='Origem: '+x.origin+'\nCriada: '+x.created_at_utc+'\nExpira: '+x.expires_at+'\nResultado: '+JSON.stringify(x.result||'aguardando execução');card.append(title,detail);history.append(card);});
+ }catch(e){history.textContent='Histórico indisponível: '+e.message;}
+}
+$('browserCreatePairing').addEventListener('click',async()=>{
+ const origins=$('browserAllowedOrigins').value.split(',').map(x=>x.trim()).filter(Boolean);
+ $('browserCreatePairing').disabled=true;$('browserPairingStatus').textContent='Gerando código...';
+ try{const data=await api('/api/browser/pairing/start',{method:'POST',body:JSON.stringify({device_label:'Chrome do CEO',allowed_origins:origins})});$('browserPairingCode').textContent=data.code;$('browserPairingCode').classList.remove('hidden');$('browserPairingStatus').textContent='Código válido por 5 minutos. Digite-o no popup da extensão.';}
+ catch(e){$('browserPairingStatus').textContent='Pareamento não iniciado: '+e.message;}
+ finally{$('browserCreatePairing').disabled=false;}
+});
+$('browserRefreshDevices').addEventListener('click',loadDevices);
+$('browserRefreshCommands').addEventListener('click',loadCommands);
+deviceSelect.addEventListener('change',()=>{refreshOrigins();loadCommands();});
+$('browserAction').addEventListener('change',()=>{
+ const action=$('browserAction').value;
+ $('browserSelector').disabled=!(action==='click'||action==='type');
+ $('browserValue').disabled=action!=='type';$('browserUrl').disabled=action!=='navigate';
+});
+$('browserQueueCommand').addEventListener('click',async()=>{
+ const action=$('browserAction').value,device_id=deviceSelect.value,origin=originSelect.value;
+ if(!device_id||!origin){alert('Pareie e selecione um dispositivo ativo e uma origem permitida.');return;}
+ if(action!=='inspect'&&!confirm('Confirmar inclusão desta tarefa na fila? A extensão só executará se a aba autorizada estiver ativa.'))return;
+ const payload={device_id,action,origin,selector:$('browserSelector').value,value:$('browserValue').value,url:$('browserUrl').value,idempotency_key:crypto.randomUUID(),ttl_seconds:60};
+ const button=$('browserQueueCommand');button.disabled=true;
+ try{const data=await api('/api/browser/commands',{method:'POST',body:JSON.stringify(payload)});history.prepend(Object.assign(document.createElement('div'),{className:'notice',textContent:'Tarefa '+data.command.id+' adicionada à fila ('+data.command.status+').'}));await loadCommands();}
+ catch(e){alert('Tarefa não adicionada: '+e.message);}
+ finally{button.disabled=false;}
+});
+$('browserSelector').disabled=true;$('browserValue').disabled=true;$('browserUrl').disabled=true;
+window.addEventListener('central-session-ready',loadDevices);
+if(window.centralGetApiToken?.())loadDevices();
 })();
 </script>
 </body></html>
