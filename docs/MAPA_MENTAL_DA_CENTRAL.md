@@ -1287,6 +1287,28 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - Esta seção complementa a auditoria do secret GitHub/Render registrada acima. A pendência `CENTRAL_CEO_TOKEN` continua independente da PR #198.
 
 
+## PR #198 — encerramento, testes e publicação — 30/12/2026
+
+- **Estado final:** PR #198 merged e publicada. URL: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/198
+- HEAD aprovado: `68c102f53f92149481f5ab0d805465ae3725647c`. Merge commit na `main`: `dc46c6dab7888c19d5b5a353b1a16818d3c7e038`.
+- PR #193 foi encerrada como substituída pela #198, com comentário explicando a reconciliação. PR #193 não foi merged; manter histórico, não reabrir nem reutilizar a branch.
+- **Escopo integrado:** painel de análise exibe gráfico de candles fechados, estrutura de preço, volume e fluxo reportado, liquidez passiva, spread, profundidade em faixas 0,1%/0,5%/1%, qualidade OHLC, continuidade/lacunas, frescor e gates do radar. Botão de relatório integrado de sete papéis usa `/api/market/report`; a rota consolida os sete papéis e mantém somente leitura.
+- **Render:** serviço `central-de-inteligencias-2vea`, plano Free, AutoDeploy desligado. Deploy manual `dep-dcqp2jflk1mc73bu3qq0`, commit `dc46c6dab7888c19d5b5a353b1a16818d3c7e038`, estado final `live`; build succeeded e evento `deploy_ended/succeeded` em 23:19:13Z. Health check `GET /health` respondeu HTTP 200 durante a ativação.
+- URL publicada: https://central-de-inteligencias-2vea.onrender.com
+- **CI final:** run #52860469170 — success, SHA `68c102f53f92149481f5ab0d805465ae3725647c`. Jobs `unit-tests` e `web-e2e` concluídos com success.
+- **Testes finais:** 119 testes unitários aprovados em cinco grupos (9 + 34 + 46 + 24 + 6); 4 E2E aprovados. E2E cobriu renderização desktop, renderização mobile, navegação sem reload e skip link/foco por teclado. Artefato visual `central-web-visual-checks`, 814.139 bytes, ID `18284579578`, disponível até 07/01/2027.
+- **Teste da rota de relatório:** `test_integrated_report_route_consolidates_seven_roles` passou dentro do grupo de 46 testes de API.
+- **Limite da validação funcional:** código do painel e botão de relatório está presente na versão publicada; rota de relatório passou no teste automatizado; aplicação está live e health check respondeu 200. Não foi possível executar o clique do botão com uma sessão CEO autenticada no navegador nesta execução. Não afirmar que houve validação visual autenticada de ponta a ponta. Se o navegador conectado ficar disponível, validar o clique real sem repetir as suítes já aprovadas.
+- **Registro de falhas e correções para não repetir:**
+  - Run #52806307572, SHA `de4417d97c3fe00c1665bd5f7a44a8e786bbc102`: 1 falha de asserção; spread foi exibido como `2.5` em vez de `2.5000`. Corrigido na evolução da PR.
+  - Run #52806569903, SHA `17b1ac22d4c369f8db304e6ddd89c6c15b6a13ee`: 2 falhas de contrato da UI — expectativa literal `include_liquidity='true'` e texto de estado “Buscando candles da fonte selecionada”. Corrigidas no commit `d4d057d3dbddddfc9bf036e0a2957315e3e01b1f`.
+  - Run #52859692104, SHA `d4d057d3dbddddfc9bf036e0a2957315e3e01b1f`: E2E passou; unit tests falharam por sintaxe quebrada em `tests/test_market_intelligence.py`, caso `unverified_timestamp` deixado incompleto. Restaurado no commit `37d12618dd959385f41484f33e29dc50b9f7b0ea`.
+  - Run #52859941054, SHA `37d12618dd959385f41484f33e29dc50b9f7b0ea`: E2E passou; 7 testes de inteligência falharam por `has_exchange_trade_evidence` e variáveis de evidência de volume não definidas. Restauradas no commit `948a178574adb3d52d65eaaaea380df35aa010c6`.
+  - Run #52860284375, SHA `948a178574adb3d52d65eaaaea380df35aa010c6`: E2E passou; 7 testes falharam porque `price_action` não era calculado antes do retorno. Cálculo restaurado no commit `68c102f53f92149481f5ab0d805465ae3725647c`.
+  - Run #52860469170, SHA `68c102f53f92149481f5ab0d805465ae3725647c`: **CI final aprovado**; 119 unitários + 4 E2E passaram.
+- **Regra antirrepetição:** não repetir os testes finais da PR #198 no mesmo código/commit. Reexecutar somente testes diretamente afetados por mudança posterior; rodar suíte ampla apenas quando uma alteração transversal ou o CI exigir. Preservar todos os runs acima como histórico, inclusive falhas já corrigidas.
+- Execução financeira real continua desabilitada; nenhuma ordem foi enviada.
+
 ## Checklist executivo consolidado — atualização de escopo em 30/12/2026
 
 Este checklist substitui versões anteriores conflitantes do escopo. Preservar entregas já comprovadas; não reconstruir funcionalidades concluídas. Atualizar cada item somente com evidência verificável.
@@ -1300,11 +1322,12 @@ Base implementada; validação complementar pendente.
 - [x] Gates de consistência e proveniência.
 - [x] Indicadores de qualidade dos dados.
 - [x] PR #190 integrada e publicada — não reconstruir.
-- [ ] Concluir o painel integrado de evidências pela PR #198, sucessora/reconciliação da PR #193.
-- [ ] Validar CI verde da PR #198.
-- [ ] Integrar e publicar após aprovação.
-- [ ] Verificar o relatório integrado na aplicação.
-Observação: a PR #198 foi confirmada aberta, com 2 commits e 8 arquivos, mas CI verde, merge, deploy e validação funcional ainda não estavam comprovados na última consulta registrada.
+- [x] Concluir o painel integrado de evidências pela PR #198, sucessora/reconciliação da PR #193.
+- [x] Validar CI verde da PR #198 — run #52860469170, 119 testes unitários e 4 E2E aprovados.
+- [x] Integrar e publicar — merge commit `dc46c6dab7888c19d5b5a353b1a16818d3c7e038`; Render deploy `dep-dcqp2jflk1mc73bu3qq0` live.
+- [x] Verificar integração do relatório na aplicação — botão/endpoint presentes na versão publicada; teste `test_integrated_report_route_consolidates_seven_roles` aprovado; health check HTTP 200.
+- [ ] Validar o clique do relatório com sessão CEO autenticada no navegador; não foi possível executar essa interação autenticada nesta sessão.
+Observação: PR #193 encerrada como substituída pela #198. Não repetir os 123 testes finais sem mudança de código relevante.
 
 ### 2. Extensão Chrome e autonomia no navegador
 O usuário restabeleceu explicitamente esta frente como prioridade. Esta decisão substitui a orientação anterior de excluir a extensão do escopo.
