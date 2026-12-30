@@ -794,6 +794,9 @@ test_postgres_url_selects_postgres_backend · test_configured_store_prefers_data
 ### `tests/test_central_web.py` — 29 testes
 test_dashboard_is_standalone_and_portuguese · test_market_workspace_groups_panels_by_function_without_changing_routes · test_mobile_navigation_preserves_group_labels_and_touch_targets · test_overview_embeds_manager_chat_and_keeps_guided_workflow_separate · test_multi_agent_market_review_persists_forecast · test_external_execution_is_explicitly_disabled · test_core_workflows_are_present · test_cancel_keeps_local_data_but_keeps_backend_authenticated · test_expired_session_is_detected_and_reconnect_is_requested · test_paper_trade_ui_displays_entry_and_exit_spread_provenance · test_connector_status_panel_is_explicit_about_live_and_historical_state · test_forecast_evaluation_uses_backend_persistent_cursor · test_forecast_history_shows_sample_gated_performance_summary · test_walk_forward_ui_calls_oos_endpoint_and_shows_folds · test_backtest_requires_and_passes_explicit_spread · test_paper_risk_and_manual_trade_include_quoted_spread · test_paper_trading_uses_restored_http_only_session_without_token · test_docker_entrypoint_forwards_termination_to_uvicorn · test_agent_status_uses_effective_provider_instead_of_hardcoding_groq · test_agent_execution_exposes_operational_status_not_internal_findings · test_no_remote_script_or_stylesheet_dependencies · test_paper_monitor_runs_every_minute_only_when_page_visible · test_appearance_preferences_support_light_dark_and_accent_palettes · test_integration_status_copy_matches_real_capabilities · test_broker_catalog_distinguishes_platform_capabilities_and_limits · test_agent_team_panel_reads_last_persisted_role_status · test_agent_runtime_panel_groups_roles_by_real_orchestration_stage · test_broker_catalog_selects_correct_manual_csv_venue · test_guided_analysis_uses_explicit_broker_and_manual_csv_source
 
+### `tests/test_ci_test_selection.py` — 10 testes
+test_changed_unit_module_adds_api_regression_suite · test_paper_trading_adds_store_and_api_regressions · test_dashboard_html_selects_dashboard_contract_tests · test_server_change_requires_full_suite · test_workflow_or_dependency_change_requires_full_suite · test_changed_test_module_runs_only_that_module · test_test_helper_change_requires_full_suite · test_unknown_or_unmapped_code_requires_full_suite · test_local_bridge_runs_bridge_and_api_regressions · test_dispatch_override_requires_full_suite
+
 ### `tests/test_circuit_breakers.py` — 19 testes
 test_healthy_portfolio_proceeds · test_new_peak_updates_baseline · test_daily_loss_halts_and_persists · test_daily_loss_at_2_9_pct_does_not_halt · test_weekly_loss_halts_and_persists · test_new_iso_week_resets_baseline · test_consecutive_losses_halt · test_win_breaks_the_streak · test_drawdown_10pct_halves_sizing · test_recovery_restores_full_sizing · test_drawdown_20pct_halts · test_auto_start_suppressed_while_halted · test_auto_start_runs_when_not_halted · test_frozen_window_halts_without_a_watermark · test_trades_at_or_before_the_watermark_are_ignored · test_start_sets_the_watermark_to_the_newest_trade · test_breaker_check_after_start_proceeds · test_new_losses_after_start_still_halt · test_start_with_no_trades_does_not_crash
 
@@ -894,3 +897,16 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 - O workflow mantém `workflow_dispatch` para a suíte completa sob demanda. Push de squash-merge é ignorado quando o PR já validou o merge ref; commits diretos na main continuam executando CI.
 - Nenhum arquivo de runtime, banco, configuração de produção, credencial ou permissão financeira foi alterado nesta PR. Não requer deploy Render.
 - Próxima ação: aguardar o CI #179, corrigir qualquer falha, conferir a seleção por diff e só então solicitar/realizar merge conforme as regras do repositório. Depois do merge, atualizar mapa, espelho público e issue #29.
+
+---
+
+## Conclusão da PR #179 — 30/12/2026
+
+- **PR #179:** integrada por squash em `3984bc71be7e5694d244f694096d7217e2266141`.
+- **CI:** run `52758523782` aprovado; log final: `Ran 432 tests in 4.371s`, `OK`.
+- O catálogo passa a conter **36 módulos e 432 testes**. O módulo novo `tests/test_ci_test_selection.py` está listado com seus dez casos acima.
+- A execução desta PR foi completa porque o workflow foi alterado: 422 testes existentes + 10 testes do seletor = 432 aprovados.
+- A partir de agora, alterações localizadas selecionam os módulos de teste afetados e as regressões de API correspondentes. Alterações transversais, workflow, servidor principal, dependências, Docker, arquivos auxiliares ou caminhos desconhecidos continuam acionando a suíte completa.
+- `workflow_dispatch` preserva a opção de executar a suíte completa sob demanda. Push de squash-merge não repete o CI já aprovado no merge ref; commits diretos à main continuam cobertos.
+- **Deploy Render:** não necessário; a PR alterou apenas CI e testes, sem runtime.
+- **Protocolo mantido:** trabalhar → registrar → selecionar testes por impacto → executar → registrar evidência → continuar. Não repetir testes sem mudança de código, falha ou justificativa técnica.
