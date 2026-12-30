@@ -13,6 +13,36 @@ class PaperTradingTests(unittest.TestCase):
         self.assertAlmostEqual(closed["gross_pnl"], 20)
         self.assertAlmostEqual(closed["net_pnl"], 19.58)
 
+    def test_manual_exit_spread_overrides_entry_assumption_and_is_audited(self):
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        closed = close_paper_trade(
+            trade, 110,
+            exit_spread_bps=40,
+            exit_spread_source="Binance Spot public order book at manual close",
+            exit_spread_observed_at="2026-12-30T02:00:00Z",
+        )
+        self.assertAlmostEqual(closed["entry_spread_bps"], 20)
+        self.assertAlmostEqual(closed["exit_spread_bps"], 40)
+        self.assertAlmostEqual(closed["exit_price"], 109.78)
+        self.assertEqual(
+            closed["exit_spread_source"],
+            "Binance Spot public order book at manual close",
+        )
+        self.assertEqual(closed["exit_spread_observed_at"], "2026-12-30T02:00:00+00:00")
+
+    def test_automatic_exit_falls_back_to_entry_spread_when_no_exit_quote_exists(self):
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        closed = close_paper_trade(trade, 110)
+        self.assertAlmostEqual(closed["entry_spread_bps"], 20)
+        self.assertAlmostEqual(closed["exit_spread_bps"], 20)
+        self.assertEqual(closed["exit_spread_source"], "entry_spread_fallback")
+
     def test_rejects_invalid_open(self):
         with self.assertRaises(ValueError):
             open_paper_trade({"symbol":"BTCUSDT","entry_price":0,"quantity":1})
