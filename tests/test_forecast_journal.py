@@ -75,9 +75,11 @@ class ForecastJournalTests(unittest.TestCase):
         market_snapshot = snapshot()
         market_snapshot["source"] = "Manual CSV: Quotex"
         market_snapshot["market"] = "Quotex"
+        market_snapshot["market_data_source"] = "Manual CSV: Quotex"
         record = build_market_forecast(market_snapshot, review())
         self.assertEqual(record["source"], "Manual CSV: Quotex")
         self.assertEqual(record["market"], "Quotex")
+        self.assertEqual(record["market_data_source"], "Manual CSV: Quotex")
 
     def test_builds_complete_proposal_with_market_and_agent_audit(self):
         record = build_market_forecast(snapshot(), review())

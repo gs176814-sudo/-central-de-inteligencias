@@ -1375,7 +1375,7 @@ async function load(){
   const roles=Array.isArray(record.roles)?record.roles:[];
   const done=roles.filter(x=>x.status==='concluído').length;
   const when=record.created_at||'horário não informado';
-  summary.textContent=(record.symbol||'Ativo')+' • '+(record.market||'Mercado não informado')+' • '+(record.interval||'timeframe não informado')+' • '+when+' • '+done+'/'+roles.length+' papéis concluídos • decisão: '+(record.decision_status||'não informada')+' • fonte: '+(record.source||'não informada')+'.';
+  summary.textContent=(record.symbol||'Ativo')+' • '+(record.market||'Mercado não informado')+' • '+(record.interval||'timeframe não informado')+' • '+when+' • '+done+'/'+roles.length+' papéis concluídos • decisão: '+(record.decision_status||'não informada')+' • tipo de fonte: '+(record.market_data_source||'não informada')+' • fonte: '+(record.source||'não informada')+'.';
   roles.forEach(role=>{
    const card=document.createElement('article');card.className='agent-runtime-card';
    addText(card,'h4',role.agent||'Papel sem nome');
