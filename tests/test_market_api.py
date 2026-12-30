@@ -583,7 +583,7 @@ class MarketApiRouteTests(unittest.TestCase):
         ).isoformat()
         analyze.return_value = snapshot
         analyze_book.return_value = {
-            "spread_bps": 2.5,
+            "spread_bps": 9.995,
             "depth_side_bias": "equilibrada",
             "observed_at": now.isoformat(),
             "observed_at_source": "local_receipt_time",
@@ -592,7 +592,7 @@ class MarketApiRouteTests(unittest.TestCase):
             "best_ask": 100.1,
             "bid_depth_quote_1pct": 1000.0,
             "ask_depth_quote_1pct": 900.0,
-            "depth_imbalance": 0.05,
+            "depth_imbalance": 100 / 1900,
             "limitations": [],
         }
         response = self.client.get(
@@ -604,6 +604,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(payload["freshness_status"], "fresh")
         self.assertLess(payload["freshness_age_seconds"], 60)
         self.assertEqual(payload["liquidity_status"], "available")
+        self.assertAlmostEqual(payload["liquidity"]["reference_price_deviation_pct"], 0.05, places=3)
         self.assertEqual(payload["radar_gate"]["status"], "approved")
         self.assertEqual(payload["radar_gate"]["reasons"], [])
         fetch_book.assert_called_once_with("BTCUSDT", limit=20)
