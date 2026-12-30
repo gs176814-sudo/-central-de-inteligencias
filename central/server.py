@@ -30,7 +30,7 @@ from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback, summarize_forecast_feedback
 from central.forecast_journal import build_market_forecast
-from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons
+from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons, summarize_forecast_performance
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
 from central.binance_margin import MarginDataError, fetch_margin_context
@@ -2442,6 +2442,7 @@ def list_market_forecasts(
     items = configured_store().list_market_forecasts(limit)
     return {
         "items": items,
+        "performance_summary": summarize_forecast_performance(items),
         "summary": {
             "total": len(items),
             "proposals": sum(x.get("decision_status") == "proposta" for x in items),
