@@ -527,6 +527,31 @@ class MarketApiRouteTests(unittest.TestCase):
         backtest.assert_called_once()
         self.assertEqual(backtest.call_args.kwargs["spread_bps"], 20)
 
+    @patch("central.server.run_walk_forward_backtest", return_value={
+        "method": "expanding_window_walk_forward",
+        "folds_count": 1, "folds": [],
+        "out_of_sample_compounded_return_pct": 0.0,
+    })
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    def test_walk_forward_route_passes_explicit_costs_and_windows(self, fetch, walk_forward):
+        response = self.client.post(
+            "/api/market/backtest/walk-forward",
+            headers=self.headers,
+            json={
+                "symbol": "BTCUSDT", "interval": "1h", "limit": 300,
+                "initial_capital": 1000, "fee_bps": 10,
+                "slippage_bps": 5, "spread_bps": 20,
+                "train_window": 200, "test_window": 100,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market"], "Binance Spot")
+        self.assertEqual(response.json()["folds_count"], 1)
+        self.assertEqual(walk_forward.call_args.kwargs["spread_bps"], 20)
+        self.assertEqual(walk_forward.call_args.kwargs["train_window"], 200)
+        self.assertEqual(walk_forward.call_args.kwargs["test_window"], 100)
+        fetch.assert_called_once()
+
     @patch("central.server.fetch_margin_context", return_value={
         "status": "available", "symbol": "BTCUSDT",
         "market": "Binance Cross Margin", "cross_margin_pair_available": True,
