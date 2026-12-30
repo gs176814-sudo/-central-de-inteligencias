@@ -868,3 +868,15 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 
 **Limite do catálogo:** ele descreve testes automatizados existentes no repositório. Não inclui validação visual/E2E manual, que continua adiada por decisão do CEO e deve permanecer em lista separada até autorização.
 
+---
+
+## Registro de continuidade — 30/12/2026, verificação operacional desta sessão
+
+- Render service `srv-dco4dr4ipgvc73e945r0`: serviço ativo, plano Free, região Oregon, AutoDeploy desligado.
+- Deploy `dep-dcqg51jl550s73bmv7ag`: `live`; build e deploy concluídos com sucesso; commit de runtime `1d1f0d429639d02deb1e38d8f2334c354183a586`.
+- Eventos Render confirmam `build_ended=succeeded` e `deploy_ended=succeeded`. Logs posteriores mostram verificações repetidas de `GET /health` com HTTP 200 e chamadas autenticadas da aplicação `/api/chat/history` e `/api/paper/trades` com HTTP 200. Isso comprova disponibilidade básica e resposta dessas rotas, não aceite E2E integral.
+- Main do repositório de código avançou para HEAD documental `8dc88c54896de406e1e39e61c7a7e2005f8c09b9`; o commit implantado continua sendo o descendente de runtime `1d1f0d4...`. Os commits posteriores verificados são documentais; não disparar deploy adicional sem mudança de runtime.
+- CI integral de referência permanece run `52752587790`, 422 testes aprovados em 35 módulos. Nenhuma suíte foi repetida nesta verificação, pois não houve mudança de código.
+- **Protocolo obrigatório de execução:** trabalhar → registrar no mapa → selecionar testes pela superfície de impacto → executar apenas testes novos/afetados → registrar resultado e SHA → voltar ao trabalho. A suíte completa só roda quando houver alteração ampla, falha/cancelamento, alteração transversal ou justificativa técnica documentada.
+- O catálogo de testes existente é a fonte de verdade. Antes de criar teste, procurar primeiro o comportamento no catálogo e no corpo dos testes existentes; ampliar caso existente quando adequado. Não criar duplicatas para o mesmo comportamento.
+- Pendências de engenharia preservadas: reduzir risco de sobreajuste do walk-forward; melhorar evidência de spread na saída automática sem fingir que existe histórico bid-ask sincronizado; avaliar necessidade real de processamento contínuo da avaliação de forecasts. Testes visuais/E2E de aceite continuam reservados ao CEO, conforme decisão anterior.
