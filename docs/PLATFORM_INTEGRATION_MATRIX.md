@@ -1,3 +1,11 @@
+> ## Estado confirmado — 30/12/2026 (após PR #149)
+> 
+> - PR #145 integrada e publicada: fechamento manual de paper trade consulta spread atual do livro Spot; registra fonte/horário e identifica fallback para spread de entrada.
+> - PR #149 integrada por squash em 0dbb4116e7e2e256d772214047c5462cb42b1ad2; CI run 52726189588 aprovado. Endpoints de análise e agentes adotam Binance Spot quando a fonte é omitida. source=auto permanece somente como opt-in legado explícito; MT5/CSV selecionados não fazem fallback para Binance.
+> - Render deploy dep-dcqdfa08v5cc738scdqg, commit 0dbb4116e7e2e256d772214047c5462cb42b1ad2, live. Logs confirmam inicialização, GET / 200 e GET /health 200.
+> - PR #150 adicionou docs/INFORMATION_ARCHITECTURE.md, especificação de navegação e mapa de telas. Não altera capacidades de conectores.
+> - Nenhuma credencial, permissão, dado Neon ou execução financeira real foi alterada.
+
 # Matriz de integração de plataformas
 
 **Revisão:** 30/12/2026 — PRs #132–#142 integradas; PR #142 CI aprovado (394 testes); Render live  
