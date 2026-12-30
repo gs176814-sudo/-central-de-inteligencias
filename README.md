@@ -15,7 +15,11 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #156 integrada: navegação para propostas, paper trading/risco e auditoria, além de atalho para aprovações internas.
 - PR #157 integrada: navegação para últimas execuções e orquestração da Equipe de IA, com atalhos para agentes, tarefas e projetos.
 - PR #159 integrada: navegação por âncoras para os oito cartões de plataforma, preservando seus estados e capacidades atuais.
-- Render deploy `dep-dcqdkhp42hec73bctpf0`, commit `b4e226827e6c3bf7074f4cf669f27041bacafc43`, status `live`; logs pós-deploy confirmam `GET /` HTTP 200. AutoDeploy permanece desligado.
+- PR #162 integrada: regressões garantem persistência do rótulo de fonte e separação estatística de fontes; CI run `52729804991` aprovado (406 testes). A correção também preservou no painel a descrição dos provedores de IA independentes.
+- PR #163 integrada: Visão Geral é a página inicial; Gerente-Geral permanece disponível no menu e como atalho destacado.
+- PR #164 integrada: previsões passam a persistir `market_data_source` estruturado; avaliação histórica escolhe MT5/CSV por esse campo e mantém fallback para registros antigos; painel mostra tipo e rótulo da fonte.
+- CI PR #163 run `52730027175` aprovado; CI PR #164 run `52730133917` aprovado.
+- Render deploy `dep-dcqdnn8473hc73aojl30`, commit `eba7f47`, está em andamento. Confirmar `live` e logs antes de declarar publicada. AutoDeploy permanece desligado.
 - Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. Não houve alteração de lógica de mercado, credenciais, Neon, permissões ou execução financeira.
 - Validação visual/E2E manual do CEO permanece adiada.
 
