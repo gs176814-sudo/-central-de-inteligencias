@@ -1,14 +1,14 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PRs #173–#178.  
+**Revisão:** 30/12/2026 após PRs #173–#179.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, issues ou repositório.
 
 ## Estado atual — evidência técnica
 
-- Main contém PRs #145 e #149–#178 integradas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
+- Main contém PRs #145 e #149–#179 integradas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
 - **Render:** deploy `dep-dcqg51jl550s73bmv7ag` está `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`. O commit implantado é descendente do merge da PR #178. Build/deploy succeeded; logs confirmam startup, `GET /` 200, `GET /health` 200 e `GET /api/session/status` 200. AutoDeploy desligado.
-- **CI completo mais recente:** PR #178, run `52752587790`, 422 testes, resultado `OK`. O catálogo completo está no mapa mental. Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
+- **CI completo mais recente:** PR #179, run `52758523782`, 432 testes, resultado `OK` em 4,371s. O catálogo completo está no mapa mental (36 módulos). Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
 - Neon não foi alterado manualmente nesta continuidade. Nenhuma credencial foi publicada, nenhuma permissão de trading foi habilitada e nenhuma ordem real foi enviada.
 
 ## Entregas recentes confirmadas
@@ -18,8 +18,8 @@
 - **PR #175:** cartões dos sete papéis agrupados pelos grupos reais do runtime, com estados vazios e contagens sem inventar atividade.
 - **PR #176:** Inteligência de Mercado agrupada por função, preservando dez painéis e IDs.
 - **PR #177:** CI acionado por caminhos relevantes; alterações exclusivamente documentais não executam automaticamente a suíte Python; execução manual disponível.
-- **PR #178:** navegação mobile/tablet mantém os sete rótulos de grupo, scroll-snap e alvos de toque de 40–42 px.
-- **Mapa mental:** catálogo completo de 35 módulos/422 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
+- **PR #178:** navegação mobile/tablet mantém os sete rótulos de grupo, scroll-snap e alvos de toque de 40–42 px.\n- **PR #179:** CI por impacto; mudanças localizadas executam testes afetados e regressões relevantes, com suíte completa em alterações transversais ou por execução manual.
+- **Mapa mental:** catálogo completo de 36 módulos/432 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
 
 ## Pendências de engenharia que permanecem
 
