@@ -122,6 +122,47 @@ class MarketApiRouteTests(unittest.TestCase):
     @patch("central.server.analyze_order_book", return_value={
         "spread_bps": 40.0, "observed_at": "2026-12-30T02:00:00+00:00",
     })
+    def test_automatic_monitor_uses_near_trigger_order_book_spread(self):
+        from datetime import timedelta
+
+        store = configured_store()
+        entry_observed_at = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+            "observed_at": entry_observed_at, "interval": "1h",
+            "stop_price": 95, "target_price": 110,
+        })
+        saved = store.create_paper_trade(trade)
+        created_at = datetime.fromisoformat(saved["created_at"])
+        prior_start = int((created_at - timedelta(hours=1)).timestamp() * 1000)
+        trigger_start = int((created_at + timedelta(hours=1)).timestamp() * 1000)
+        prior = [prior_start, "100", "104", "99", "101", "10", prior_start + 3_599_999]
+        trigger = [trigger_start, "100", "104", "94", "98", "10", trigger_start + 3_599_999]
+        trigger_close = datetime.fromtimestamp(trigger[6] / 1000, timezone.utc)
+        snapshot_at = (trigger_close + timedelta(seconds=10)).isoformat()
+        with (
+            patch("central.server.fetch_klines", return_value=[prior, trigger]) as fetch_candles,
+            patch("central.server.fetch_order_book", return_value={"snapshot_id": 123}) as fetch_book,
+            patch("central.server.analyze_order_book", return_value={
+                "spread_bps": 40.0,
+                "observed_at": snapshot_at,
+                "observed_at_source": "local_receipt_time",
+            }) as analyze,
+        ):
+            response = self.client.post("/api/paper/trades/monitor", headers=self.headers)
+
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["results"][0]
+        self.assertEqual(result["status"], "closed")
+        self.assertEqual(result["exit_spread_bps"], 40)
+        self.assertIn("automatic monitor", result["exit_spread_source"])
+        self.assertEqual(result["exit_spread_observed_at_source"], "local_receipt_time")
+        self.assertAlmostEqual(result["exit_spread_lag_seconds"], 10, places=2)
+        fetch_candles.assert_called_once_with("BTCUSDT", "1h", 60)
+        fetch_book.assert_called_once_with("BTCUSDT", limit=5)
+        analyze.assert_called_once_with({"snapshot_id": 123})
+
     def test_manual_paper_close_uses_current_public_order_book_spread(self, analyze, fetch):
         store = configured_store()
         trade = open_paper_trade({
