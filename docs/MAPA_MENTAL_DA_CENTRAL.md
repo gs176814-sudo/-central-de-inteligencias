@@ -1135,3 +1135,90 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 
 - PR #195 fechada sem merge, conforme decisão explícita do CEO de excluir extensão Google/Chrome do escopo. URL: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/195. Estado `closed`, `merged=false`. Não reabrir nem executar testes dessa frente. PR #196 já havia sido encerrada como duplicata. Nenhuma atividade de navegador/extension é critério de conclusão da Central.
 - A atualização do mapa é documental; não altera runtime nem exige deploy. Nenhum teste de aplicação foi repetido.
+
+
+## Catálogo mestre de testes — gateway e máquina de estados simulados — 30/12/2026
+
+**Regra de execução:** cada execução deve ser registrada por SHA do código, workflow/run, módulo/caso, resultado e data. Não repetir um teste aprovado no mesmo SHA. Após alteração, rodar primeiro o caso que falhou e os testes diretamente dependentes; executar suíte completa somente quando a mudança for transversal, o seletor de CI exigir ou houver regressão ampla. Testes documentais não contam como testes de aplicação.
+
+### Estado comprovado — simulador atual (PR #197)
+
+- Implementação: `central/execution_simulator.py`; testes: `tests/test_execution_simulator.py`; documentação: `docs/EXECUTION_SIMULATOR.md`.
+- SHA da implementação consultada: `a248a3d8610be7646389676eef5764f24808de05`; SHA do módulo de teste: `e940908f55e9045c0bd56b4253bd5d8f136b5138`.
+- O módulo contém **14 métodos de teste**. O CI da PR #197 foi aprovado no HEAD da PR `a9f4cceda2646d275090663f529cdec57cc7f11a`; essa aprovação não deve ser atribuída a SHA posterior sem novo run.
+- Cobertura já existente: hash determinístico independente da ordem das chaves; sucesso somente em dry-run; impossibilidade de habilitar execução real; aprovação ausente; payload divergente do hash; aprovação expirada ou futura; oito gates obrigatórios; pré-checagem ausente; idempotência para mesma chave/payload; conflito de chave com payload diferente; rejeição de NaN/valores não JSON; timestamps sem fuso; auditoria sem payload/segredos.
+- Limite conhecido: resultados e auditoria são mantidos em memória; não há persistência durável nem adaptador/gateway de corretora. Não afirmar que timeout, fill parcial, cancelamento ou reconciliação já estão implementados.
+
+### Plano de testes — gateway simulado e máquina de estados (pendente de implementação)
+
+**A. Transições e invariantes**
+- [ ] Caminho permitido: draft → approved → preflight_passed → submitted → acknowledged.
+- [ ] Caminhos terminais: rejected, expired, invalidated, canceled, filled.
+- [ ] Caminhos alternativos: partially_filled, cancel_requested, unknown, reconciliation_required.
+- [ ] Rejeitar toda transição não permitida, regressão de estado e evento fora de ordem.
+- [ ] Estado terminal não pode ser reaberto por evento atrasado.
+- [ ] Aprovação de uso único: impedir consumo duplicado ou concorrente.
+- [ ] Kill switch ligado, configuração ausente ou estado indisponível: bloquear em fail-closed.
+
+**B. Gateway simulado e idempotência**
+- [ ] Confirmar que o gateway é exclusivamente simulado, sem rede, credenciais ou chamada de corretora.
+- [ ] Mesmo ID idempotente + mesmo payload: retornar o mesmo resultado sem duplicar evento/solicitação.
+- [ ] Mesmo ID idempotente + payload diferente: rejeitar e auditar conflito.
+- [ ] Duas solicitações concorrentes para a mesma aprovação/ID: no máximo uma aceita.
+- [ ] Reinício do processo e recuperação do estado persistido: preservar ID, hash e estado (quando persistência for implementada).
+- [ ] Auditoria append-only: eventos ordenados, correlacionados e sem payload sensível, tokens ou segredos.
+
+**C. Timeout e resposta ambígua**
+- [ ] Timeout antes de qualquer submissão simulada: não avançar para submitted.
+- [ ] Timeout após submissão simulada: transicionar para unknown; nunca assumir que nada foi enviado.
+- [ ] Resposta ambígua ou conexão interrompida: bloquear retry cego e exigir consulta/reconciliação simulada pelo client_order_id.
+- [ ] Repetição após timeout com a mesma chave: não criar segunda solicitação.
+- [ ] Resultado de reconciliação encontrado: atualizar para o estado confirmado.
+- [ ] Resultado não encontrado ou inconclusivo: manter unknown/reconciliation_required e impedir nova tentativa automática.
+
+**D. Execução parcial e final**
+- [ ] Fill parcial atualiza quantidade executada, saldo/exposição simulados e quantidade restante.
+- [ ] Fill acumulado não pode superar a quantidade aprovada.
+- [ ] Eventos de fill duplicados não podem duplicar quantidade/exposição.
+- [ ] Fill fora de ordem ou incompatível deve ser rejeitado ou encaminhado para reconciliação.
+- [ ] Fill total leva a filled somente quando a quantidade acumulada atingir o total aprovado.
+- [ ] Nunca completar automaticamente a parcela restante sem nova autorização/política explicitamente aprovada.
+
+**E. Cancelamento**
+- [ ] Pedido de cancelamento leva apenas a cancel_requested, não a canceled.
+- [ ] Confirmação simulada do cancelamento leva a canceled, preservando fills já ocorridos.
+- [ ] Cancelamento rejeitado mantém estado compatível com a resposta e exige reconciliação.
+- [ ] Fill concorrente com cancelamento: ordenar eventos e reconciliar quantidade final.
+- [ ] Cancelamento repetido é idempotente; evento atrasado não desfaz estado terminal.
+
+**F. Reconciliação**
+- [ ] Correlacionar intenção, client_order_id, ID externo simulado, estado e fills.
+- [ ] Estado local versus resposta simulada divergente: reconciliation_required.
+- [ ] Quantidade, preço médio e status inconsistentes: sinalizar divergência sem corrigir silenciosamente.
+- [ ] Reconciliar partial, filled, canceled e unknown.
+- [ ] Reconciliação repetida é idempotente e mantém trilha de auditoria.
+- [ ] Ausência de evidência suficiente nunca é interpretada como sucesso.
+
+**G. Segurança e gates negativos**
+- [ ] Execução global desabilitada por padrão e sem caminho de ativação acidental.
+- [ ] Kill switch ligado ou indisponível bloqueia toda transição de submissão.
+- [ ] Aprovação ausente, expirada, futura, alterada, duplicada ou já consumida bloqueia.
+- [ ] Hash do payload divergente bloqueia.
+- [ ] Mercado fechado, cotação vencida, spread/slippage excessivo ou profundidade insuficiente bloqueiam.
+- [ ] Saldo insuficiente, filtros de lote/notional/preço inválidos ou dados de saldo ausentes bloqueiam.
+- [ ] Limites por operação, ativo, exposição total e perda diária excedidos bloqueiam.
+- [ ] Ordem conflitante ou ID idempotente já utilizado bloqueia.
+- [ ] Nenhuma permissão de saque/transferência; segredos nunca aparecem em logs ou respostas.
+- [ ] Falha interna, exceção, timeout e indisponibilidade de armazenamento mantêm comportamento fail-closed.
+
+### Política de execução sem repetição
+
+1. Antes de rodar testes, consultar o registro por SHA e workflow.
+2. Executar uma vez a suíte direcionada no novo SHA após implementação/reconciliação.
+3. Registrar resultado imediatamente após a execução, inclusive falhas.
+4. Corrigir somente falhas demonstradas; executar novamente o caso corrigido e dependências diretas.
+5. Rodar suíte completa apenas por mudança transversal, exigência do CI ou sinal de regressão ampla.
+6. Separar status: **implementado**, **testado/aprovado**, **testado/reprovado**, **pendente** e **bloqueado**. Não marcar item como aprovado por estar apenas documentado.
+7. Nenhum teste deste catálogo autoriza integração com corretora, credenciais de negociação ou capital real. Fases sandbox e piloto real permanecem separadas e dependem de autorização específica do CEO.
+
+**Estado no momento do registro:** os 14 testes do simulador atual estão documentados com a evidência da PR #197; os testes A–G acima são critérios futuros e permanecem pendentes até a máquina de estados/gateway simulado ser implementada. Timeout, execução parcial, cancelamento e reconciliação ainda não foram validados como funcionalidades existentes.
