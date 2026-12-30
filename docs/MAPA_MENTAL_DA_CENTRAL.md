@@ -989,3 +989,16 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **CI atual:** não há run/check associado ao HEAD #193 na última consulta. O run antigo `52768217314` falhou apenas no teste de expectativa de status parcial, corrigido depois; não representa o código final. O workflow `Python tests` está ativo, mas a execução do HEAD atual ainda precisa ser acionada/confirmada.
 - **Escopo esperado do seletor:** `test_analysis_workflow.py`, `test_market_api.py`, `test_market_intelligence.py`, `test_order_book.py`, `test_central_web.py`.
 - Não integrar nem publicar até a execução desses módulos (ou suíte completa) passar. Se o evento automático continuar sem iniciar, acionar “Run workflow” manualmente na aba Actions com branch `ci/market-evidence-dashboard-validation`; workflow_dispatch força a suíte completa. Depois, corrigir falhas, atualizar a contagem oficial, integrar e publicar pelo Render com smoke checks.
+
+
+## Continuidade após auditoria da PR #193 — 30/12/2026
+
+- A etapa de base de análise técnica, volume e liquidez permanece concluída pela PR #190, integrada na main e publicada no Render como `live` no deploy `dep-dcqh5jivcj2c739l8tcg`, commit `72a090fcf450f66199c1d11cc1dbf9aaf41890f2`. Não repetir essa implementação nem a suíte já aprovada no mesmo SHA.
+- PR #192 foi encerrada sem merge; a frente atual é a PR #193, “Finalizar painel de evidências de mercado, volume e liquidez”, branch `ci/market-evidence-dashboard-validation`.
+- Revisão estática da PR #193 identificou uma lacuna real no relatório integrado: um snapshot com livro parcial e spread presente, mas sem os demais campos, podia causar KeyError e/ou ser apresentado como concluído.
+- Correção aplicada na branch da PR #193: `central/analysis_workflow.py` calcula completude do livro pelos campos obrigatórios antes de classificar a função como concluída; campos parciais são exibidos como n/d, sem quebrar o relatório. Commit `14991cae9f43e4946310afa4d43d13908e517dcb`.
+- Regressão adicionada em `tests/test_analysis_workflow.py`: `test_partial_order_book_fields_do_not_crash_or_claim_completion`. Commit `51002e93e544fcc342e0a24de622afa071e9b443`.
+- **Estado de validação:** GitHub Actions não apresentou check run nem workflow run associado ao HEAD da PR #193 após os commits via API. O teste novo ainda não foi executado; não integrar nem publicar esta branch até CI aprovado. Não afirmar que a correção foi testada.
+- **Próximo passo:** obter execução do workflow Python tests na PR #193/HEAD atualizado; corrigir somente falhas demonstradas e usar o seletor de testes para evitar repetição. Depois de aprovação, integrar e publicar manualmente no Render, pois AutoDeploy está desligado; verificar startup, health, página e endpoints de análise.
+- A issue #34 (“Etapa 6 — preparação segura para execução real”) permanece aberta e é trabalho futuro independente. Nenhuma ordem real, credencial de negociação, limite financeiro ou permissão foi ativada. Preparação de segurança não autoriza execução real.
+- **Disciplina:** trabalhar → registrar → trabalhar. Testes manuais/E2E de aceite visual do CEO continuam adiados; não confundir smoke HTTP com aceite visual.
