@@ -1,5 +1,5 @@
 > **Espelho público para consulta — 30/12/2026.**
-> Este arquivo é uma cópia de consulta do mapa mantido no repositório privado `gs176814-sudo/central-obsidian`.
+> Este arquivo é uma cópia de consulta do mapa mantido no repositório privado gs176814-sudo/central-obsidian.
 > A fonte oficial permanece privada. Atualizações futuras do mapa devem ser refletidas neste espelho.
 
 ---
@@ -587,3 +587,107 @@ Uma integração de corretora só pode ser marcada concluída após documentaç�
 10. Nunca marcar [x] apenas por intenção, código escrito ou deploy iniciado.
 
 **Regra de ouro:** este mapa é a bússola de engenharia do ChatGPT. A memória da aplicação é outro sistema, com outro destinatário e outra finalidade.
+
+## 14. Inventário oficial de testes e política para evitar repetição
+
+**Última reconciliação:** 30/12/2026, após merge da PR #173.
+**Base de código:** 70075de2f38e262340c7b9ecb70df3f694613528.
+**Suíte automatizada:** 35 módulos tests/test_*.py; CI confirmou 418 testes aprovados no commit integrado.
+**Comando oficial do CI:**
+
+~~~bash
+python -m unittest discover -s tests -p "test_*.py" -v
+~~~
+
+Workflow: .github/workflows/central-tests.yml — Python 3.12. A suíte completa roda automaticamente em pull requests para main e nos pushes configurados.
+
+### Catálogo de todos os módulos de teste
+
+| Módulo | Cobertura principal | Quando executar isoladamente |
+|---|---|---|
+| test_agent_runtime.py | Execução dos agentes, payloads, limites/fallback de provedores e gates da análise | Runtime, coordenação ou regras de chamada dos modelos |
+| test_agent_validation.py | Auditoria determinística dos dados, validação independente, divergências e gates | Validadores ou critérios de aprovação |
+| test_ai_providers.py | Registro/roteamento de provedores, normalização de respostas e proteção de segredos | Adaptadores, modelos, provedores ou parser de respostas |
+| test_analysis_workflow.py | Fluxo integrado dos sete papéis, macro, notícias e livro | Sequência de análise ou síntese multiagente |
+| test_anomaly_alerts.py | Alertas de anomalia e acionamento por estado crítico | Alertas, monitoramento ou circuitos de despertar |
+| test_assistant_memory.py | Memória persistente, versões, eventos append-only, isolamento e API autenticada | Memória, versionamento ou contexto persistido |
+| test_attribution.py | Atribuição de resultados, direção, calibração e métricas por grupo | Atribuição, placar ou avaliação de contribuições |
+| test_backtesting.py | Backtest, custos, candles, walk-forward e separação treino/teste | Motor de backtest, janelas ou premissas |
+| test_binance_account.py | Consulta read-only de conta Spot, sanitização e respostas de erro | Conector de conta Binance |
+| test_binance_futures.py | Contexto público de Futures, funding, basis e open interest | Feed ou parser de Futures |
+| test_binance_margin.py | Elegibilidade Cross Margin e contexto de mercado | Conector/contexto de Margin |
+| test_binance_options.py | Cadeia pública de opções, IV, Greeks e degradação parcial | Catálogo ou cálculos de contexto Options |
+| test_central_core.py | Registro de conectores, aprovação com escopo exato e bloqueio de execução real | Núcleo, permissões ou ciclo de aprovação |
+| test_central_store.py | Persistência, CRUD, snapshot, auditoria, concorrência, sessão, previsões e estado operacional | Banco, store, schema, transações ou persistência |
+| test_central_web.py | Estrutura da interface, preferências, navegação e contratos estáticos | HTML/CSS/JS, navegação ou interface |
+| test_circuit_breakers.py | Limites de perda, drawdown, sequência de perdas e bloqueios | Circuit breakers ou risco operacional |
+| test_economic_calendar.py | Parsing de calendário, fusos, eventos e fontes oficiais | Calendário econômico ou parsing ICS |
+| test_forecast_evaluation.py | Maturidade dos horizontes, retornos, acertos e estatísticas por amostra | Avaliação de previsões ou cálculo estatístico |
+| test_forecast_journal.py | Persistência de previsão, origem, proveniência e bloqueios de proposta | Diário de previsões e criação de propostas |
+| test_gate_alert.py | Gatilhos de alerta, direção e registro de eventos | Gates e alertas de sinal |
+| test_global_news.py | Parsing RSS/Atom, limites e fontes parciais de notícias | Feeds ou agregação de notícias |
+| test_learning_engine.py | Observações, resolução de resultados e feedback por fonte/horizonte | Aprendizado, feedback ou estatísticas de observações |
+| test_log_format.py | Formatação de logs e níveis de ruído HTTP | Configuração e formatação de logging |
+| test_macro_intelligence.py | Séries oficiais BCB, IBC-Br, timestamps e dados macro parciais | Indicadores macro ou adaptadores BCB |
+| test_manager_chat.py | Persistência, isolamento de conversas, autenticação e validação do chat | Chat do Gerente-Geral ou armazenamento de mensagens |
+| test_manual_market_data.py | Parsing CSV, timezone, OHLC, espaçamento e frescor | Importação manual e validação de candles |
+| test_market_api.py | Endpoints de mercado, autenticação, fontes explícitas, previsões e propostas | Rotas de mercado, contratos API ou seleção de fonte |
+| test_market_intelligence.py | Candles, indicadores, estrutura de preço, OHLCV e fetch Spot | Pipeline de inteligência técnica ou dados Spot |
+| test_mt5_bridge.py | Ponte MT5 read-only, candles fechados e token separado | Ponte local MT5 ou contrato de snapshots |
+| test_order_book.py | Spread, profundidade, desequilíbrio, microprice e integridade do livro | Livro de ofertas e métricas de liquidez |
+| test_paper_risk_api.py | API de sizing simulado, premissas, spread e bloqueio por perda | API de risco/paper sizing |
+| test_paper_trading.py | Ciclo paper trade, custos, slippage, fechamento, monitor e idempotência | Ciclo de simulação, liquidação ou monitoramento |
+| test_risk_engine.py | Dimensionamento, limites de exposição, perda e recompensa líquida | Fórmulas ou limites do motor de risco |
+| test_sizing.py | Multiplicadores de tamanho, drawdown e limites de posição | Regras de ajuste de quantidade |
+| test_take_profit.py | Venda de saída, notional mínimo, rejeições e saúde da execução | Take-profit e tratamento de rejeição da corretora |
+
+### Matriz de seleção: qual teste rodar primeiro
+
+| Tipo de alteração | Testes focados mínimos |
+|---|---|
+| Runtime de agentes/provedores | test_agent_runtime, test_ai_providers, test_agent_validation; incluir test_analysis_workflow se alterar coordenação |
+| Chat/memória | test_manager_chat, test_assistant_memory, test_central_store |
+| Banco, schema, store, concorrência | test_central_store e testes de API do recurso alterado |
+| API de mercado/fonte de dados | test_market_api, test_market_intelligence e módulo específico da plataforma |
+| Binance Spot/livro | test_market_intelligence, test_order_book, test_market_api; test_binance_account só se o conector de conta mudar |
+| Futures/Margin/Options | módulo da modalidade alterada e test_market_api se a rota mudar |
+| MT5/CSV | test_mt5_bridge ou test_manual_market_data; incluir test_market_api quando integrar o fluxo |
+| Macro/notícias/calendário | test_macro_intelligence, test_global_news ou test_economic_calendar; incluir test_analysis_workflow se mudar o contexto dos agentes |
+| Backtest/previsões | test_backtesting, test_forecast_evaluation, test_forecast_journal; incluir test_market_api/test_central_store se mudar persistência/rota |
+| Risco/paper trading | test_risk_engine, test_sizing, test_paper_risk_api, test_paper_trading; incluir test_circuit_breakers ou test_take_profit conforme o componente |
+| HTML/CSS/JS/navegação | test_central_web; incluir test_market_api só se o contrato/API também mudar |
+| Núcleo/aprovações/permissões | test_central_core, test_central_store, test_market_api e testes do fluxo afetado |
+
+Comandos focados:
+
+~~~bash
+python -m unittest tests.test_market_api -v
+python -m unittest tests.test_central_store tests.test_market_api -v
+~~~
+
+### Política obrigatória de execução — não repetir sem motivo
+
+1. **Antes de alterar código:** consultar este inventário e localizar o teste existente que já cobre o comportamento. Não criar teste equivalente sem demonstrar uma lacuna.
+2. **Durante a alteração:** executar primeiro somente os módulos diretamente afetados. Se falhar, corrigir e repetir o teste afetado; não rodar a suíte inteira a cada edição pequena.
+3. **Na PR:** usar o CI automático como execução da suíte completa. Não disparar manualmente o mesmo comando no mesmo SHA se o CI já concluiu com sucesso.
+4. **Após merge:** usar o CI do commit integrado como confirmação final. Repetir somente se houver novo commit, falha, cancelamento, flaky test comprovado ou mudança relevante de dependência/infraestrutura.
+5. **Alterações transversais:** executar testes focados durante o trabalho e uma única suíte completa no marco de integração. Mudanças em schema, autenticação, roteamento de provedores, contratos compartilhados ou dependências exigem revisão mais ampla.
+6. **Teste já aprovado:** registrar SHA, módulo/comando, resultado, quantidade, data e link do CI. Reutilizar essa evidência enquanto o código testado não mudar.
+7. **Não confundir evidências:** CI aprovado comprova testes automatizados; deploy live comprova publicação; /health 200 comprova disponibilidade HTTP básica. Nenhum deles substitui teste funcional visual/E2E.
+8. **Testes do CEO:** login, mobile/desktop, chat real, recuperação de memória e sincronização do cofre permanecem adiados conforme instrução do CEO. Não simular nem marcar como aprovados.
+9. **Testes financeiros reais:** não executar. Paper trading é simulação e não autoriza ordens reais.
+
+### Registro de evidências — baseline atual
+
+| Referência | Commit | Resultado | Uso |
+|---|---|---|---|
+| CI PR #173 — run 52749070033 | 986a88f202463cb70f144d1bf8cad87ffbbf9ce4 | 418 testes aprovados | Suíte completa antes do merge |
+| CI após merge — run 52749377591 | 70075de2f38e262340c7b9ecb70df3f694613528 | 418 testes aprovados | Baseline oficial da main após integração |
+| PR #173 | Merge 70075de2f38e262340c7b9ecb70df3f694613528 | Integrada | Cursor persistente da avaliação de previsões e proteção contra atualização concorrente |
+
+Links de evidência:
+- https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749070033
+- https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749377591
+- https://github.com/gs176814-sudo/-central-de-inteligencias/pull/173
+
+**Regra de manutenção:** novo módulo, remoção, mudança de escopo ou teste relevante deve ser registrado neste inventário no mesmo ciclo em que for implementado. Antes de criar teste novo, pesquisar por cobertura equivalente neste catálogo.
