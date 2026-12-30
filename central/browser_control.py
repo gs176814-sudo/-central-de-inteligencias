@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import ipaddress
 import secrets
 import uuid
@@ -96,6 +97,64 @@ def _device_auth(store, authorization: str | None) -> dict:
     raise HTTPException(401, "Dispositivo revogado ou credencial inválida.")
 
 
+def _complete_pairing_atomically(store, pairing_id: str, code_hash: str,
+                                  label: str, token: str) -> dict:
+    """Consume the one-time pairing code and create the device in one DB transaction."""
+    store.initialize()
+    now = iso(now_utc())
+    device_id = str(uuid.uuid4())
+    with store.session() as db:
+        row = db.execute(
+            "SELECT data FROM records WHERE id = ? AND resource = ?",
+            (pairing_id, RESOURCE),
+        ).fetchone()
+        if not row:
+            raise HTTPException(401, "Código inválido ou já utilizado.")
+        pairing = json.loads(row["data"])
+        if (pairing.get("kind") != "browser_pairing"
+                or pairing.get("status") != "pending"
+                or not hmac.compare_digest(pairing.get("code_hash", ""), code_hash)):
+            raise HTTPException(401, "Código inválido ou já utilizado.")
+        if datetime.fromisoformat(pairing["expires_at"]) <= now_utc():
+            raise HTTPException(410, "Código de pareamento expirado.")
+        device = {
+            "kind": "browser_device", "label": label,
+            "token_hash": digest(token), "allowed_origins": pairing["allowed_origins"],
+            "status": "active", "last_seen_at": now, "paired_at": now,
+        }
+        updated_pairing = {
+            **pairing, "status": "paired", "device_id": device_id,
+            "code_hash": "", "paired_at": now,
+        }
+        db.execute(
+            "INSERT INTO records(id, resource, data, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (device_id, RESOURCE, json.dumps(device, ensure_ascii=False, separators=(",", ":")), now, now),
+        )
+        cursor = db.execute(
+            "UPDATE records SET data = ?, updated_at = ? "
+            "WHERE id = ? AND resource = ? AND data = ?",
+            (json.dumps(updated_pairing, ensure_ascii=False, separators=(",", ":")),
+             now, pairing_id, RESOURCE, row["data"]),
+        )
+        if cursor.rowcount != 1:
+            raise HTTPException(409, "Código já consumido por outro pareamento.")
+        db.execute("UPDATE snapshot_meta SET revision = revision + 2 WHERE id = 1")
+        db.execute(
+            "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("browser_device_paired", RESOURCE, device_id, now,
+             json.dumps({"label": label, "allowed_origins": device["allowed_origins"]})),
+        )
+        db.execute(
+            "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("browser_pairing_consumed", RESOURCE, pairing_id, now,
+             json.dumps({"device_id": device_id})),
+        )
+    return {**device, "id": device_id}
+
+
 class PairingStart(BaseModel):
     device_label: str = Field(default="Chrome do CEO", min_length=2, max_length=80)
     allowed_origins: list[str] = Field(min_length=1, max_length=20)
@@ -154,19 +213,12 @@ def build_router(configured_store, require_ceo) -> APIRouter:
             store.update_record(RESOURCE, pairing["id"], {**pairing, "status": "expired"})
             raise HTTPException(410, "Código de pareamento expirado.")
         token = secrets.token_urlsafe(48)
-        device = store.create_record(RESOURCE, {
-            "kind": "browser_device", "label": body.device_label,
-            "token_hash": digest(token), "allowed_origins": pairing["allowed_origins"],
-            "status": "active", "last_seen_at": iso(now_utc()),
-            "paired_at": iso(now_utc()),
-        })
-        store.update_record(RESOURCE, pairing["id"], {
-            **pairing, "status": "paired", "device_id": device["id"],
-            "code_hash": "", "paired_at": iso(now_utc()),
-        })
+        device = _complete_pairing_atomically(
+            store, pairing["id"], candidate, body.device_label, token
+        )
         return {"device_id": device["id"], "device_token": token,
                 "allowed_origins": device["allowed_origins"],
-                "poll_interval_seconds": 5}
+                "poll_interval_seconds": 30}
 
     @router.get("/api/browser/devices")
     def list_devices(_: str = Depends(require_ceo)):
