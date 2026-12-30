@@ -17,7 +17,7 @@ on:
       - "setup.cfg"
       - "tox.ini"
       - "pytest.ini"
-      - ".github/workflows/central-tests.yml"
+      - ".github/workflows/**"
   pull_request:
     branches: ["main"]
     paths:
@@ -31,7 +31,7 @@ on:
       - "setup.cfg"
       - "tox.ini"
       - "pytest.ini"
-      - ".github/workflows/central-tests.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 jobs:
