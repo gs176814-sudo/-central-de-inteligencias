@@ -16,7 +16,10 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     sma50 = float(indicators["sma50"])
     rsi = float(indicators["rsi14"])
     volume_ratio = indicators.get("volume_vs_avg20")
+    volume_evidence = snapshot.get("volume_evidence") or {}
+    technical_evidence = snapshot.get("technical_evidence") or {}
     liquidity = snapshot.get("liquidity") or {}
+    liquidity_status = snapshot.get("liquidity_status", "unavailable")
     macro = snapshot.get("macro") or {}
     official_news = snapshot.get("official_news") or {}
     macro_indicators = macro.get("indicators") or {}
@@ -38,13 +41,19 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         momentum = "RSI entre 30 e 70; sem extremo clássico pelo RSI"
 
     if volume_ratio is None:
-        volume_note = "volume relativo indisponível"
+        volume_note = "volume relativo indisponível ou sem base histórica positiva"
     elif volume_ratio >= 1.5:
-        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; atividade acima da referência"
+        volume_note = f"volume do último candle fechado {volume_ratio:.2f}x a média dos 20 candles anteriores; atividade acima da referência"
     elif volume_ratio <= 0.5:
-        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; atividade abaixo da referência"
+        volume_note = f"volume do último candle fechado {volume_ratio:.2f}x a média dos 20 candles anteriores; atividade abaixo da referência"
     else:
-        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; próximo da referência"
+        volume_note = f"volume do último candle fechado {volume_ratio:.2f}x a média dos 20 candles anteriores; próximo da referência"
+    recent_volume_ratio = indicators.get("volume_sma5_vs_avg20")
+    if recent_volume_ratio is not None:
+        volume_note += f"; média dos últimos 5 candles = {recent_volume_ratio:.2f}x a média anterior de 20"
+    taker_buy_ratio = indicators.get("taker_buy_ratio_20")
+    if taker_buy_ratio is not None:
+        volume_note += f"; taker-buy reportado = {taker_buy_ratio:.1%} do volume-base nos últimos 20 candles"
 
     macro_evidence = []
     for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda"), ("ibc_br", "IBC-Br")):
@@ -105,27 +114,35 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Analista Técnico",
-            "status": "concluído",
+            "status": "concluído" if technical_evidence.get("status") == "validated" else "dados insuficientes",
             "finding": f"{trend}. {momentum}. Viés descritivo informado pela análise-base: {snapshot.get('bias', 'indisponível')}.",
             "evidence": [
                 f"Preço: {price:.8g}; SMA20: {sma20:.8g}; SMA50: {sma50:.8g}; RSI14: {rsi:.2f}.",
                 f"Faixa observada nos últimos 20 candles: suporte {support:.8g}; resistência {resistance:.8g}.",
+                f"Validação técnica: {technical_evidence.get('status', 'não informada')}; amostra: {technical_evidence.get('sample_size', 'não informada')} candles; OHLC: {technical_evidence.get('ohlc_validation', 'não informado')}; ordem temporal: {technical_evidence.get('chronological_order', 'não informada')}.",
+                *(technical_evidence.get("limitations", []) if technical_evidence else ["Metadados de validação técnica não fornecidos."]),
             ],
         },
         {
             "agent": "Volume e Liquidez",
-            "status": "parcial" if liquidity else "dados insuficientes",
+            "status": (
+                "concluído" if volume_evidence.get("status") == "available" and liquidity_status == "available"
+                else "parcial" if volume_evidence.get("status") == "available" or liquidity_status in {"partial", "available_with_reference_gap", "available_consistency_unverified"}
+                else "dados insuficientes"
+            ),
             "finding": (
                 volume_note + ". " +
                 (
                     f"Spread observado: {liquidity['spread_bps']:.4f} pontos-base; "
-                    f"{liquidity['depth_side_bias']} no livro. "
+                    f"{liquidity.get('depth_side_bias', 'desequilíbrio não informado')} no livro. "
                     "A leitura é momentânea e não confirma fluxo executado."
-                    if liquidity else "Livro de ofertas, spread e profundidade indisponíveis."
+                    if liquidity and liquidity.get("spread_bps") is not None else "Livro de ofertas, spread e profundidade indisponíveis."
                 )
             ),
             "evidence": [
-                "Volume do candle comparado à média dos últimos 20 candles.",
+                f"Qualidade do volume: {volume_evidence.get('status', 'não informada')}; tipo: {snapshot.get('volume_source', volume_evidence.get('volume_type', 'origem não especificada'))}.",
+                "Volume do último candle comparado à média dos 20 candles anteriores; média dos últimos 5 comparada à mesma referência.",
+                *([f"Proporção taker-buy reportada: {taker_buy_ratio:.4f}; não é inferência de fluxo institucional."] if taker_buy_ratio is not None else ["Fluxo agressor taker-buy não disponibilizado ou não validável pela fonte."]),
                 *(
                     [
                         f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
@@ -133,7 +150,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
                         f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
                         liquidity.get("spread_calculation", "Fórmula do spread não fornecida pela fonte."),
                         liquidity.get("depth_calculation", "Fórmula de profundidade não fornecida pela fonte."),
-                        f"Origem do horário do livro: {liquidity.get('observed_at_source', 'não informada')}; diferença temporal é entre fechamento do candle e recebimento local do snapshot.",
+                        f"Origem do horário do livro: {liquidity.get('observed_at_source', 'não informada')}; diferença temporal entre fechamento do candle e recebimento local do snapshot.",
                         *liquidity.get("limitations", []),
                     ] if liquidity else ["Livro de ofertas, spread e profundidade indisponíveis ou inválidos nesta consulta."]
                 ),
@@ -182,7 +199,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "stance": "sem_sinal_operacional",
             "probability": None,
             "confidence": "não calculada",
-            "reason": "A revisão é descritiva; o contexto macro/notícias tem cobertura delimitada e pode conter fontes indisponíveis, e faltam parâmetros individuais de risco. O livro de ofertas é apenas uma fotografia momentânea.",
+            "reason": "A revisão é descritiva; a qualidade técnica e de volume é explicitada por fonte, o contexto macro/notícias tem cobertura delimitada e pode conter fontes indisponíveis, e faltam parâmetros individuais de risco. O livro de ofertas é apenas uma fotografia momentânea e não comprova fluxo executado.",
             "order_execution": "disabled",
         },
         "disclaimer": "Ciclo determinístico de sete papéis; não são sete modelos de IA autônomos. Dados públicos Spot, somente leitura. Nenhuma ordem é criada ou enviada.",
