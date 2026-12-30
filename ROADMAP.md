@@ -1,6 +1,6 @@
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — reconciliação segura da PR #129 em PR #130  
+**Revisão:** 30/12/2026 — PR #130 reconciliada; CI aprovado, aguardando integração  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -10,7 +10,7 @@
 ## Estado de referência
 
 - Main inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI PR #128 run `52646807121` concluído com sucesso. A correção remove o rótulo fixo Groq do painel dos agentes e usa o provedor efetivo informado pela verificação do backend. A PR está integrada, mas ainda aguarda publicação manual no Render; o deploy live continua no estado publicado após PR #127 até nova confirmação.
-- PR #129 permanece aberta e preservada, sem merge; sua branch original estava 2 commits à frente/4 atrás da main observada em `018688551bc36b456d4e057387775216d4ce6f2a`. Em vez de reescrever histórico, foi criada a branch nova `fix/order-book-integrity-mainline` diretamente desse SHA, portando somente as mudanças de código e testes. PR #130 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/130; HEAD `5c0e64120bab1113f6fd87381ec171209a40dfd8`; comparação com main: 2 à frente/0 atrás, merge-base igual à main. CI run `52649759415` (`unit-tests`) está queued na última consulta. Não integrar nem publicar antes de CI aprovado e revisão do diff. A implementação inclui ordenação estrita, rejeição de duplicados, ID/limite/contagem do snapshot e microprice descritivo, sem afirmar fluxo executado.
+- PR #129 foi encerrada sem merge como substituída pela PR #130 após a reconciliação segura. A branch original `fix/order-book-snapshot-integrity` e seu histórico foram preservados. PR #130 (`fix/order-book-integrity-mainline`) está aberta, baseada exatamente na main `018688551bc36b456d4e057387775216d4ce6f2a`, com HEAD `5c0e64120bab1113f6fd87381ec171209a40dfd8`; comparação 2 commits à frente/0 atrás, merge-base igual à main. CI run `52649759415` concluiu com sucesso (`unit-tests`, workflow `Python tests`). GitHub reporta `mergeable=true`. Não houve merge nem deploy; PR #130 aguarda decisão de integração. A PR #130 inclui ordenação estrita, rejeição de duplicados, ID/limite/contagem do snapshot e microprice descritivo, sem afirmar fluxo executado.
 
 - Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy continua desligado.
 - PRs #115, #116, #118, #120, #122, #127 e #128 integradas. PRs #117, #121, #123 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
@@ -28,7 +28,7 @@
 - **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
 - **PR #120:** atalhos IQ Option e Quotex abrem a importação CSV com a plataforma correspondente pré-selecionada.
 - **PR #128:** rótulos do painel dos sete agentes agora refletem o provedor efetivo (ou múltiplos provedores) informado pelo backend; regressão coberta por teste automatizado. Integrada em `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`, CI run `52646807121` aprovado; deploy Render pendente.
-- **PR #129/#130:** a PR #129 original permanece aberta e intocada. O mesmo escopo foi reaplicado sobre a main atual na PR #130 (`fix/order-book-integrity-mainline`), com 2 commits à frente e 0 atrás. CI `52649759415` está queued; aguardar conclusão e revisar antes de integrar.
+- **PR #129/#130:** PR #129 encerrada sem merge como substituída; branch original preservada. PR #130 está aberta, 2 commits à frente/0 atrás da main, CI `52649759415` aprovado (`unit-tests`), `mergeable=true`. Aguardando decisão de integração; não publicada no Render.
 - PRs #115/#116/#118/#120/#122 estão integradas e publicadas no deploy anterior. PR #127 integrada e publicada no Render. PR #128 integrada e aguardando publicação manual no Render. A validação manual pelo CEO está deliberadamente adiada.
 
 ## Trabalho em andamento
