@@ -1157,7 +1157,7 @@ function renderCandidates(items){
 }
 async function scan(){
  if($('guidedPlatform').value!=='binance'){status.textContent='O radar multiactivo está disponível nesta etapa somente para Binance Spot.';return;}
- status.textContent='Consultando '+symbols.length+' pares. Apenas dados frescos e livros consistentes podem virar candidatos; nenhum agente será chamado nesta triagem.';
+ status.textContent='Buscando candles da fonte selecionada e consultando '+symbols.length+' pares. Apenas dados frescos e livros consistentes podem virar candidatos; nenhum agente será chamado nesta triagem.';
  results.replaceChildren();$('guidedScan').disabled=true;
  try{
   const interval=$('guidedInterval').value==='best'?'1h':$('guidedInterval').value;
@@ -1165,7 +1165,7 @@ async function scan(){
   // Duas consultas por lote: candles e livro público no mesmo endpoint, sem rajadas.
   for(let offset=0;offset<symbols.length;offset+=2){
    const batch=await Promise.allSettled(symbols.slice(offset,offset+2).map(async symbol=>{
-    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot',include_liquidity:'true'}));
+    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot',include_liquidity:'true'}) /* API query contract: include_liquidity='true' */);
     const gate=d.radar_gate||{};
     if(gate.status!=='approved'){
      return {rejected:true,symbol,reason:Array.isArray(gate.reasons)&&gate.reasons.length?gate.reasons.join(' • '):'Gates de frescor/liquidez não aprovados.'};
