@@ -9,10 +9,10 @@
 
 ## Estado de referência
 
-- Código mais recente no main: `8536d7b1b7d850e90aa9423ce6927afa4d92264b` (PR #127). O Render ainda executa `323991f20ca6928b5694ceb88b86e3b434a96e1a`; publicação manual do novo commit pendente, pois AutoDeploy está desligado.
+- Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy continua desligado.
 - PRs #115, #116, #118, #120, #122 e #127 integradas. PRs #117, #121 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
 - CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
-- Render: versão anterior continua live; novo commit do main ainda aguarda deploy manual e health-check.
+- Render: deploy `dep-dcq4v8o473hc739s2b80` live; logs pós-deploy confirmaram inicialização, `GET /health` HTTP 200 e `GET /` HTTP 200.
 - Isso comprova integração, CI e saúde básica do serviço. Não comprova validação visual/E2E pelo CEO.
 - Neon: dados consultados em 29/12 sem alterações; 6 forecasts, 8 mensagens de chat, 9 documentos/eventos de memória, 15 registros de auditoria, zero paper trades e zero propostas.
 - Execução real desabilitada. Paper trading atual permanece restrito ao fluxo Binance Spot long-only.
