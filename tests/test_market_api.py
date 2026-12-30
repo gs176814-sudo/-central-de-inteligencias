@@ -517,7 +517,7 @@ class MarketApiRouteTests(unittest.TestCase):
             headers=self.headers,
             json={
                 "symbol": "BTCUSDT", "interval": "1h", "limit": 100,
-                "initial_capital": 1000, "fee_bps": 10, "slippage_bps": 5,
+                "initial_capital": 1000, "fee_bps": 10, "slippage_bps": 5, "spread_bps": 20,
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -525,6 +525,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["trades"], 0)
         fetch.assert_called_once()
         backtest.assert_called_once()
+        self.assertEqual(backtest.call_args.kwargs["spread_bps"], 20)
 
     @patch("central.server.fetch_margin_context", return_value={
         "status": "available", "symbol": "BTCUSDT",

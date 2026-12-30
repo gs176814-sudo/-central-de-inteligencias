@@ -66,6 +66,19 @@ class BacktestTests(unittest.TestCase):
                 expected_drawdown = max(expected_drawdown, (peak - point["equity"]) / peak * 100)
         self.assertAlmostEqual(result["max_drawdown_pct"], round(expected_drawdown, 6), places=6)
 
+    def test_spread_reduces_net_return_and_is_reported(self):
+        closes = [100 + i for i in range(80)]
+        baseline = run_sma_backtest(make_candles(closes), fee_bps=0, slippage_bps=0, spread_bps=0)
+        spread = run_sma_backtest(make_candles(closes), fee_bps=0, slippage_bps=0, spread_bps=20)
+        self.assertEqual(spread["quoted_spread_bps"], 20)
+        self.assertLess(spread["final_equity"], baseline["final_equity"])
+
+    def test_rejects_invalid_spread_assumption(self):
+        with self.assertRaises(ValueError):
+            run_sma_backtest(make_candles([100.0] * 80), spread_bps=-1)
+        with self.assertRaises(ValueError):
+            run_sma_backtest(make_candles([100.0] * 80), spread_bps=1001)
+
     def test_rejects_inconsistent_ohlc_and_invalid_volume(self):
         candles = make_candles([100.0] * 80)
         candles[20][2] = 99.0
