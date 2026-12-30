@@ -248,3 +248,145 @@ def evaluate_market_forecast(
         return record
     candles = fetch_evaluation_candles(record.get("symbol", ""), _forecast_anchor(record), now)
     return apply_forecast_evaluation(record, candles, now)
+
+
+def _wilson_interval(correct: int, total: int, z: float = 1.96) -> tuple[float, float]:
+    if total <= 0:
+        return (0.0, 0.0)
+    proportion = correct / total
+    denominator = 1 + z * z / total
+    center = (proportion + z * z / (2 * total)) / denominator
+    margin = z * math.sqrt(
+        proportion * (1 - proportion) / total + z * z / (4 * total * total)
+    ) / denominator
+    return (max(0.0, center - margin) * 100, min(1.0, center + margin) * 100)
+
+
+def summarize_forecast_performance(
+    records: list[dict[str, Any]],
+    min_samples: int = 30,
+    larger_sample: int = 100,
+) -> dict[str, Any]:
+    """Aggregate evaluated directional outcomes without overstating small samples.
+
+    Results remain separated by symbol, timeframe, source, market regime,
+    direction and horizon. Accuracy and return summaries are withheld below
+    the minimum sample threshold; larger samples remain descriptive.
+    """
+    if not isinstance(records, list):
+        raise ValueError("O diário de previsões precisa ser uma lista.")
+    if (not isinstance(min_samples, int) or isinstance(min_samples, bool)
+            or min_samples < 1 or not isinstance(larger_sample, int)
+            or isinstance(larger_sample, bool) or larger_sample < min_samples):
+        raise ValueError("Limites de amostra inválidos.")
+
+    grouped: dict[tuple[str, str, str, str, str, str], list[tuple[bool, float]]] = {}
+    evaluated_horizons = pending_horizons = unavailable_horizons = 0
+    neutral_outcomes = non_directional_outcomes = 0
+
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        decision = record.get("decision") if isinstance(record.get("decision"), dict) else {}
+        direction = decision.get("direction")
+        context = record.get("market_context") if isinstance(record.get("market_context"), dict) else {}
+        regime = str(context.get("bias") or context.get("regime") or "not_recorded")[:80]
+        symbol = str(record.get("symbol") or "unknown")[:30]
+        interval = str(record.get("interval") or "unknown")[:20]
+        source = str(record.get("source") or "unknown")[:160]
+        evaluation = record.get("evaluation") if isinstance(record.get("evaluation"), dict) else {}
+
+        for horizon in HORIZONS:
+            state = evaluation.get(horizon)
+            if not isinstance(state, dict):
+                pending_horizons += 1
+                continue
+            status = state.get("status", "pending")
+            if status == "pending":
+                pending_horizons += 1
+                continue
+            if status == "unavailable":
+                unavailable_horizons += 1
+                continue
+            if status != "evaluated":
+                continue
+            evaluated_horizons += 1
+            if direction not in {"long", "short"}:
+                non_directional_outcomes += 1
+                continue
+            correct = state.get("direction_correct")
+            try:
+                directional_return = float(state.get("directional_return_pct"))
+            except (TypeError, ValueError, OverflowError):
+                directional_return = float("nan")
+            if not isinstance(correct, bool) or not math.isfinite(directional_return):
+                neutral_outcomes += 1
+                continue
+            key = (symbol, interval, source, regime, direction, horizon)
+            grouped.setdefault(key, []).append((correct, directional_return))
+
+    summaries = []
+    for key, outcomes in grouped.items():
+        symbol, interval, source, regime, direction, horizon = key
+        total = len(outcomes)
+        correct_count = sum(item[0] for item in outcomes)
+        sample_status = (
+            "insufficient_sample" if total < min_samples else
+            "provisional_sample" if total < larger_sample else
+            "larger_sample_not_calibrated"
+        )
+        if total >= min_samples:
+            lower, upper = _wilson_interval(correct_count, total)
+            returns = sorted(item[1] for item in outcomes)
+            middle = total // 2
+            median = returns[middle] if total % 2 else (returns[middle - 1] + returns[middle]) / 2
+            accuracy_pct = round(correct_count / total * 100, 4)
+            mean_return = round(sum(returns) / total, 6)
+            median_return = round(median, 6)
+            interval_95 = {"lower_pct": round(lower, 4), "upper_pct": round(upper, 4)}
+        else:
+            accuracy_pct = mean_return = median_return = None
+            interval_95 = None
+        summaries.append({
+            "symbol": symbol,
+            "interval": interval,
+            "source": source,
+            "regime": regime,
+            "direction": direction,
+            "horizon": horizon,
+            "n": total,
+            "correct": correct_count,
+            "incorrect": total - correct_count,
+            "sample_status": sample_status,
+            "accuracy_pct": accuracy_pct,
+            "wilson_95_pct": interval_95,
+            "mean_directional_return_pct": mean_return,
+            "median_directional_return_pct": median_return,
+            "return_basis": "Gross directional price change; excludes fees, spread, funding and slippage.",
+        })
+    summaries.sort(
+        key=lambda item: (-item["n"], item["symbol"], item["interval"], item["horizon"])
+    )
+    return {
+        "records_in_window": len(records),
+        "evaluated_horizons": evaluated_horizons,
+        "directional_outcomes": sum(item["n"] for item in summaries),
+        "neutral_outcomes": neutral_outcomes,
+        "non_directional_outcomes": non_directional_outcomes,
+        "pending_horizons": pending_horizons,
+        "unavailable_horizons": unavailable_horizons,
+        "groups_count": len(summaries),
+        "insufficient_sample_groups": sum(item["sample_status"] == "insufficient_sample" for item in summaries),
+        "provisional_groups": sum(item["sample_status"] == "provisional_sample" for item in summaries),
+        "larger_sample_groups": sum(item["sample_status"] == "larger_sample_not_calibrated" for item in summaries),
+        "min_samples_for_metrics": min_samples,
+        "larger_sample_threshold": larger_sample,
+        "groups": summaries,
+        "notes": [
+            "Grupos nunca são misturados entre ativo, timeframe, fonte, regime, direção ou horizonte.",
+            "Acurácia e retornos médios/medianos ficam ocultos quando n é menor que o limite mínimo.",
+            "Intervalos Wilson de 95% mostram incerteza amostral; não corrigem dependência temporal, viés de seleção ou mudança de regime.",
+            "Mesmo grupos com 100 ou mais observações permanecem descritivos e não são prova de calibração ou rentabilidade.",
+            "Retornos são brutos e direcionais; não representam PnL líquido nem incorporam custos.",
+        ],
+    }
