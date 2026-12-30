@@ -1,4 +1,4 @@
-> ## Estado confirmado — 30/12/2026 (após PR #186)
+> ## Estado confirmado — 30/12/2026 (após PR #187)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -25,15 +25,15 @@
 > - **PR #178:** navegação mobile/tablet mantém rótulos dos grupos, rolagem com snap e alvos de toque 40–42 px.
 - **PR #180:** walk-forward com validação interna por mediana/estabilidade e bloco OOS externo preservado; merge `6dd2efe6195c727cf01d59599afbf32f40a528fc`; CI run `52758998383` aprovou 433 testes.
 - **PR #179:** CI seleciona testes pelo impacto do diff, preserva fallback fail-safe para suíte completa e mantém execução manual integral; merge `3984bc71be7e5694d244f694096d7217e2266141`.
-> - **CI completo mais recente:** PR #185 run `52761854283`, 440 testes, `OK` (3,893s). PR #184 também aprovou 440 testes (7,429s). **Validação direcionada mais recente:** PR #186 run `52763220741`, 142 testes selecionados, `OK`. Catálogo atual: 36 módulos/441 métodos.
-> - **Render:** deploy mais recente `dep-dcqgimnb9u1s73cnd250` `live`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`, inclui PR #184. Build/deploy succeeded; `Application startup complete`, `/health` 200, `/` 200, `/api/session/status` 200 e `POST /api/paper/trades/monitor` 200.
+> - **CI completo mais recente:** PR #185 run `52761854283`, 440 testes, `OK` (3,893s). **Validações direcionadas:** PR #186 run `52763220741`, 142 testes, e PR #187 run `52764202262`, 74 testes, ambos `OK`. Catálogo atual: 36 módulos/441 métodos.
+> - **Render:** deploy live atual `dep-dcqgimnb9u1s73cnd250`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`, inclui PR #184. PRs #186 e #187 aguardam deploy manual conjunto.
 > - Validação visual/E2E manual do CEO permanece adiada; nenhuma ordem real ou permissão de trading foi habilitada.
 
 # ROADMAP — Central de Inteligências
 
-**Ativação pendente:** adicionar o secret GitHub Actions `CENTRAL_CEO_TOKEN` (mesmo valor de Render `CEO_TOKEN`); não compartilhar o token no chat. PR #186 exige deploy manual para atualizar a tabela de performance.
+**Ativação pendente:** adicionar o secret GitHub Actions `CENTRAL_CEO_TOKEN` (mesmo valor de Render `CEO_TOKEN`); não compartilhar o token no chat. PRs #186/#187 exigem deploy manual conjunto.
 
-**Revisão:** 30/12/2026 — PRs #145 e #149–#186 integradas; Render live após PR #184; PR #186 aguarda deploy; cron aguarda secret CEO  
+**Revisão:** 30/12/2026 — PRs #145 e #149–#187 integradas; Render live após PR #184; PRs #186/#187 aguardam deploy; cron aguarda secret CEO  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -81,7 +81,7 @@
 - PR #144 frescor dos feeds: integrada e publicada; Spot informa timestamp da última vela e marca stale acima de 2h; Futures informa timestamps de mark price/open interest; Options informa timestamp do índice subjacente.
 - Render: deploy `dep-dcq6qbd9el5s7381sd80` `live`; commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam inicialização e HTTP 200 em `/` e `/health`.
 - Nenhuma ordem real foi enviada; nenhuma credencial ou permissão de trading foi alterada. O schema operacional de cursor é criado pela inicialização idempotente do store quando o endpoint de avaliação for acionado.
-- CI completo mais recente: 440 testes aprovados (PR #185, run `52761854283`). PR #186 validou 142 testes direcionados (run `52763220741`). Catálogo main: 36 módulos/441 testes. Testes visuais/E2E do CEO continuam adiados.
+- CI completo mais recente: 440 testes aprovados (PR #185, run `52761854283`). PR #186 validou 142 testes e PR #187 validou 74 testes direcionados. Catálogo main: 36 módulos/441 testes. Testes visuais/E2E do CEO continuam adiados.
 
 ## Trabalho em andamento
 
@@ -91,17 +91,18 @@
 - [x] PR #174 integrou o chat do Gerente-Geral à Visão Geral; PR #175 agrupou os sete papéis; PR #176 organizou a Inteligência de Mercado; PR #178 melhorou a navegação mobile/tablet. [ ] Validar visualmente a experiência final em Android/desktop quando o CEO liberar; não confundir testes estáticos com aceite visual.
 - [x] P2: provenance do spread na saída automática em paper trading. PR #184 usa livro Spot somente na janela -5s/+30s do candle gatilho, persiste timestamp/origem/defasagem e registra fallback para spread de entrada; a API depth não fornece histórico bid-ask exato, portanto essa limitação permanece explícita.
 - [x] PR #186 separa a performance histórica por provedor de IA além de ativo, timeframe, fonte, regime, direção e horizonte; registros sem provedor ficam em `unknown`. CI direcionado aprovou 142 testes; deploy Render pendente.
+- [x] PR #187 distingue OHLCV, tick volume MT5 e Trade Tape; bloqueia alegações de agressão sem lado/aggressor e timestamp; reforça pivôs confirmados e rompimento no fechamento. CI direcionado aprovou 74 testes; deploy Render pendente.
 - [x] PR #173 implementa cursor persistente para avaliação histórica: varredura cronológica em janelas de até 500, até três previsões maduras por chamada, retomada após reload/restart e proteção contra sobrescrita concorrente. PR #185 integrada adiciona cron GitHub Actions a cada 15 minutos + workflow_dispatch, limitado a três previsões por chamada; falta cadastrar o secret Actions `CENTRAL_CEO_TOKEN` (mesmo valor de Render `CEO_TOKEN`) para ativar. Sem o secret, nenhuma chamada é feita. PR #167 continua limitado a 999 candles fechados; isso não demonstra robustez estatística.
 - [ ] P2: ampliar amostras OOS além do teto atual de 999 candles e avaliar estabilidade em múltiplos regimes. PR #180 substituiu o retorno agregado in-sample pela mediana/proporção positiva de blocos internos; isso reduz sensibilidade a um único período, mas não elimina múltiplos testes nem sobreajuste.
 - [ ] P3: Futures, Options, Margin, MT5, IQ Option e Quotex permanecem com limites atuais; só ampliar após feed, risco, custos, payoff e paper trading específicos.
-- [x] PRs #173–#186 integradas; CI #185 aprovou 440 testes e PR #186 passou 142 testes direcionados. Render live inclui PR #184; PR #186 aguarda deploy manual. PRs #181 e #183 foram fechadas como duplicatas; PR #182 aprovou 12 testes direcionados. PR #185 adiciona avaliação agendada, mas depende do secret `CENTRAL_CEO_TOKEN`. Catálogo: 36 módulos/441 testes. Não iniciar teste manual do CEO até autorização.
+- [x] PRs #173–#187 integradas; CI #185 aprovou 440 testes; PR #186 passou 142 e PR #187 passou 74 testes direcionados. Render live inclui PR #184; deploy conjunto de #186/#187 pendente. PRs #181 e #183 foram fechadas como duplicatas; PR #182 aprovou 12 testes direcionados. PR #185 adiciona avaliação agendada, mas depende do secret `CENTRAL_CEO_TOKEN`. Catálogo: 36 módulos/441 testes. Não iniciar teste manual do CEO até autorização.
 
 ## Prioridades
 
 ### P0 — integridade e documentação
 1. Manter CI, PRs, estado de produção e limitações documentados com evidência.
 2. Reconciliar mensagens antigas de capacidade com conectores efetivamente disponíveis; nunca induzir credenciais nem contornar HTTP 451.
-5. Manter o catálogo de 36 módulos/440 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
+5. Manter o catálogo de 36 módulos/441 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
 3. Manter README, matriz, pendências do CEO, mapa mental e issues alinhados ao main e ao Render.
 4. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
