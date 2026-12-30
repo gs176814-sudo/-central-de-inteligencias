@@ -20,6 +20,7 @@ class IntegratedWorkflowTests(unittest.TestCase):
             "technical_evidence": {
                 "status": "validated", "sample_size": 100,
                 "ohlc_validation": "passed", "chronological_order": "strictly_increasing",
+                "timestamp_validation": "passed",
                 "limitations": [],
             },
             "levels": {"support_20": 90.0, "resistance_20": 105.0},
@@ -83,6 +84,19 @@ class IntegratedWorkflowTests(unittest.TestCase):
         role = build_integrated_report(snapshot)["roles"][1]
         self.assertEqual(role["status"], "concluído")
         self.assertIn("Calendário macro: 0 evento(s)", " ".join(role["evidence"]))
+    def test_invalid_technical_or_liquidity_evidence_is_not_marked_complete(self):
+        snapshot = dict(self.snapshot)
+        snapshot["technical_evidence"] = {"status": "validated", "sample_size": 10}
+        snapshot["liquidity_status"] = "available"
+        snapshot["liquidity"] = {
+            "spread_bps": float("nan"), "best_bid": 99.0, "best_ask": 101.0,
+            "bid_depth_quote_1pct": 1000.0, "ask_depth_quote_1pct": 1000.0,
+            "depth_imbalance": 0.0,
+        }
+        roles = build_integrated_report(snapshot)["roles"]
+        self.assertEqual(roles[2]["status"], "dados insuficientes")
+        self.assertEqual(roles[3]["status"], "parcial")
+
     def test_partial_order_book_fields_do_not_crash_or_claim_completion(self):
         snapshot = dict(self.snapshot)
         snapshot["liquidity_status"] = "partial"
