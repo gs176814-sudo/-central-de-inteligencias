@@ -688,6 +688,11 @@ python -m unittest tests.test_central_store tests.test_market_api -v
 | CI PR #173 — run 52749070033 | 986a88f202463cb70f144d1bf8cad87ffbbf9ce4 | 418 testes aprovados | Suíte completa antes do merge |
 | CI após merge — run 52749377591 | 70075de2f38e262340c7b9ecb70df3f694613528 | 418 testes aprovados | Baseline oficial da main após integração |
 | PR #173 | Merge 70075de2f38e262340c7b9ecb70df3f694613528 | Integrada | Cursor persistente da avaliação de previsões e proteção contra atualização concorrente |
+| CI PR #174 — run 52750051296 | fef3ffc07253adc23c14fbf28af458e979d3af8f | 419 testes aprovados | Chat do Gerente-Geral incorporado à Visão Geral |
+| CI PR #175 inicial — run 52750627109 | 318027724e620c5dbc8d55a155d956418d3e0530 | 420 testes; uma falha na asserção estática | Falha do teste de texto, corrigida sem alterar runtime |
+| CI PR #175 corrigido — run 52750984426 | b3110065eede728f5368b8f5dcb833d3d0a43661 | 420 testes aprovados | Painéis agrupados por grupo real do runtime |
+| PR #175 | Merge 687bb8f31a3498b1a2919621c9a32bc8d06568be | Integrada | Agrupamento dos cartões por Grupo 1, Grupo 2 e Gerência-Geral |
+| CI pós-merge PR #175 — run 52751197682 | 687bb8f31a3498b1a2919621c9a32bc8d06568be | 420 testes aprovados | Baseline da main após integração dos painéis agrupados |
 
 Links de evidência:
 - https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749070033
