@@ -142,6 +142,19 @@ class ExecutionStateMachineTests(unittest.TestCase):
         second = self.machine.apply("order-1", "fill", quantity="0.5", price="100", event_id="same-event")
         self.assertEqual(first["filled_quantity"], second["filled_quantity"])
 
+    def test_same_event_id_is_scoped_to_each_order(self):
+        self.machine.apply("order-1", "submit")
+        self.machine.apply("order-1", "acknowledge", external_order_id="sim-1")
+        self.machine.create("order-2", HASH, "1")
+        self.machine.apply("order-2", "approve")
+        self.machine.apply("order-2", "preflight_passed")
+        self.machine.apply("order-2", "submit")
+        self.machine.apply("order-2", "acknowledge", external_order_id="sim-2")
+        first = self.machine.apply("order-1", "fill", quantity="0.2", price="100", event_id="exchange-fill-1")
+        second = self.machine.apply("order-2", "fill", quantity="0.3", price="105", event_id="exchange-fill-1")
+        self.assertEqual(first["filled_quantity"], "0.2")
+        self.assertEqual(second["filled_quantity"], "0.3")
+
     def test_gateway_requires_dry_run_approval(self):
         gateway = SimulatedExecutionGateway()
         with self.assertRaises(StateTransitionError):
