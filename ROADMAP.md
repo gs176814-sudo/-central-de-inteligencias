@@ -52,7 +52,7 @@
 
 - [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
 - [ ] P1: concluir auditoria de seleção de fonte em radar, análise, agentes, histórico e relatórios. PR #137 corrige o painel multiagente; backtest e walk-forward são explicitamente Binance Spot-only; radar multiactivo permanece Binance Spot-only por escopo.
-- [ ] P1: melhorar estados reais de conectores, frescor e cobertura por plataforma sem rotular capacidade declarada como conexão ativa.
+- [ ] **PR #143 — status on-demand de conectores:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/143. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso histórico, sem afirmar conexão ativa. CI `52662147868` queued.
 - [ ] P1: revisar navegação, tema e layout em mobile/desktop quando o CEO liberar validação visual/E2E.
 - [ ] P2: refinar o spread de saída em paper trading; hoje a premissa observada na entrada é mantida até o fechamento simulado porque não há spread histórico de saída.
 - [ ] P2: ampliar amostras de backtest e avaliação de previsões somente com fontes históricas verificáveis; o backtest atual usa até 500 candles e a avaliação de previsões usa até 500 registros.
