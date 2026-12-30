@@ -70,6 +70,11 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
     entry = entry_reference * (1 + slippage_bps / 10000 + half_spread)
     notional = entry * quantity
     stop_effective = stop * (1 - slippage_bps / 10000 - half_spread) if stop is not None else None
+    target_effective = target * (1 - slippage_bps / 10000 - half_spread) if target is not None else None
+    if target_effective is not None and target_effective <= entry:
+        raise ValueError("Spread e slippage tornam o alvo líquido não positivo.")
+    if stop_effective is not None and stop_effective <= 0:
+        raise ValueError("Spread e slippage tornam o stop efetivo inválido.")
     risk_per_unit = max(entry - stop_effective, 0) if stop_effective is not None else None
     origin = str(data.get("origin") or "manual_unlinked")
     if origin not in {"manual_unlinked", "approved_proposal"}:
