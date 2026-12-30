@@ -367,6 +367,7 @@ def summarize_forecast_performance(
     summaries.sort(
         key=lambda item: (-item["n"], item["symbol"], item["interval"], item["horizon"])
     )
+    groups_count = len(summaries)
     return {
         "records_in_window": len(records),
         "evaluated_horizons": evaluated_horizons,
@@ -375,13 +376,14 @@ def summarize_forecast_performance(
         "non_directional_outcomes": non_directional_outcomes,
         "pending_horizons": pending_horizons,
         "unavailable_horizons": unavailable_horizons,
-        "groups_count": len(summaries),
+        "groups_count": groups_count,
+        "groups_returned": min(groups_count, 100),
         "insufficient_sample_groups": sum(item["sample_status"] == "insufficient_sample" for item in summaries),
         "provisional_groups": sum(item["sample_status"] == "provisional_sample" for item in summaries),
         "larger_sample_groups": sum(item["sample_status"] == "larger_sample_not_calibrated" for item in summaries),
         "min_samples_for_metrics": min_samples,
         "larger_sample_threshold": larger_sample,
-        "groups": summaries,
+        "groups": summaries[:100],
         "notes": [
             "Grupos nunca são misturados entre ativo, timeframe, fonte, regime, direção ou horizonte.",
             "Acurácia e retornos médios/medianos ficam ocultos quando n é menor que o limite mínimo.",
