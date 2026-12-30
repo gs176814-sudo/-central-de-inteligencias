@@ -53,6 +53,14 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
         self.assertIn("central-session-expired", self.html)
 
+    def test_forecast_history_shows_sample_gated_performance_summary(self):
+        self.assertIn('id="forecastPerformanceSummary"', self.html)
+        self.assertIn("/api/market/forecasts?limit=500", self.html)
+        self.assertIn("performance_summary", self.html)
+        self.assertIn("accuracy_pct", self.html)
+        self.assertIn("wilson_95_pct", self.html)
+        self.assertIn("min_samples_for_metrics", self.html)
+
     def test_walk_forward_ui_calls_oos_endpoint_and_shows_folds(self):
         self.assertIn('id="runWalkForward"', self.html)
         self.assertIn("Backtest histórico • Binance Spot • simulação", self.html)
