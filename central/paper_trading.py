@@ -89,6 +89,7 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
         "entry_reference_price": entry_reference, "entry_price": entry,
         "quantity": quantity, "fee_bps": fee_bps, "slippage_bps": slippage_bps,
         "spread_bps": spread_bps,
+        "spread_model": "Spread total bid-ask; meia-spread aplicada na entrada e na saída, mantendo a premissa da entrada no encerramento.",
         "entry_notional": round(notional, 8),
         "entry_fee": round(notional * fee_bps / 10000, 8),
         "source": source or None, "observed_at": observed_at,
@@ -201,6 +202,8 @@ def close_paper_trade(
         raise ValueError("Dados da operação inválidos.") from exc
     if not all(isfinite(x) for x in (fee_bps, slippage_bps, spread_bps)):
         raise ValueError("Custos devem ser finitos.")
+    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100 or not 0 <= spread_bps <= 1000:
+        raise ValueError("Custos armazenados fora dos limites permitidos.")
     exit_effective = reference * (1 - slippage_bps / 10000 - spread_bps / 20000)
     gross = (exit_effective - entry) * quantity
     exit_fee = exit_effective * quantity * fee_bps / 10000
