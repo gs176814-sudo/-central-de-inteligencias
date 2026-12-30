@@ -1002,3 +1002,12 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **Próximo passo:** obter execução do workflow Python tests na PR #193/HEAD atualizado; corrigir somente falhas demonstradas e usar o seletor de testes para evitar repetição. Depois de aprovação, integrar e publicar manualmente no Render, pois AutoDeploy está desligado; verificar startup, health, página e endpoints de análise.
 - A issue #34 (“Etapa 6 — preparação segura para execução real”) permanece aberta e é trabalho futuro independente. Nenhuma ordem real, credencial de negociação, limite financeiro ou permissão foi ativada. Preparação de segurança não autoriza execução real.
 - **Disciplina:** trabalhar → registrar → trabalhar. Testes manuais/E2E de aceite visual do CEO continuam adiados; não confundir smoke HTTP com aceite visual.
+
+
+## Continuidade — arquitetura segura de execução futura, 30/12/2026
+
+- Issue #34 recebeu documento técnico `docs/EXECUTION_SAFETY.md` na PR #194: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/194.
+- O documento especifica arquitetura fail-closed, aprovação por operação com payload/hash imutável, gates de pré-negociação, idempotência, estados para timeout/fill parcial, reconciliação, auditoria, proteção de segredos, testes negativos e fases.
+- PR #194 é somente documental; não altera runtime, banco, credenciais, permissões ou execução. Não exige suíte Python nem deploy, sujeito à confirmação do diff e do estado de merge.
+- Nenhuma ordem real pode ser enviada por esta entrega. Fase 4/piloto real permanece bloqueada até autorização específica e checklist independente do CEO.
+- Próxima sequência: manter PR #193 bloqueada até CI real; revisar/encerrar documentalmente PR #194; depois, se a governança aprovar, construir simulador de gateway e máquina de estados sem conexão de corretora.
