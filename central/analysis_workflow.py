@@ -121,7 +121,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "evidence": [
                 f"Preço: {price:.8g}; SMA20: {sma20:.8g}; SMA50: {sma50:.8g}; RSI14: {rsi:.2f}.",
                 f"Faixa observada nos últimos 20 candles: suporte {support:.8g}; resistência {resistance:.8g}.",
-                f"Validação técnica: {technical_evidence.get('status', 'não informada')}; amostra: {technical_evidence.get('sample_size', 'não informada')} candles; OHLC: {technical_evidence.get('ohlc_validation', 'não informado')}; ordem temporal: {technical_evidence.get('chronological_order', 'não informada')}.",
+                f"Validação técnica: {technical_evidence.get('status', 'não informada')}; amostra: {technical_evidence.get('sample_size', 'não informada')} candles; OHLC: {technical_evidence.get('ohlc_validation', 'não informado')}; ordem temporal: {technical_evidence.get('chronological_order', 'não informada')}; continuidade: {technical_evidence.get('continuity_status', 'não avaliada')}; lacunas: {technical_evidence.get('gap_count', 'não informado')}.",
                 *(technical_evidence.get("limitations", []) if technical_evidence else ["Metadados de validação técnica não fornecidos."]),
             ],
         },
