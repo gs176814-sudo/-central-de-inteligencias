@@ -21,7 +21,7 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - CI PR #163 run `52730027175` aprovado; CI PR #164 run `52730133917` aprovado.
 - PR #167 integrada: backtest SMA e walk-forward aceitam até 999 candles fechados; a consulta Binance solicita no máximo 1.000 linhas incluindo a vela em formação descartada. CI run `52730942744` aprovado.
 - PR #170 integrada: histórico de previsões paginado em blocos de 50; API fornece contagem total e resumo estatístico sobre os 1.000 registros mais recentes. CI run `52732415474` aprovado.
-- Render deploy `dep-dcqduf7lot8c7381mva0`, commit `3abd5e667c6f8eccd758bda36c5a5c41069db652`, está em andamento; confirmar `live` e logs antes de declarar publicada. Logs confirmam inicialização completa, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy permanece desligado.
+- Render deploy `dep-dcqduf7lot8c7381mva0`, commit `3abd5e667c6f8eccd758bda36c5a5c41069db652`, status `live`. Logs confirmam startup, `GET /` HTTP 200 e `GET /health` HTTP 200. Logs confirmam inicialização completa, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy permanece desligado.
 - Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. Não houve alteração de lógica de mercado, credenciais, Neon, permissões ou execução financeira.
 - Validação visual/E2E manual do CEO permanece adiada.
 
