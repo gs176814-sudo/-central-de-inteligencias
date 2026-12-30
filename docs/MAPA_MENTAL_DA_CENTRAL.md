@@ -886,3 +886,25 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 2. Confirmar smoke checks HTTP após a troca de instância e revisar logs de erro.
 3. Retomar pendências independentes: secret `CENTRAL_CEO_TOKEN` para workflow agendado (o CEO deve configurá-lo no GitHub; nunca pedir ou registrar o valor no chat); análise de robustez do walk-forward; UX responsiva/acessibilidade; integrações de corretoras dentro dos limites read-only já definidos.
 4. Manter os testes manuais/E2E reservados ao CEO como pendência explícita, sem declará-los aprovados.
+
+
+## Finalização de análise de mercado, volume, liquidez e evidências técnicas — PR #189
+
+- **Status:** implementação registrada em PR aberta; não integrada à main nem publicada. PR: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/189.
+- **Branch:** `feat/market-evidence-volume-liquidity-hardening`; HEAD em validação: `0521a79572c4c3aff65cd8c97eddc2ca7b9b16ca` (verificar SHA atual antes de integrar).
+- **Arquivos alterados:** `central/market_intelligence.py`, `central/analysis_workflow.py`, `tests/test_market_intelligence.py`, `tests/test_market_api.py`, `tests/test_analysis_workflow.py`, `tests/test_order_book.py`.
+- **Análise técnica:** validação de OHLC, cronologia, timestamps, sobreposição e duração do candle; identificação e quantificação de lacunas entre candles sem fabricar barras ausentes; documentação de métodos e limitações.
+- **Volume:** média de referência dos 20 candles anteriores (exclui o candle atual), média móvel dos últimos 5, volume relativo, volume cotado, quantidade de negócios e proporções taker-buy em base e moeda de cotação somente quando os campos da fonte permitem validação. Tick volume MT5 e volume CSV manual permanecem explicitamente identificados como dados reportados, não necessariamente volume negociado.
+- **Liquidez:** spread em percentual e bps; profundidade nocional bid/ask em bandas de 0,1%, 0,5% e 1%; desequilíbrio e microprice. Livro permanece fotografia passiva e não prova fluxo executado.
+- **Gate do radar:** aprovação exige candles frescos, evidência técnica completa (amostra mínima, OHLC, ordem temporal e timestamps), volume atual válido e média positiva dos 20 candles anteriores, além de livro válido, spread/profundidade e timestamp de recebimento local verificável.
+- **Relatório integrado:** passa a separar dados disponíveis, parciais e insuficientes; não chama profundidade de volume negociado nem converte taker-buy em fluxo institucional ou probabilidade.
+- **Novos casos de teste (5), a acrescentar ao catálogo único da seção 13:**
+  - `test_radar_gate_rejects_missing_volume_or_technical_evidence`
+  - `test_volume_baseline_excludes_current_candle_and_reports_taker_buy`
+  - `test_does_not_infer_taker_flow_when_source_has_no_trade_count`
+  - `test_rejects_candle_duration_that_does_not_match_interval`
+  - `test_technical_evidence_reports_candle_gaps_without_fabricating_missing_bars`
+- **Contagem projetada:** baseline anterior 36 módulos / 441 métodos; após os 5 novos casos, 36 módulos / 446 métodos. Contagem final depende da confirmação do catálogo e da execução CI.
+- **CI:** run `52768217314`, workflow Python tests, em `in_progress` na última consulta. Ainda não há resultado de aprovação/falha; não declarar os testes aprovados nem integrar/deployar antes da conclusão.
+- **Escopo de validação esperado pelo seletor:** `test_market_intelligence.py`, `test_market_api.py`, `test_analysis_workflow.py` e `test_order_book.py`. Confirmar a lista efetiva na etapa “Select impacted test modules” do run.
+- **Próximo passo:** acompanhar o run `52768217314`; corrigir falhas reais e executar apenas os módulos impactados novamente. Depois de CI aprovado, atualizar catálogo/contagem, integrar PR #189 e publicar pelo Render com smoke checks. Testes manuais/E2E do CEO continuam separados.
