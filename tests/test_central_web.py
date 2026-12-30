@@ -19,6 +19,26 @@ class WebMvpTests(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.html)
 
+    def test_market_analysis_displays_volume_liquidity_and_technical_evidence(self):
+        for fragment in (
+            "include_liquidity='true'",
+            "Volume negociado e fluxo reportado",
+            "volume_sma5_vs_avg20",
+            "quote_volume_20_sum",
+            "taker_buy_quote_ratio_20",
+            "bid_depth_quote_0_1pct",
+            "bid_depth_quote_0_5pct",
+            "bid_depth_quote_1pct",
+            "spread_pct",
+            "continuity_status",
+            "gap_count",
+            "radar_gate",
+            "Gates aprovados",
+            "Profundidade passiva não equivale a volume executado",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.html)
+
     def test_dashboard_is_standalone_and_portuguese(self):
         self.assertIn('<html lang="pt-BR">', self.html)
         self.assertIn("<title>Central de Inteligências</title>", self.html)
