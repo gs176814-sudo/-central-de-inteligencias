@@ -1028,3 +1028,16 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - Regressão adicionada em `tests/test_analysis_workflow.py`: `test_invalid_technical_or_liquidity_evidence_is_not_marked_complete`. A regressão anterior para livro parcial também permanece.
 - Commits: `ed0f83659ac68300a56f922bdc426b1aec7c5eff` (código) e `7bdeab43cacccc62f262f80d85db5731d8558bf9` (testes). HEAD atual da PR #193: `7bdeab43cacccc62f262f80d85db5731d8558bf9`.
 - **Validação:** não há workflow/check CI associado aos commits enviados via API; os dois novos testes ainda não foram executados. PR #193 permanece aberta e não deve ser integrada nem publicada até validação automatizada. Não repetir a suíte aprovada da PR #190.
+
+
+## Controle próprio do navegador Chrome — 30/12/2026
+
+- **PR #195 aberta como draft:** https://github.com/gs176814-sudo/-central-de-inteligencias/pull/195 — branch `feat/chrome-browser-control-extension`, HEAD `9c3740b5eec82450358c3726e4024bcf468ab075`.
+- Criado MVP Manifest V3 em `browser_extension/`: popup, service worker e content script para ações locais iniciadas pelo usuário na aba ativa: clique em botão/link e digitação em campos comuns de texto, busca e URL.
+- Permissões declaradas limitadas a `activeTab`, `scripting`, `storage` e `tabs`; sem permissão `debugger`, sem host permissions globais e sem execução de código arbitrário.
+- Guardas bloqueiam campos sensíveis, elementos reconhecidos como financeiros/de negociação/destrutivos e envio de formulários. Não usar em corretoras ou páginas com dados pessoais.
+- Adicionado `docs/BROWSER_EXTENSION_ARCHITECTURE.md` com arquitetura-alvo, fases e controles de segurança; adicionado `tests/test_browser_extension_contract.py`.
+- **Limite atual:** o MVP não está conectado à Central por canal remoto. O usuário inicia as ações manualmente no popup. Não declarar cliques remotos, digitação remota ou automação Central → Chrome como funcionais.
+- **CI:** ainda sem workflow run associado ao HEAD `9c3740b5eec82450358c3726e4024bcf468ab075`; testes não confirmados. PR permanece draft, não integrada nem publicada.
+- **Próximas etapas:** obter CI; testar instalação e ações em página inofensiva no Chrome do CEO; corrigir falhas demonstradas; depois implementar pareamento de dispositivo com token dedicado/revogável, fila persistente autenticada, allowlist de domínios, comandos tipados, recibos e auditoria, integrar painel da Central e testar desconexão/replay/expiração.
+- **Custo:** sem dependência de ChatGPT Work ou serviço pago; hosting e banco devem permanecer nos limites gratuitos, sem cobrança automática.
