@@ -18,10 +18,12 @@
 
 ## Publicação e validação
 
-- Nenhum deploy após PR #130 foi iniciado.
+- CEO autorizou deploy manual em 30/12/2026.
+- Deploy Render `dep-dcq5iq3l550s73ak38d0` concluído com status `live`.
+- Commit implantado: `9fd58a6b289f4b89d44a6965e35b2e11f1b6fd27` (branch `main`, contendo PR #128 e PR #130).
+- Logs confirmam inicialização completa, `HEAD /` HTTP 200, `GET /health` HTTP 200 e `GET /` HTTP 200.
 - AutoDeploy do Render permanece desligado.
-- O CI verde comprova integração e testes automatizados, não publicação nem validação funcional em produção.
-- Próximo gate: autorização explícita do CEO para deploy manual; após autorização, acompanhar deploy, logs e endpoints `/` e `/health`.
+- Publicação e saúde básica estão confirmadas; validação funcional visual/E2E pelo CEO continua adiada.
 - Testes visuais/E2E manuais do CEO continuam adiados.
 
 ## Governança
