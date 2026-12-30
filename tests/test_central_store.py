@@ -244,6 +244,20 @@ class CentralStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.list_market_forecasts(limit=10, offset=-1)
 
+    def test_market_forecast_history_can_be_ordered_oldest_first(self):
+        import time
+        oldest = self.store.create_market_forecast({
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "decision_status": "sem_entrada", "evaluation_status": "pending", "evaluation": {},
+        })
+        time.sleep(0.002)
+        newest = self.store.create_market_forecast({
+            "kind": "market_forecast", "symbol": "ETHUSDT", "interval": "1h",
+            "decision_status": "sem_entrada", "evaluation_status": "pending", "evaluation": {},
+        })
+        ordered = self.store.list_market_forecasts(limit=2, oldest_first=True)
+        self.assertEqual([item["id"] for item in ordered], [oldest["id"], newest["id"]])
+
     def test_market_forecast_rejects_invalid_kind_and_non_finite_json(self):
         with self.assertRaises(ValueError):
             self.store.create_market_forecast({"kind": "paper_trade"})
