@@ -130,7 +130,7 @@ def run_sma_backtest(
         "fees_bps_per_side": fee_bps,
         "slippage_bps_per_side": slippage_bps,
         "trade_history": trades[-50:],
-        "equity_curve": equity_curve[-200:],
+        "equity_curve": equity_curve,
         "limitations": [
             "Backtest simples e long-only; sem margem, funding, liquidação ou ordens parciais.",
             "Taxas e slippage são parâmetros assumidos pelo usuário, não custos observados.",
