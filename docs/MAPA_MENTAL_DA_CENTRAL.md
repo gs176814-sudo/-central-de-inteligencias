@@ -1227,12 +1227,12 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 ## PR #199 — gateway simulado e máquina de estados — 30/12/2026
 
 - PR: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/199
-- Branch: `feat/simulated-execution-state-machine`; HEAD atual: `b83ce6489b7c1931595a04a6293f858cfdaac0de`; base: `main` em `d88840e629199bb37a9a5628ffbe649a9755e1d0`.
+- Branch: `feat/simulated-execution-state-machine`; HEAD atual: `5c11e3fa0a932f0d0fb604a54c867f95c079a156`; base: `main` em `d88840e629199bb37a9a5628ffbe649a9755e1d0`.
 - Arquivos: `central/execution_state_machine.py`, `tests/test_execution_state_machine.py`, `docs/EXECUTION_STATE_MACHINE.md`.
 - Implementação: máquina de estados local/in-memory; gateway determinístico exclusivamente simulado; exige objeto de resultado dry-run com estado, hash e flags de não execução coerentes; bloqueia execução real; não usa rede, SDK, credenciais nem adaptador externo.
 - Fluxos implementados: caminho nominal; timeout antes da submissão (rejeitado); timeout após submissão (unknown); fills parciais e preço médio ponderado; fill total; excesso de quantidade bloqueado; cancelamento solicitado/confirmado/rejeitado; reconciliação simulada, não encontrado e quantidade divergente; idempotência de ID e evento; bloqueio de transições inválidas e estados terminais.
-- Testes adicionados: **22 métodos** em `tests/test_execution_state_machine.py`. Cobertura do gateway, transições, timeout, partial fills, cancelamento, reconciliação, duplicidade, idempotência e bloqueios fail-closed.
-- **CI:** run #52838420240, associado ao SHA `b83ce648...`, estava em andamento na última consulta. Não marcar testes como aprovados até conclusão `success`. Runs anteriores dos SHAs `c799082...` e `1e669604...` são obsoletos porque a branch recebeu correções depois.
+- Testes adicionados: **23 métodos** em `tests/test_execution_state_machine.py`. Cobertura do gateway, transições, timeout, partial fills, cancelamento, reconciliação, duplicidade, idempotência e bloqueios fail-closed.
+- **CI:** Runs dos SHAs `b83ce648...` e `1e669604...` falharam por duas chamadas de teste ainda usando o argumento antigo `dry_run_ready`; essa falha foi corrigida no código de teste. O HEAD atual `5c11e3fa...` tem o run #52838664906 em andamento na última consulta. O SHA `c799082...` teve sucesso antes da alteração do contrato do gateway e não valida o HEAD atual. Não marcar testes como aprovados até o run do HEAD atual concluir com `success`.
 - **Revisão técnica pendente:** validar o resultado do CI e corrigir falhas específicas. A aprovação do CI não substitui revisão de comportamento nem comprova persistência durável.
 - Limites: estado e auditoria em memória; reconciliação recebe evidências simuladas; não há persistência após reinício, coordenação entre processos, sandbox/testnet ou operação real. O gateway não envia ordens e não está autorizado a fazê-lo.
 - Não repetir os 22 testes no mesmo SHA após sucesso. Se houver correção, repetir apenas os casos afetados e regressões diretamente relacionadas; suíte completa apenas quando necessário pelo seletor ou mudança transversal.
