@@ -17,7 +17,8 @@ def test_browser_extension_manifest_uses_minimal_manifest_v3_permissions():
 def test_browser_extension_limits_actions_and_blocks_sensitive_controls():
     content = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
 
-    assert 'new Set(["click", "type"])' not in content  # actions are validated in the worker
+    worker = (EXTENSION_DIR / "service_worker.js").read_text(encoding="utf-8")
+    assert 'new Set(["click", "type"])' in worker
     assert "password|passwd|senha" in content
     assert "withdraw|saque" in content
     assert "order|ordem" in content
