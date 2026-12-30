@@ -24,7 +24,11 @@ jobs:
         shell: bash
         run: |
           if [[ -n "${CENTRAL_CEO_TOKEN}" ]]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            if [[ ${#CENTRAL_CEO_TOKEN} -lt 32 ]]; then
+    echo "::error title=Invalid CENTRAL_CEO_TOKEN::The secret must contain at least 32 characters."
+    exit 1
+  fi
+  echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
@@ -55,12 +59,40 @@ jobs:
           print("cursor persisted:", result.get("cursor_persisted"))
           print("errors:", len(result.get("errors", [])))
           print("execution:", result.get("execution"))
+          print("scan offset:", result.get("scan_offset"))
+          print("next offset:", result.get("next_offset"))
+          if not isinstance(result.get("checked"), int) or not isinstance(result.get("updated"), int):
+              raise SystemExit("Invalid evaluator counters.")
+          if result.get("cursor_persisted") is not True:
+              raise SystemExit("Evaluation cursor was not persisted.")
           if result.get("execution") != "disabled":
               raise SystemExit("Unexpected execution mode; stop scheduled evaluator.")
+          errors = result.get("errors")
+          if not isinstance(errors, list):
+              raise SystemExit("Evaluator errors field is invalid.")
+          if errors:
+              print("::warning::Some forecasts could not be evaluated; inspect the JSON artifact.")
+          with open("forecast-evaluation.md", "w", encoding="utf-8") as summary:
+              summary.write("# Forecast evaluation\\n\\n")
+              for key in ("checked", "updated", "scanned", "pending", "scan_offset", "next_offset", "cursor_persisted", "execution"):
+                  summary.write(f"- **{key}:** {result.get(key)}\\n")
+              summary.write(f"- **errors:** {len(errors)}\\n")
+          with open("forecast-evaluation.json", "w", encoding="utf-8") as output:
+              json.dump(result, output, ensure_ascii=False, indent=2)
           PY
 
       - name: Explain how to activate the schedule
         if: steps.token.outputs.configured != 'true'
         shell: bash
         run: |
-          echo "::notice title=Forecast evaluation not activated::Add the repository Actions secret CENTRAL_CEO_TOKEN (same value as the Render CEO_TOKEN) to enable scheduled evaluation. No API request was sent."
+          echo "::notice title=Forecast evaluation not activated::Add the repository Actions secret CENTRAL_CEO_TOKEN same value configured on Render as CENTRAL_API_TOKEN (at least 32 characters) to enable scheduled evaluation. No API request was sent."
+
+      - name: Publish evaluation report
+        if: steps.token.outputs.configured == 'true' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forecast-evaluation-${{ github.run_id }}
+          path: |
+            forecast-evaluation.json
+            forecast-evaluation.md
+          retention-days: 14
