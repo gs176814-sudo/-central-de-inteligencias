@@ -825,33 +825,48 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(evaluate.call_args.args[0]["id"], old_created["id"])
 
     @patch("central.server.evaluate_market_forecast")
-    def test_forecast_evaluation_cursor_reaches_records_beyond_first_500(self, evaluate):
+    def test_forecast_evaluation_cursor_persists_and_reaches_records_beyond_first_500(self, evaluate):
         from datetime import datetime, timedelta, timezone
+        import time
         from central.server import configured_store
         store = configured_store()
         now = datetime.now(timezone.utc)
-        old = {
+        immature = {
             "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
-            "observed_at": (now - timedelta(hours=2)).isoformat(),
+            "observed_at": (now - timedelta(minutes=20)).isoformat(),
             "reference_price": 100.0, "decision_status": "sem_entrada",
             "evaluation_status": "pending", "decision": {"direction": None},
             "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
         }
-        oldest = store.create_market_forecast(old)
-        import time
-        time.sleep(0.002)
         for index in range(500):
-            recent = {**old, "symbol": f"BTCUSDT{index}", "observed_at": (now - timedelta(minutes=20)).isoformat()}
-            store.create_market_forecast(recent)
+            store.create_market_forecast({**immature, "symbol": f"BTCUSDT{index}"})
+        time.sleep(0.002)
+        mature = {
+            **immature,
+            "symbol": "ETHUSDT",
+            "observed_at": (now - timedelta(hours=2)).isoformat(),
+        }
+        last_record = store.create_market_forecast(mature)
         evaluate.side_effect = lambda item: item
-        response = self.client.post(
-            "/api/market/forecasts/evaluate?limit=3&offset=0", headers=self.headers
+
+        first = self.client.post("/api/market/forecasts/evaluate?limit=3", headers=self.headers)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["checked"], 0)
+        self.assertEqual(first.json()["scan_offset"], 0)
+        self.assertEqual(first.json()["next_offset"], 500)
+        self.assertTrue(first.json()["cursor_persisted"])
+        self.assertEqual(
+            store.get_runtime_state("market_forecast_evaluation_v1")["offset"], 500
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["checked"], 1)
-        self.assertEqual(response.json()["scan_total"], 501)
-        self.assertEqual(response.json()["next_offset"], 3)
-        self.assertEqual(evaluate.call_args.args[0]["id"], oldest["id"])
+
+        # A second request has no client cursor parameter: the backend resumes from
+        # its persisted state, as it would after a browser reload or a new session.
+        second = self.client.post("/api/market/forecasts/evaluate?limit=3", headers=self.headers)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["scan_offset"], 500)
+        self.assertEqual(second.json()["checked"], 1)
+        self.assertEqual(second.json()["next_offset"], 0)
+        self.assertEqual(evaluate.call_args.args[0]["id"], last_record["id"])
 
     def test_forecast_evaluation_route_requires_ceo_authentication(self):
         response = self.client.post("/api/market/forecasts/evaluate")
