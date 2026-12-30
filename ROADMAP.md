@@ -1,4 +1,4 @@
-> ## Estado confirmado — 30/12/2026 (após PR #160)
+ > ## Estado confirmado — 30/12/2026 (após PR #164)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -10,9 +10,13 @@
 > - PR #155 integrada: navegação por âncoras em nove áreas da Inteligência de Mercado.
 > - PR #156 integrada: navegação por propostas, paper trading/risco e auditoria; atalho para aprovações.
 > - PR #157 integrada: navegação por execução/orquestração da Equipe de IA; atalhos para agentes, tarefas e projetos.
-> - PR #159 integrada: navegação por âncoras para oito cartões de plataforma.
-> - Render deploy `dep-dcqdkhp42hec73bctpf0`, commit `b4e226827e6c3bf7074f4cf669f27041bacafc43`, status `live`; logs confirmam `GET /` HTTP 200. AutoDeploy desligado.
-> - PR #160 integrada: reconciliação documental. Auditoria de linhagem de fonte em históricos/relatórios e refinamento de spread de saída automático continuam pendentes conforme escopo abaixo.
+ > - PR #159 integrada: navegação por âncoras para oito cartões de plataforma.
+> - PR #160 integrada: reconciliação documental; PR #161 confirma o deploy #159 como live.
+> - PR #162 integrada: testes de regressão de persistência e separação por fonte; CI run `52729804991` aprovado (406 testes).
+> - PR #163 integrada: Visão Geral é a página inicial e contém atalho destacado para o Gerente-Geral; CI run `52730027175` aprovado.
+> - PR #164 integrada: previsões persistem `market_data_source`; avaliação usa esse tipo estruturado para MT5/CSV e mantém fallback pelo rótulo antigo; painel exibe tipo e rótulo; CI run `52730133917` aprovado.
+> - Render deploy `dep-dcqdnn8473hc73aojl30`, commit `eba7f47`, está em andamento; confirmar `live` e logs antes de marcar publicado. AutoDeploy desligado.
+> - Linhagem de fonte de novas previsões e roteamento de avaliação estão cobertos; registros antigos não são retroativamente preenchidos e permanecem compatíveis pelo campo `source`.
 > - Validação visual/E2E manual do CEO permanece adiada; não houve alteração de credenciais, permissões, dados Neon ou execução financeira real.
 
 # ROADMAP — Central de Inteligências
@@ -26,7 +30,7 @@
 
 ## Estado de referência
 
-- Main contém PRs #127–#159 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
+- Main contém PRs #127–#164 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
 - AutoDeploy Render desligado; publicação é manual. PRs #145, #149 e #153–#156 já tiveram deploy live; deploy que inclui PRs #157–#159 está em andamento.
@@ -70,7 +74,7 @@
 ## Trabalho em andamento
 
 - [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
-- [x] P1 parcial: PR #149 define Binance Spot como fonte padrão explícita nas rotas de análise e agentes; `source=auto` permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso. PRs #146–#148 foram encerradas sem merge e substituídas pela #149. O radar continua Binance Spot-only por escopo. Auditoria adicional de linhagem de fonte nos registros históricos e relatórios permanece necessária antes de declarar cobertura total.
+- [x] P1: fonte explícita e linhagem histórica concluídas para novas previsões. PR #149 define Binance Spot como padrão explícito nas rotas de análise/agentes; `source=auto` permanece opt-in legado; MT5/CSV não fazem fallback silencioso. PR #162 protege persistência do rótulo e agrupamento estatístico por fonte; PR #164 persiste `market_data_source` e usa o tipo estruturado no roteamento de avaliação. Registros antigos não são retroativamente preenchidos, mas mantêm fallback pelo campo `source`. Radar permanece Binance Spot-only por escopo.
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes) e publicação concluída em deploy posterior. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso registrado, sem afirmar conexão ativa.
 - [ ] P1: revisar navegação, tema e layout em mobile/desktop quando o CEO liberar validação visual/E2E.
 - [ ] P2: refinar o spread de saída em paper trading. PR #145 passou a consultar o livro Spot no fechamento manual e registra fallback; o monitoramento automático ainda depende da premissa disponível e não há histórico completo de spread para reconstruir saídas.
@@ -88,9 +92,9 @@
 4. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
 ### P1 — experiência e fluxo operacional
-1. Manter a fonte explícita nas rotas de análise e agentes conforme PR #149. O radar é Spot-only por escopo; auditar a linhagem de fonte nos registros históricos e relatórios antes de afirmar cobertura total.
+1. Manter a fonte explícita e a linhagem histórica conforme PRs #149, #162 e #164. Registros novos guardam tipo e rótulo; históricos antigos continuam compatíveis pelo rótulo legado. Radar permanece Spot-only por escopo.
 2. Evoluir dashboard e navegação sem perder funcionalidades existentes; validar mobile e desktop somente na etapa reservada.
-3. Estados on-demand de conectores e frescor de feeds implementados nas PRs #143–#144 e publicados. Ainda falta ampliar a auditoria de linhagem de fonte nos registros históricos e relatórios.
+3. Estados on-demand de conectores e frescor de feeds implementados nas PRs #143–#144 e publicados. Linhagem de fonte em novas previsões e avaliação por tipo está coberta pelas PRs #162 e #164.
 4. Exibir convergências, divergências, fatos verificados, limitações e invalidação dos sete papéis sem expor raciocínio privado. PR #137 implementa o resumo estruturado inicial; a validação visual continua adiada.
 5. Melhorar memória compartilhada, projetos, tarefas, aprovações e relatórios como sistema de colaboração — não reduzir o produto a chatbot.
 
