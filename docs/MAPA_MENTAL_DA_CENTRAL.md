@@ -1041,3 +1041,13 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **CI:** GitHub Actions run `52777828964` (Python tests, run #827) associado ao HEAD `9c3740b5eec82450358c3726e4024bcf468ab075`; job `unit-tests` está `in_progress` na última consulta, atualmente instalando dependências. Testes ainda não concluídos. PR permanece draft, não integrada nem publicada.
 - **Próximas etapas:** obter CI; testar instalação e ações em página inofensiva no Chrome do CEO; corrigir falhas demonstradas; depois implementar pareamento de dispositivo com token dedicado/revogável, fila persistente autenticada, allowlist de domínios, comandos tipados, recibos e auditoria, integrar painel da Central e testar desconexão/replay/expiração.
 - **Custo:** sem dependência de ChatGPT Work ou serviço pago; hosting e banco devem permanecer nos limites gratuitos, sem cobrança automática.
+
+
+## Revisão de continuidade — extensão Chrome, 30/12/2026
+
+- A PR #195 permanece como frente canônica da extensão própria: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/195. O MVP local Manifest V3 está implementado, com permissões mínimas e ações iniciadas manualmente no popup.
+- **CI da PR #195 confirmado:** GitHub Actions run `52777828964` (Python tests, run #827), conclusão `success`, associado ao HEAD `9c3740b5eec82450358c3726e4024bcf468ab075`. Isso valida os testes automatizados de contrato, não comprova instalação/execução real no Chrome.
+- **Estado funcional:** extensão local ainda precisa de teste manual de instalação, clique e digitação em página inofensiva no Chrome do CEO. Comunicação remota Central → extensão, pareamento, fila autenticada e auditoria continuam não implementados.
+- PR #196 foi criada por engano durante a retomada sem leitura integral do mapa, duplicando a frente da PR #195. Foi encerrada sem merge; não integrar nem reutilizar sua implementação, pois ela amplia permissões e não substitui a arquitetura segura definida na PR #195.
+- Próximo passo correto: continuar exclusivamente na PR #195/arquitetura `docs/BROWSER_EXTENSION_ARCHITECTURE.md`; priorizar teste manual do MVP existente e depois implementar pareamento revogável, canal autenticado, fila persistente com expiração/idempotência, allowlist por domínio e recibos auditáveis. Manter bloqueadas corretoras, pagamentos, saques e ordens reais.
+- **Custo:** R$ 0,00 obrigatório; não depender de ChatGPT Work nem de serviços pagos.
