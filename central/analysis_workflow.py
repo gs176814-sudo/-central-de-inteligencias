@@ -20,6 +20,12 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     technical_evidence = snapshot.get("technical_evidence") or {}
     liquidity = snapshot.get("liquidity") or {}
     liquidity_status = snapshot.get("liquidity_status", "unavailable")
+    liquidity_required_fields = ("spread_bps", "best_bid", "best_ask", "bid_depth_quote_1pct", "ask_depth_quote_1pct", "depth_imbalance")
+    liquidity_complete = (
+        liquidity_status == "available"
+        and isinstance(liquidity, dict)
+        and all(liquidity.get(field) is not None for field in liquidity_required_fields)
+    )
     macro = snapshot.get("macro") or {}
     official_news = snapshot.get("official_news") or {}
     macro_indicators = macro.get("indicators") or {}
@@ -131,14 +137,14 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         {
             "agent": "Volume e Liquidez",
             "status": (
-                "concluído" if volume_evidence.get("status") == "available" and liquidity_status == "available"
+                "concluído" if volume_evidence.get("status") == "available" and liquidity_complete
                 else "parcial" if volume_evidence.get("status") == "available" or liquidity_status in {"partial", "available_with_reference_gap", "available_consistency_unverified"}
                 else "dados insuficientes"
             ),
             "finding": (
                 volume_note + ". " +
                 (
-                    f"Spread observado: {liquidity['spread_bps']:.4f} pontos-base; "
+                    f"Spread observado: {liquidity.get('spread_bps', 'n/d')} pontos-base; "
                     f"{liquidity.get('depth_side_bias', 'desequilíbrio não informado')} no livro. "
                     "A leitura é momentânea e não confirma fluxo executado."
                     if liquidity and liquidity.get("spread_bps") is not None else "Livro de ofertas, spread e profundidade indisponíveis."
@@ -153,11 +159,11 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
                 *([f"Proporção taker-buy em volume cotado: {taker_buy_quote_ratio:.4f}."] if taker_buy_quote_ratio is not None else []),
                 *(
                     [
-                        f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
+                        f"Melhor compra: {liquidity.get('best_bid', 'n/d')}; melhor venda: {liquidity.get('best_ask', 'n/d')}.",
                         f"Profundidade nocional até 0,1%: compra {liquidity.get('bid_depth_quote_0_1pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_0_1pct', 'n/d')}.",
                         f"Profundidade nocional até 0,5%: compra {liquidity.get('bid_depth_quote_0_5pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_0_5pct', 'n/d')}.",
-                        f"Profundidade nocional até 1%: compra {liquidity['bid_depth_quote_1pct']:.8g}; venda {liquidity['ask_depth_quote_1pct']:.8g}.",
-                        f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
+                        f"Profundidade nocional até 1%: compra {liquidity.get('bid_depth_quote_1pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_1pct', 'n/d')}.",
+                        f"Desequilíbrio de profundidade: {liquidity.get('depth_imbalance', 'n/d')} (-1 vendedor; +1 comprador).",
                         liquidity.get("spread_calculation", "Fórmula do spread não fornecida pela fonte."),
                         liquidity.get("depth_calculation", "Fórmula de profundidade não fornecida pela fonte."),
                         f"Origem do horário do livro: {liquidity.get('observed_at_source', 'não informada')}; diferença temporal entre fechamento do candle e recebimento local do snapshot.",
