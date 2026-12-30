@@ -333,7 +333,7 @@ class BacktestInput(BaseModel):
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
-    spread_bps: float = Field(default=0.0, ge=0, le=1000)
+    spread_bps: float = Field(ge=0, le=1000)
 
 
 class LearningObservationInput(BaseModel):
