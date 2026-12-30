@@ -14,7 +14,7 @@
 
 > **Auditoria de continuidade do mapa — 30/12/2026, após PR #172:**
 > - Estado de referência confirmado: PRs #145 e #149–#172 integradas; PR #170 está no deploy Render `dep-dcqduf7lot8c7381mva0` (`live`). PRs #171–#172 são documentação/CI e não exigem novo deploy de runtime.
-> - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual iniciado: `dep-dcqg51jl550s73bmv7ag`, gatilho em 30/12/2026 13:09 UTC, em build na última consulta.
+> - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual `dep-dcqg51jl550s73bmv7ag` concluído como `live`; startup e HTTP básico verificados nos logs.
 > - Auditoria estática da PR #173 também identificou limites ainda não resolvidos: cursor mantido apenas em variável JavaScript (perde-se ao recarregar), avanço de apenas `limit=3` apesar da janela de 500 itens e contagem `pending` restrita à janela consultada. Corrigir o desenho de retomada/contagem, não apenas o teste.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
 > - A validação manual visual/E2E do CEO permanece adiada por decisão explícita; é uma etapa de aceite posterior, não autorização para parar a engenharia nem evidência de conclusão funcional.
@@ -858,7 +858,7 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 | Data | SHA/PR | Escopo | Resultado | Evidência |
 |---|---|---|---|---|
 | 30/12/2026 | PR #173, head `986a88f202463cb70f144d1bf8cad87ffbbf9ce4` | Suíte completa; 418 testes | **Aprovado** antes do merge | CI run `52749070033`; log final `Ran 418 tests`, `OK`. PR integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. |
-| 30/12/2026 | PR #173 integrada; deploy `dep-dcqg51jl550s73bmv7ag` | Publicação manual de runtime | **Build iniciado** | Gatilho Render via API; commit de deploy `1d1f0d429639d02deb1e38d8f2334c354183a586`. Verificar `live`, logs e HTTP 200 antes de marcar publicado. |
+| 30/12/2026 | PR #173 integrada; deploy `dep-dcqg51jl550s73bmv7ag` | Publicação manual de runtime | **Live; smoke checks básicos aprovados** | Render marcou `live`; build e deploy succeeded; commit implantado `1d1f0d429639d02deb1e38d8f2334c354183a586`; logs registram startup completo, `/health` 200, `/` 200 e `/api/session/status` 200. Isso não comprova avaliação de forecasts autenticada nem E2E do fluxo. |
 | 30/12/2026 | PR #173, commit anterior `f2cf2fa571475a83b810b58fd638036acb1b43aa` | Suíte completa; 416 testes | Falhou em 1 novo teste por falta de decorator de mock | CI run `52736491543`; corrigido antes do CI aprovado. Não repetir esse erro: o caso atualizado já está no catálogo. |
 
 **Não duplicar:** antes de escrever qualquer teste novo, procurar o comportamento no nome e no corpo dos casos acima; se já existir, estender o teste ou adicionar uma asserção específica no mesmo caso. Teste novo exige registrar qual lacuna não é coberta pelos casos existentes.
