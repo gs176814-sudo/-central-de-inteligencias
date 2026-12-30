@@ -156,7 +156,7 @@ class MarketApiRouteTests(unittest.TestCase):
         with (
             patch("central.server.fetch_order_book", return_value={}),
             patch("central.server.analyze_order_book", return_value={
-                "observed_at": now.isoformat(), "mid_price": 100.0,
+                "observed_at": now.isoformat(), "mid_price": 100.0, "spread_bps": 2.5,
             }),
             patch("central.server.calculate_long_spot_size", return_value={"quantity": 1.0}),
         ):
@@ -169,6 +169,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(body["execution"], "paper_only")
         self.assertEqual(body["trade"]["origin"], "approved_proposal")
         self.assertEqual(body["trade"]["proposal_id"], proposal["id"])
+        self.assertEqual(body["trade"]["spread_bps"], 2.5)
         self.assertEqual(store.get_trade_proposal(proposal["id"])["status"], "consumed_simulation")
         self.assertEqual(len(store.list_paper_trades()), 1)
         duplicate = self.client.post(
