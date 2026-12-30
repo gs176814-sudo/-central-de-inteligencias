@@ -5,7 +5,7 @@
 
 ## Estado atual — evidência técnica
 
-- PR #132–#137 integradas. PR #137 squash `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`, CI `52656849078` aprovado; publicação Render `dep-dcq643rrjlhs73f93a40` em andamento na última consulta.
+- PR #132–#137 integradas. PR #137 squash `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`, CI `52656849078` aprovado; publicação Render `dep-dcq643rrjlhs73f93a40` concluída `live`, commit `cb4f882e1f3e1ce9dc7167d94167bf6b8df76c10`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - Deploy anterior PR #136: `dep-dcq60pkipgvc73d6249g`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`, `live`; logs confirmam inicialização, `/` e `/health` HTTP 200.
 - PR #135 e #136 integradas/publicadas; PR #137 integra resumo estruturado de convergências, divergências, fatos verificados, limitações e indisponibilidade dos agentes, sem expor raciocínio interno completo.
 
@@ -51,7 +51,7 @@
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
 - [x] **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` aprovado (`unit-tests`). Remove truncamento de 200 observações; mantém limite de 500 candles e inclui teste de reconstrução independente do drawdown. Publicada no Render no deploy `dep-dcq5vcd9el5s73fv1hd0`, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [x] **PR #136 — integridade OHLCV no backtest:** integrada por squash em `a017dac8b403317ad0a8b5582a620e7cf41c8bd0`; CI PR `52655841606` aprovado (`unit-tests`). Valida preços OHLC finitos/positivos, coerência de high/low com open/close e volume finito/não negativo. Publicada no Render no deploy `dep-dcq60pkipgvc73d6249g`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- [x] **PR #137 — síntese estruturada dos sete papéis:** integrada por squash em `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`; CI `52656849078` aprovado. Preserva convergências/divergências, limitações, fatos verificados e especialistas indisponíveis; gates fail-closed; UI mostra resumo sem expor raciocínio interno; fonte/plataforma selecionada é propagada à chamada multiagente. Deploy Render `dep-dcq643rrjlhs73f93a40` em andamento.
+- [x] **PR #137 — síntese estruturada dos sete papéis:** integrada por squash em `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`; CI `52656849078` aprovado. Preserva convergências/divergências, limitações, fatos verificados e especialistas indisponíveis; gates fail-closed; UI mostra resumo sem expor raciocínio interno; fonte/plataforma selecionada é propagada à chamada multiagente. Publicada no Render no deploy `dep-dcq643rrjlhs73f93a40`, commit `cb4f882e1f3e1ce9dc7167d94167bf6b8df76c10`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 - [x] Publicar o main atualizado com PR #135 no Render; deploy `dep-dcq5vcd9el5s73fv1hd0` live, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy permanece desligado.
 
