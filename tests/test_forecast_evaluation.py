@@ -133,7 +133,7 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertIsNone(group["accuracy_pct"])
         self.assertIsNone(group["wilson_95_pct"])
 
-    def test_performance_summary_groups_by_asset_timeframe_source_regime_direction_and_horizon(self):
+    def test_performance_summary_groups_by_asset_timeframe_source_provider_regime_direction_and_horizon(self):
         records = []
         for index in range(30):
             record = forecast("long")
@@ -187,6 +187,26 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(summary["invalid_outcomes"], 1)
         self.assertEqual(summary["unavailable_horizons"], 1)
         self.assertEqual(summary["groups_count"], 0)
+
+    def test_performance_summary_keeps_ai_providers_separate_for_same_market_group(self):
+        records = []
+        for provider in ("openai", "google"):
+            for index in range(30):
+                record = forecast("long")
+                record["source"] = "Binance Spot public OHLCV"
+                record["provider"] = provider
+                record["market_context"] = {"bias": "bullish"}
+                record["evaluation"]["1h"] = {
+                    "status": "evaluated",
+                    "direction_correct": index < 20,
+                    "directional_return_pct": 1.0 if index < 20 else -1.0,
+                }
+                records.append(record)
+        summary = summarize_forecast_performance(records)
+        self.assertEqual(summary["groups_count"], 2)
+        self.assertEqual({group["provider"] for group in summary["groups"]}, {"openai", "google"})
+        self.assertEqual({group["source"] for group in summary["groups"]}, {"Binance Spot public OHLCV"})
+        self.assertEqual({group["n"] for group in summary["groups"]}, {30})
 
     def test_performance_summary_keeps_sources_separate_for_same_market_group(self):
         records = []
