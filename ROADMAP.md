@@ -1,6 +1,6 @@
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PR #129  
+**Revisão:** 30/12/2026 — revalidação CI/branch PR #129  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -10,7 +10,7 @@
 ## Estado de referência
 
 - Main inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI PR #128 run `52646807121` concluído com sucesso. A correção remove o rótulo fixo Groq do painel dos agentes e usa o provedor efetivo informado pela verificação do backend. A PR está integrada, mas ainda aguarda publicação manual no Render; o deploy live continua no estado publicado após PR #127 até nova confirmação.
-- PR #129 está aberta e aguardando CI run `52647650603`; melhora integridade dos snapshots do livro de ofertas e metadados/microprice sem afirmar fluxo executado.
+- PR #129 está aberta; CI run `52647650603` concluiu com sucesso (`unit-tests`), mas a branch divergiu de main (2 commits à frente e 2 atrás; GitHub `mergeable=false`). Head `80243eac9c503f5e78ddb5e6bc610abb00b93d43`; main observado `d49365c8e8fd1f62005459a5109427f44b0d709f`. Reconciliar a branch e repetir CI antes de integrar. A PR melhora integridade dos snapshots e metadados/microprice sem afirmar fluxo executado.
 
 - Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy continua desligado.
 - PRs #115, #116, #118, #120, #122, #127 e #128 integradas. PRs #117, #121, #123 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
@@ -28,7 +28,7 @@
 - **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
 - **PR #120:** atalhos IQ Option e Quotex abrem a importação CSV com a plataforma correspondente pré-selecionada.
 - **PR #128:** rótulos do painel dos sete agentes agora refletem o provedor efetivo (ou múltiplos provedores) informado pelo backend; regressão coberta por teste automatizado. Integrada em `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`, CI run `52646807121` aprovado; deploy Render pendente.
-- **PR #129:** integridade do livro de ofertas (ordenação estrita, duplicidade, ID do snapshot, limite e contagem de níveis) e microprice descritivo; CI run `52647650603` aguardando execução. Não integrar antes de CI.
+- **PR #129:** integridade do livro de ofertas (ordenação estrita, duplicidade, ID do snapshot, limite e contagem de níveis) e microprice descritivo; CI run `52647650603` concluído com sucesso, porém a branch está divergente de main e não mergeable; reconciliar e repetir CI antes de integrar.
 - PRs #115/#116/#118/#120/#122 estão integradas e publicadas no deploy anterior. PR #127 integrada e publicada no Render. PR #128 integrada e aguardando publicação manual no Render. A validação manual pelo CEO está deliberadamente adiada.
 
 ## Trabalho em andamento
