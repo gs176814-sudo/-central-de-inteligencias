@@ -11,6 +11,8 @@ on:
       - "central/**"
       - "tests/**"
       - "local/**"
+      - "extension/**"
+      - "central/web/**"
       - "requirements*.txt"
       - "Dockerfile*"
       - "pyproject.toml"
@@ -67,6 +69,15 @@ jobs:
           fi
           echo "Selected test scope:"
           cat /tmp/test-selection.txt
+      - name: Validate Chrome extension syntax and manifest
+        if: contains(github.event.pull_request.changed_files, 'extension')
+        run: |
+          python -m json.tool extension/chrome-control/manifest.json > /dev/null
+          node --check extension/chrome-control/service-worker.js
+          node --check extension/chrome-control/content.js
+          node --check extension/chrome-control/popup.js
+          node --check extension/chrome-control/central-bridge.js
+          node --check central/web/browser-bridge.js
       - name: Run selected tests
         run: |
           if grep -qx "FULL" /tmp/test-selection.txt; then
