@@ -1,9 +1,15 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #132 e #133 integradas; CI pré-merge aprovado; deploy Render pendente  
+**Revisão:** 30/12/2026 — PRs #132–#137 integradas; PR #137 CI aprovado; deploy Render em andamento  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
-## Estado publicado — evidência técnica
+## Estado atual — evidência técnica
+
+- PR #132–#137 integradas. PR #137 squash `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`, CI `52656849078` aprovado; publicação Render `dep-dcq643rrjlhs73f93a40` em andamento na última consulta.
+- Deploy anterior PR #136: `dep-dcq60pkipgvc73d6249g`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`, `live`; logs confirmam inicialização, `/` e `/health` HTTP 200.
+- PR #135 e #136 integradas/publicadas; PR #137 integra resumo estruturado de convergências, divergências, fatos verificados, limitações e indisponibilidade dos agentes, sem expor raciocínio interno completo.
+
+## Histórico de publicações e evidências anteriores
 
 - Render publicado no estado que inclui PR #127 e reconciliação documental (deploy `dep-dcq4v8o473hc739s2b80` live). Main agora inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; PR #128 já publicada no deploy `dep-dcq5iq3l550s73ak38d0`. AutoDeploy desligado.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
@@ -27,8 +33,8 @@
 ## Engenharia em andamento
 
 - [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; `live`, inicialização completa e endpoints `/`, `/health` HTTP 200.
-- [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` aprovado (`unit-tests`). Corrige a curva de patrimônio e o drawdown após custos de liquidação forçada. CI pós-merge `52655156863` concluído com sucesso; deploy Render `dep-dcq5ub59el5s73futs10` iniciado.
-- [x] **PR #133 — texto da inteligência de mercado:** integrada por squash em `d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`; CI PR `52654710909` aprovado (`unit-tests`). Corrige aviso sobre macro/notícias e esclarece que paper trading segue restrito à Binance Spot. Deploy pendente.
+- [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` e pós-merge `52655156863` aprovados. Publicada no Render no deploy `dep-dcq5ub59el5s73futs10`, `live`; logs `/` e `/health` HTTP 200.
+- [x] **PR #133 — texto da inteligência de mercado:** integrada por squash em `d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`; CI PR `52654710909` aprovado. Corrige aviso sobre macro/notícias e esclarece que paper trading segue restrito à Binance Spot; publicada no deploy `dep-dcq5ub59el5s73futs10`.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
@@ -45,7 +51,7 @@
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
 - [x] **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` aprovado (`unit-tests`). Remove truncamento de 200 observações; mantém limite de 500 candles e inclui teste de reconstrução independente do drawdown. Publicada no Render no deploy `dep-dcq5vcd9el5s73fv1hd0`, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [x] **PR #136 — integridade OHLCV no backtest:** integrada por squash em `a017dac8b403317ad0a8b5582a620e7cf41c8bd0`; CI PR `52655841606` aprovado (`unit-tests`). Valida preços OHLC finitos/positivos, coerência de high/low com open/close e volume finito/não negativo. Publicada no Render no deploy `dep-dcq60pkipgvc73d6249g`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- [ ] **PR #137 — síntese estruturada dos sete papéis:** aberta; preserva evidências estruturadas dos gates e mostra convergências/divergências/limitações, sem expor raciocínio interno completo; propaga a fonte selecionada à chamada multiagente. CI run `52656849078` queued. [PR #137](https://github.com/gs176814-sudo/-central-de-inteligencias/pull/137).
+- [x] **PR #137 — síntese estruturada dos sete papéis:** integrada por squash em `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`; CI `52656849078` aprovado. Preserva convergências/divergências, limitações, fatos verificados e especialistas indisponíveis; gates fail-closed; UI mostra resumo sem expor raciocínio interno; fonte/plataforma selecionada é propagada à chamada multiagente. Deploy Render `dep-dcq643rrjlhs73f93a40` em andamento.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 - [x] Publicar o main atualizado com PR #135 no Render; deploy `dep-dcq5vcd9el5s73fv1hd0` live, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy permanece desligado.
 
