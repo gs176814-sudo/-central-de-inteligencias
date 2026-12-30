@@ -35,6 +35,24 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_sma_backtest(candles)
 
+
+    def test_final_liquidation_costs_are_included_in_drawdown_and_equity_curve(self):
+        closes = [100 + i for i in range(100)]
+        result = run_sma_backtest(make_candles(closes), fee_bps=10, slippage_bps=5)
+        self.assertGreater(result["trades"], 0)
+        self.assertAlmostEqual(result["equity_curve"][-1]["equity"], result["final_equity"], places=7)
+        self.assertEqual(result["equity_curve"][-2]["time_ms"], result["equity_curve"][-1]["time_ms"])
+        self.assertGreater(result["equity_curve"][-2]["equity"], result["equity_curve"][-1]["equity"])
+        self.assertEqual(result["equity_curve"][-1]["phase"], "realized_after_final_liquidation")
+        peak = result["initial_capital"]
+        expected_drawdown = 0.0
+        for point in result["equity_curve"]:
+            peak = max(peak, point["equity"])
+            if peak > 0:
+                expected_drawdown = max(expected_drawdown, (peak - point["equity"]) / peak * 100)
+        self.assertAlmostEqual(result["max_drawdown_pct"], round(expected_drawdown, 6), places=6)
+        self.assertGreater(result["max_drawdown_pct"], 0)
+
     def test_rejects_unsorted_candles(self):
         candles = make_candles([100.0] * 80)
         candles[20], candles[21] = candles[21], candles[20]

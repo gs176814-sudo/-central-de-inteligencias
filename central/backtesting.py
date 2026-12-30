@@ -92,6 +92,16 @@ def run_sma_backtest(
         })
         cash = proceeds
         quantity = 0.0
+        # Preserve the final mark-to-market point and append a separate
+        # realized-equity point so the curve exposes the liquidation cost.
+        equity_curve.append({
+            "time_ms": times[-1],
+            "equity": round(cash, 8),
+            "phase": "realized_after_final_liquidation",
+        })
+        peak = max(peak, cash)
+        if peak > 0:
+            max_drawdown = max(max_drawdown, (peak - cash) / peak)
 
     final_equity = cash
     wins = sum(t["return_pct"] > 0 for t in trades)
