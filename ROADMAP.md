@@ -9,16 +9,11 @@
 
 ## Estado de referência
 
-- PR #128 integrada e publicada no deploy `dep-dcq5iq3l550s73ak38d0`; CI run `52646807121` aprovado. A correção remove o rótulo fixo Groq do painel dos agentes e usa o provedor efetivo informado pela verificação do backend.
-- PR #130 foi integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; CI pós-merge `52650411321` concluído com sucesso (`unit-tests`). PR #129 encerrada sem merge como substituída, com branch/histórico preservados. Deploy Render `dep-dcq5iq3l550s73ak38d0` está `live`, commit implantado `9fd58a6b289f4b89d44a6965e35b2e11f1b6fd27`; logs confirmam inicialização, `HEAD /` HTTP 200, `/health` HTTP 200 e `/` HTTP 200. PR #128 e PR #130 estão publicadas. AutoDeploy continua desligado; validação funcional visual/E2E do CEO permanece adiada.
-
-- Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy continua desligado.
-- PRs #115, #116, #118, #120, #122, #127 e #128 integradas. PRs #117, #121, #123 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
-- CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
-- Render: deploy `dep-dcq4v8o473hc739s2b80` live; logs pós-deploy confirmaram inicialização, `GET /health` HTTP 200 e `GET /` HTTP 200.
-- Isso comprova integração, CI e saúde básica do serviço. Não comprova validação visual/E2E pelo CEO.
-- Neon: dados consultados em 29/12 sem alterações; 6 forecasts, 8 mensagens de chat, 9 documentos/eventos de memória, 15 registros de auditoria, zero paper trades e zero propostas.
-- Execução real desabilitada. Paper trading atual permanece restrito ao fluxo Binance Spot long-only.
+- Main contém PRs #127–#137 integradas. PR #137 foi integrada por squash em `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`; CI `52656849078` aprovado.
+- Render: deploy `dep-dcq643rrjlhs73f93a40` para PR #137 em andamento na última consulta. Deploy anterior `dep-dcq60pkipgvc73d6249g` está `live`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado.
+- Macro & Notícias, volume/liquidez, gates de risco, backtest e síntese estruturada dos agentes têm entregas integradas; limites de cada feed e capacidade permanecem documentados.
+- Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
+- Testes manuais visuais/E2E do CEO permanecem adiados; CI e health checks comprovam apenas qualidade automatizada e saúde básica.
 
 ## Entregas integradas recentes
 
