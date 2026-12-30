@@ -1,6 +1,6 @@
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #132–#142 integradas; PR #142 CI aprovado; Render live  
+**Revisão:** 30/12/2026 — PRs #132–#144 integradas; PR #144 CI aprovado (398 testes); Render live  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -9,10 +9,10 @@
 
 ## Estado de referência
 
-- Main contém PRs #127–#142 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141, integrada por squash.
+- Main contém PRs #127–#144 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141, integrada por squash.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
-- AutoDeploy Render desligado; publicação é manual. PRs #137–#142 estão publicadas.
+- AutoDeploy Render desligado; publicação é manual. PRs #137–#144 estão publicadas.
 - Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
 - Testes manuais visuais/E2E do CEO permanecem adiados; CI e health checks comprovam apenas qualidade automatizada e saúde básica.
 
@@ -43,10 +43,10 @@
 - PR #139 spread no backtest: integrada e publicada; spread total explícito, meia-spread por lado e OHLC documentado como proxy mid/indicativo.
 - PR #140: encerrada sem merge como substituída por divergência documental; implementação preservada na PR #141.
 - PR #141 walk-forward: integrada e publicada; seleção SMA apenas em treino anterior, teste OOS em blocos posteriores não sobrepostos, benchmark por fold e limitações explícitas.
-- PR #142 avaliação de previsões: integrada e publicada;
-- PR #143 status de conectores: integrada e publicada; verificações pontuais públicas Spot/Futures/Options, Margin não consultado, MT5/CSV apenas histórico.
-- PR #144 frescor: integrada e publicada; timestamps Spot/Futures/Options e stale Spot acima de 2h. grupos por ativo/timeframe/fonte/regime/direção/horizonte, métricas ocultas abaixo de n=30 e IC95% Wilson quando elegíveis; n≥100 continua descritivo, não calibrado.
-- Render: deploy `dep-dcq6iv88v5cc7385lvdg` `live`; commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização e HTTP 200 em `/` e `/health`.
+- PR #142 avaliação de previsões: integrada e publicada; grupos por ativo/timeframe/fonte/regime/direção/horizonte, gate n≥30 e IC95% Wilson.
+- PR #143 status on-demand de conectores: integrada e publicada; verifica feeds públicos Spot/Futures/Options, não consulta Margin sem credencial e mostra MT5/CSV apenas como histórico de uso.
+- PR #144 frescor dos feeds: integrada e publicada; Spot informa timestamp da última vela e marca stale acima de 2h; Futures informa timestamps de mark price/open interest; Options informa timestamp do índice subjacente.
+- Render: deploy `dep-dcq6qbd9el5s7381sd80` `live`; commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam inicialização e HTTP 200 em `/` e `/health`.
 - Nenhuma alteração em Neon, credenciais ou permissões de trading; nenhuma ordem real foi enviada.
 - Testes visuais/E2E do CEO continuam adiados.
 
@@ -73,7 +73,7 @@
 ### P1 — experiência e fluxo operacional
 1. Consolidar seleção explícita de fonte/plataforma em radar, análise, agentes, histórico e relatórios. PR #137 corrige o painel multiagente; demais fluxos ainda precisam de auditoria.
 2. Evoluir dashboard e navegação sem perder funcionalidades existentes; validar mobile e desktop somente na etapa reservada.
-3. Mostrar estados reais de conectores, frescor, cobertura e limitações por plataforma.
+3. Estados on-demand de conectores e frescor de feeds implementados nas PRs #143–#144; ainda falta ampliar a auditoria de seleção de fonte/cobertura nos demais fluxos.
 4. Exibir convergências, divergências, fatos verificados, limitações e invalidação dos sete papéis sem expor raciocínio privado. PR #137 implementa o resumo estruturado inicial; a validação visual continua adiada.
 5. Melhorar memória compartilhada, projetos, tarefas, aprovações e relatórios como sistema de colaboração — não reduzir o produto a chatbot.
 
