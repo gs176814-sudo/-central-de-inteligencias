@@ -28,7 +28,7 @@ def market_snapshot():
         "last_candle_close_time": "2026-12-27T11:59:59+00:00",
         "price": 100.0,
         "volume": 120.0,
-        "volume_evidence": {"status": "available", "volume_type": "exchange_reported"},
+        "volume_evidence": {"status": "available", "volume_type": "exchange_reported", "latest_closed_candle_volume": 120.0},
         "technical_evidence": {
             "status": "validated", "sample_size": 100,
             "ohlc_validation": "passed", "chronological_order": "strictly_increasing",
