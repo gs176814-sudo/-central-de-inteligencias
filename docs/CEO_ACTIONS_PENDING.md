@@ -1,6 +1,6 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #132–#142 integradas; PR #142 CI aprovado (394 testes); Render live  
+**Revisão:** 30/12/2026 — PRs #132–#144 integradas; PR #144 CI aprovado (398 testes); Render live  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado atual — evidência técnica
@@ -37,6 +37,8 @@
 
 - [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; `live`, inicialização completa e endpoints `/`, `/health` HTTP 200.
 - [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` e pós-merge `52655156863` aprovados. Publicada no Render no deploy `dep-dcq5ub59el5s73futs10`, `live`; logs `/` e `/health` HTTP 200.
+- [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI final `52662706521` aprovado (397 testes). A execução anterior `52662274579` falhou e foi corrigida antes do merge. Verifica feeds públicos Spot/Futures/Options; Margin permanece não verificado sem credencial; MT5/IQ Option/Quotex exibem apenas último uso no diário, sem inferir conexão ativa. Publicada no Render.
+- [x] **PR #144 — frescor de feeds:** integrada por squash em `0a415e2c362be7ec34d66fd6441c0b732e8fcc2c`; CI `52663297732` aprovado (398 testes). Spot mostra timestamp da última vela e stale acima de 2h; Futures mostra timestamps de mark/open interest; Options mostra timestamp do índice subjacente. Publicada no Render no deploy `dep-dcq6qbd9el5s7381sd80`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [x] **PR #133 — texto da inteligência de mercado:** integrada por squash em `d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`; CI PR `52654710909` aprovado. Corrige aviso sobre macro/notícias e esclarece que paper trading segue restrito à Binance Spot; publicada no deploy `dep-dcq5ub59el5s73futs10`.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
