@@ -3,7 +3,7 @@
 > A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
 
 ---
-> **Atualização de continuidade — 30/12/2026, após PR #180 e deploy Render live:**
+> **Atualização de continuidade — 30/12/2026, após PR #182 e deploy Render live:**
 > - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
 > - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
 > - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
@@ -12,8 +12,8 @@
 
 ---
 
-> **Auditoria de continuidade do mapa — 30/12/2026, após PR #180 e publicação:**
-> - Estado de referência confirmado: PRs #145 e #149–#180 integradas. PR #179 altera somente CI/testes. PR #180 alterou backtest/UI e foi publicada inicialmente no Render `dep-dcqgd0ajnfac73feh8m0` (`live`), commit `373fede0367fa4fd72f87b04312c3ef759846cbe`. O deploy mais recente é `dep-dcqgdd3l550s73bnr41g` (`live`), commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`; build/deploy succeeded, `Application startup complete`, `GET /health` 200 e `GET /` 200. Main está no commit documental `7760189e40c2da452e3e7bfe11d1ecebbf9ba78f`, sem mudança de runtime após o deploy.
+> **Auditoria de continuidade do mapa — 30/12/2026, após PR #182 e publicação:**
+> - Estado de referência confirmado: PRs #145 e #149–#182 integradas. PRs #179 e #182 alteram somente CI/testes e não exigem deploy. PR #180 alterou backtest/UI e está publicada no Render `dep-dcqgdd3l550s73bnr41g` (`live`), commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`; build/deploy succeeded, `Application startup complete`, `GET /health` 200 e `GET /` 200. AutoDeploy permanece desligado.
 > - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual `dep-dcqg51jl550s73bmv7ag` concluído como `live`; startup e HTTP básico verificados nos logs.
 > - **Revisão final da PR #173:** os limites encontrados na revisão inicial foram corrigidos antes do merge: cursor agora fica persistido em `runtime_state`, a interface não mantém offset local, retomada sobrevive a reload/restart, atualização condicional protege contra sobrescrita concorrente e `pending_scope=current_scan_window` explicita que a contagem é da janela. Não tratar essa contagem como global.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
@@ -885,7 +885,7 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 - Deploy `dep-dcqg51jl550s73bmv7ag`: `live`; build e deploy concluídos com sucesso; commit de runtime `1d1f0d429639d02deb1e38d8f2334c354183a586`.
 - Eventos Render confirmam `build_ended=succeeded` e `deploy_ended=succeeded`. Logs posteriores mostram verificações repetidas de `GET /health` com HTTP 200 e chamadas autenticadas da aplicação `/api/chat/history` e `/api/paper/trades` com HTTP 200. Isso comprova disponibilidade básica e resposta dessas rotas, não aceite E2E integral.
 - Main do repositório de código avançou para HEAD documental `8dc88c54896de406e1e39e61c7a7e2005f8c09b9`; o commit implantado continua sendo o descendente de runtime `1d1f0d4...`. Os commits posteriores verificados são documentais; não disparar deploy adicional sem mudança de runtime.
-- CI integral mais recente: PR #180 run `52758998383`, 433 testes aprovados em 36 módulos. Não repetir suíte integral após o merge; a execução já cobre o head integrado. O próximo ajuste do seletor pode ser validado por sua suíte própria e casos de seleção.
+- CI integral mais recente: PR #180 run `52758998383`, 433 testes aprovados em 36 módulos. Validação mais recente do seletor: PR #182 run `52759765320`, 12 testes dedicados aprovados. A contagem atual da main é 435 métodos de teste. Não repetir suíte integral após mudanças documentais ou correções restritas ao seletor quando os testes direcionados forem suficientes.
 - **Protocolo obrigatório de execução:** trabalhar → registrar no mapa → selecionar testes pela superfície de impacto → executar apenas testes novos/afetados → registrar resultado e SHA → voltar ao trabalho. A suíte completa só roda quando houver alteração ampla, falha/cancelamento, alteração transversal ou justificativa técnica documentada.
 - O catálogo de testes existente é a fonte de verdade. Antes de criar teste, procurar primeiro o comportamento no catálogo e no corpo dos testes existentes; ampliar caso existente quando adequado. Não criar duplicatas para o mesmo comportamento.
 - Pendências de engenharia preservadas: reduzir risco de sobreajuste do walk-forward; melhorar evidência de spread na saída automática sem fingir que existe histórico bid-ask sincronizado; avaliar necessidade real de processamento contínuo da avaliação de forecasts. Testes visuais/E2E de aceite continuam reservados ao CEO, conforme decisão anterior.
@@ -903,6 +903,15 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 
 ---
 
+## Conclusão da PR #182 — 30/12/2026
+
+- PR #182 integrada por squash em `c2cd9a2ce97712cdea6f8401f2f897bd7caa9852`.
+- CI run `52759765320` aprovou 12 testes do seletor; o log confirma escopo `test_ci_test_selection.py`, `Ran 12 tests`, `OK`.
+- Documentação conhecida em diffs mistos não força `FULL`; alteração de `ci_test_selection.py` seleciona sua suíte dedicada. Caminhos desconhecidos continuam `FULL`.
+- PR #183 foi encerrada como duplicata e não foi integrada.
+- Main agora contém 36 módulos e 435 métodos de teste; nenhuma mudança de runtime/deploy.
+
+
 ## Conclusão da PR #180 — 30/12/2026
 
 - **PR #180:** integrada por squash em `6dd2efe6195c727cf01d59599afbf32f40a528fc`.
@@ -911,5 +920,5 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 - A resposta da API inclui métricas internas; a interface apresenta mediana, proporção positiva e quantidade de blocos. Retorno da janela integral de treino permanece apenas descritivo.
 - O novo teste `test_walk_forward_selects_by_inner_validation_stability_not_full_train_return` comprova que o maior retorno agregado in-sample pode perder para o candidato mais estável nos blocos internos.
 - O seletor de testes executou `FULL` porque o diff misturava código e documentação. A suíte completa passou; caminho documental conhecido em diff misto fica registrado como oportunidade de melhoria do seletor, sem reduzir o fallback para caminhos desconhecidos.
-- O catálogo main passa a conter **36 módulos e 433 métodos de teste**.
+- O catálogo após a PR #180 continha 36 módulos e 433 métodos; PR #182 acrescenta dois casos ao módulo do seletor. A main atual contém **36 módulos e 435 métodos de teste**.
 - **Deploy Render:** publicação inicial `dep-dcqgd0ajnfac73feh8m0` (`live`); redeploy mais recente `dep-dcqgdd3l550s73bnr41g` (`live`), commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`. Build e deploy concluídos; logs confirmam `Application startup complete`, `GET /health` 200, `HEAD /` 200 e `GET /` 200. Isso comprova publicação e smoke checks HTTP, não validação E2E visual. Nenhuma ordem real ou permissão financeira foi habilitada.
