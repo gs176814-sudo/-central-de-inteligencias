@@ -17,6 +17,32 @@ class OrderBookTests(unittest.TestCase):
         self.assertIn("best_ask - best_bid", result["spread_calculation"])
         self.assertIn("imbalance =", result["depth_calculation"])
 
+    def test_reports_snapshot_metadata_and_top_of_book_microprice(self):
+        result = analyze_order_book({
+            "lastUpdateId": 98765, "requested_limit": 100,
+            "bids": [["99.9", "10"], ["99.5", "5"]],
+            "asks": [["100.1", "4"], ["100.5", "2"]],
+        })
+        self.assertEqual(result["snapshot_id"], 98765)
+        self.assertEqual(result["requested_limit"], 100)
+        self.assertEqual(result["bid_levels_received"], 2)
+        self.assertEqual(result["ask_levels_received"], 2)
+        self.assertAlmostEqual(result["microprice"], (100.1 * 10 + 99.9 * 4) / 14)
+        self.assertIn("microprice_deviation_bps", result)
+        self.assertTrue(any("não representa necessariamente todo o livro" in item for item in result["limitations"]))
+
+    def test_rejects_unsorted_or_duplicate_book_levels(self):
+        invalid_books = [
+            {"bids": [["99.5", "1"], ["99.9", "1"]], "asks": [["100.1", "1"]]},
+            {"bids": [["99.9", "1"], ["99.9", "2"]], "asks": [["100.1", "1"]]},
+            {"bids": [["99.9", "1"]], "asks": [["100.5", "1"], ["100.1", "1"]]},
+            {"bids": [["99.9", "1"]], "asks": [["100.1", "1"], ["100.1", "2"]]},
+        ]
+        for book in invalid_books:
+            with self.subTest(book=book):
+                with self.assertRaisesRegex(ValueError, "ordem|duplicados"):
+                    analyze_order_book(book)
+
     def test_rejects_crossed_book(self):
         with self.assertRaises(ValueError):
             analyze_order_book({"bids": [["101", "1"]], "asks": [["100", "1"]]})
