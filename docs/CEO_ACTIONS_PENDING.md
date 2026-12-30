@@ -1,12 +1,12 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PRs #173–#180.  
+**Revisão:** 30/12/2026 após PRs #173–#182.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, issues ou repositório.
 
 ## Estado atual — evidência técnica
 
-- Main contém PRs #145 e #149–#180 integradas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
+- Main contém PRs #145 e #149–#182 integradas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
 - **Render:** deploy mais recente `dep-dcqgdd3l550s73bnr41g` está `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`, inclui a PR #180. Build/deploy succeeded; logs confirmam startup, `GET /` 200 e `GET /health` 200. AutoDeploy desligado.
 - **CI completo mais recente:** PR #180, run `52758998383`, 433 testes, resultado `OK` em 6,809s. O catálogo completo está no mapa mental (36 módulos). Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
 - Neon não foi alterado manualmente nesta continuidade. Nenhuma credencial foi publicada, nenhuma permissão de trading foi habilitada e nenhuma ordem real foi enviada.
@@ -21,8 +21,8 @@
 - **PR #178:** navegação mobile/tablet mantém os sete rótulos de grupo, scroll-snap e alvos de toque de 40–42 px.
 - **PR #179:** CI por impacto; mudanças localizadas executam testes afetados e regressões relevantes, com suíte completa em alterações transversais ou por execução manual.
 - **PR #180:** walk-forward seleciona por mediana e estabilidade de blocos internos; CI completo aprovou 433 testes e deploy Render `dep-dcqgdd3l550s73bnr41g` está `live`.
-- **PR #182:** ajuste de eficiência do seletor CI aberto; run `52759765320` em andamento. Nenhuma mudança de runtime.
-- **Mapa mental:** catálogo completo de 36 módulos/433 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
+- **PR #182:** ajuste de eficiência do seletor CI integrado; run `52759765320` aprovou 12 testes direcionados em 0,001s. Nenhuma mudança de runtime ou deploy.
+- **Mapa mental:** catálogo completo de 36 módulos/435 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
 
 ## Pendências de engenharia que permanecem
 
