@@ -1,6 +1,6 @@
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PR #130 reconciliada; CI aprovado, aguardando integração  
+**Revisão:** 30/12/2026 — PR #130 integrada; CI pós-merge pendente  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -10,7 +10,7 @@
 ## Estado de referência
 
 - Main inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI PR #128 run `52646807121` concluído com sucesso. A correção remove o rótulo fixo Groq do painel dos agentes e usa o provedor efetivo informado pela verificação do backend. A PR está integrada, mas ainda aguarda publicação manual no Render; o deploy live continua no estado publicado após PR #127 até nova confirmação.
-- PR #129 foi encerrada sem merge como substituída pela PR #130 após a reconciliação segura. A branch original `fix/order-book-snapshot-integrity` e seu histórico foram preservados. PR #130 (`fix/order-book-integrity-mainline`) está aberta, baseada exatamente na main `018688551bc36b456d4e057387775216d4ce6f2a`, com HEAD `5c0e64120bab1113f6fd87381ec171209a40dfd8`; comparação 2 commits à frente/0 atrás, merge-base igual à main. CI run `52649759415` concluiu com sucesso (`unit-tests`, workflow `Python tests`). GitHub reporta `mergeable=true`. Não houve merge nem deploy; PR #130 aguarda decisão de integração. A PR #130 inclui ordenação estrita, rejeição de duplicados, ID/limite/contagem do snapshot e microprice descritivo, sem afirmar fluxo executado.
+- PR #130 foi integrada por squash em 30/12/2026, commit `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e` (atual `main`). PR #129 permanece encerrada sem merge como substituída, com branch/histórico preservados. O CI pós-merge `52650411321` foi disparado para o commit de merge e está queued na última consulta; o CI pré-merge `52649759415` havia passado (`unit-tests`). Nenhum deploy Render foi iniciado; AutoDeploy está desligado. Próximo gate: CI pós-merge verde, então deploy manual aprovado pelo CEO e validação /health e /.
 
 - Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy continua desligado.
 - PRs #115, #116, #118, #120, #122, #127 e #128 integradas. PRs #117, #121, #123 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
@@ -28,7 +28,7 @@
 - **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
 - **PR #120:** atalhos IQ Option e Quotex abrem a importação CSV com a plataforma correspondente pré-selecionada.
 - **PR #128:** rótulos do painel dos sete agentes agora refletem o provedor efetivo (ou múltiplos provedores) informado pelo backend; regressão coberta por teste automatizado. Integrada em `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`, CI run `52646807121` aprovado; deploy Render pendente.
-- **PR #129/#130:** PR #129 encerrada sem merge como substituída; branch original preservada. PR #130 está aberta, 2 commits à frente/0 atrás da main, CI `52649759415` aprovado (`unit-tests`), `mergeable=true`. Aguardando decisão de integração; não publicada no Render.
+- **PR #129/#130:** PR #130 integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; PR #129 encerrada como substituída, branch original preservada. CI pós-merge `52650411321` queued; deploy Render ainda não iniciado.
 - PRs #115/#116/#118/#120/#122 estão integradas e publicadas no deploy anterior. PR #127 integrada e publicada no Render. PR #128 integrada e aguardando publicação manual no Render. A validação manual pelo CEO está deliberadamente adiada.
 
 ## Trabalho em andamento
