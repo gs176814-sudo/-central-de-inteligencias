@@ -204,6 +204,8 @@ def close_paper_trade(
         raise ValueError("Custos devem ser finitos.")
     if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100 or not 0 <= spread_bps <= 1000:
         raise ValueError("Custos armazenados fora dos limites permitidos.")
+    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100 or not 0 <= spread_bps <= 1000:
+        raise ValueError("Custos armazenados fora dos limites permitidos.")
     exit_effective = reference * (1 - slippage_bps / 10000 - spread_bps / 20000)
     gross = (exit_effective - entry) * quantity
     exit_fee = exit_effective * quantity * fee_bps / 10000
