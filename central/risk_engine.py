@@ -125,6 +125,7 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
             "Cálculo hipotético long Spot; não consulta saldo nem posições reais.",
             "Taxas, slippage e spread são premissas informadas, não custos garantidos.",
             "Spread informado representa a largura total bid-ask; o modelo aplica metade na entrada e metade na saída.",
+            "Preço de referência é tratado como mid/indicativo antes do spread; não informe spread novamente se o preço já for ask/bid executável.",
             "Quantidade é truncada a 8 casas; regras de lote, notional mínimo e filtros da corretora ainda precisam ser validados.",
             "Não contempla gaps, liquidez, impacto de mercado, funding, margem ou liquidação.",
             "Não envia, prepara nem aprova ordens.",
