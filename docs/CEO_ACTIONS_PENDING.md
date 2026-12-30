@@ -1,16 +1,17 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 29/12/2026 após PR #127  
+**Revisão:** 30/12/2026 após PR #128  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado publicado — evidência técnica
 
-- Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy desligado.
+- Render publicado no estado que inclui PR #127 e reconciliação documental (deploy `dep-dcq4v8o473hc739s2b80` live). Main agora inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; PR #128 ainda aguarda publicação manual no Render. AutoDeploy desligado.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
 - PR #120 integrada: atalhos IQ Option/Quotex abrem importação CSV com origem pré-selecionada.
 - CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
+- PR #128 integrada: run `52646807121` sucesso; corrige rótulo do provedor no painel dos sete agentes para refletir o provedor efetivo. Main commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; publicação Render pendente.
 - Render: deploy `dep-dcq4v8o473hc739s2b80` live; logs pós-deploy confirmaram inicialização, `GET /health` HTTP 200 e `GET /` HTTP 200.
 - A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
@@ -24,7 +25,9 @@
 
 ## Engenharia em andamento
 
-- [x] **PR #127 — Macro e Notícias:** integrada no main `8536d7b1b7d850e90aa9423ce6927afa4d92264b`; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
+- [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
+- [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
+- [ ] Publicar PR #128 no Render e confirmar `/` e `/health` HTTP 200.
 - [x] Publicar o novo main no Render; deploy `dep-dcq4v8o473hc739s2b80` live e endpoints básicos respondendo HTTP 200. AutoDeploy continua desligado.
 - [x] **PR #122 — seleção explícita de fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. CI PR `52637263281` e pós-merge `52637496215` aprovados. Render deploy `dep-dcq4683rjlhs73f2kmhg` live; `/` e `/health` responderam HTTP 200. PRs #117 e #121 encerradas como branches obsoletas.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
