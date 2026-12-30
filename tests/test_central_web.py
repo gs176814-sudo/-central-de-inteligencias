@@ -61,6 +61,9 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("data.folds_count", self.html)
         self.assertIn("out_of_sample_buy_hold_return_pct", self.html)
         self.assertIn("data.parameter_selection", self.html)
+        self.assertIn("test_start_time_ms", self.html)
+        self.assertIn("test_end_time_ms", self.html)
+        self.assertIn("SMA10/20/30 × SMA40/50/60", self.html)
 
     def test_backtest_requires_and_passes_explicit_spread(self):
         self.assertIn('id="btSpread"', self.html)
