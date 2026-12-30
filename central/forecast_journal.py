@@ -124,6 +124,7 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
         "market": str(snapshot.get("market") or "Binance Spot"),
         "interval": interval,
         "source": str(snapshot.get("source") or "unknown")[:160],
+        "market_data_source": str(snapshot.get("market_data_source") or "unknown")[:160],
         "observed_at": observed_at,
         "last_candle_close_time": candle_close,
         "reference_price": reference_price,
