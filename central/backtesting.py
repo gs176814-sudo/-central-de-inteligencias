@@ -7,6 +7,7 @@ This is an educational simulation, not a live strategy or a performance promise.
 from __future__ import annotations
 
 from math import isfinite
+from statistics import median
 from typing import Any
 
 
@@ -214,6 +215,10 @@ def run_walk_forward_backtest(
                 item["trades"],
             ),
         )
+        training_returns = [float(item["net_return_pct"]) for item in candidates]
+        training_return_median = median(training_returns)
+        training_return_min = min(training_returns)
+        training_return_max = max(training_returns)
         test_end = train_end + test_window
         out_of_sample = run_sma_backtest(
             candles[:test_end], initial_capital=initial_capital,
@@ -234,6 +239,14 @@ def run_walk_forward_backtest(
             "selected_fast_period": selected["fast_period"],
             "selected_slow_period": selected["slow_period"],
             "training_net_return_pct": selected["net_return_pct"],
+            "training_candidate_count": len(candidates),
+            "training_candidate_return_min_pct": round(training_return_min, 6),
+            "training_candidate_return_median_pct": round(training_return_median, 6),
+            "training_candidate_return_max_pct": round(training_return_max, 6),
+            "training_candidate_return_range_pct": round(training_return_max - training_return_min, 6),
+            "selected_training_return_premium_vs_median_pct": round(
+                selected["net_return_pct"] - training_return_median, 6
+            ),
             "out_of_sample_net_return_pct": out_of_sample["net_return_pct"],
             "out_of_sample_buy_hold_return_pct": out_of_sample["buy_hold_return_pct"],
             "out_of_sample_max_drawdown_pct": out_of_sample["max_drawdown_pct"],
@@ -259,6 +272,7 @@ def run_walk_forward_backtest(
         "limitations": [
             "Janela expansiva: cada fold seleciona parâmetros somente com candles anteriores ao teste.",
             "Grade pequena SMA10/20/30 × SMA40/50/60; seleção pelo retorno líquido in-sample pode sobreajustar.",
+            "Dispersão min/mediana/máx dos candidatos e prêmio do selecionado sobre a mediana são diagnósticos de sensibilidade; não corrigem múltiplos testes nem provam robustez.",
             "Cada janela OOS é simulada com capital inicial próprio; retorno agregado é composto entre folds, não uma carteira contínua com posições carregadas.",
             "OHLC é proxy mid/indicativo; spread é premissa do usuário, não histórico bid-ask.",
             "Não inclui profundidade, impacto de mercado, latência, funding, margem ou execução parcial.",
