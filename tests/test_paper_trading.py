@@ -54,6 +54,15 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(trade["source"], "Binance Spot klines")
         self.assertEqual(trade["interval"], "1h")
 
+    def test_close_rejects_corrupted_spread_assumption(self):
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "spread_bps": 10,
+        })
+        trade["spread_bps"] = -1
+        with self.assertRaises(ValueError):
+            close_paper_trade(trade, 105)
+
     def test_quoted_spread_is_applied_on_both_sides(self):
         baseline = open_paper_trade({
             "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
