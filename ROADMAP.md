@@ -50,7 +50,7 @@
 
 ## Trabalho em andamento
 
-- [ ] P0: reconciliar mensagens antigas de capacidade com conectores efetivamente disponíveis; manter README, matriz, roadmap, pendências do CEO, mapa mental e issues sincronizados.
+- [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
 - [ ] P1: concluir auditoria de seleção de fonte em radar, análise, agentes, histórico e relatórios. PR #137 corrige o painel multiagente; backtest e walk-forward são explicitamente Binance Spot-only; radar multiactivo permanece Binance Spot-only por escopo.
 - [ ] P1: melhorar estados reais de conectores, frescor e cobertura por plataforma sem rotular capacidade declarada como conexão ativa.
 - [ ] P1: revisar navegação, tema e layout em mobile/desktop quando o CEO liberar validação visual/E2E.
