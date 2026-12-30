@@ -1085,3 +1085,12 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - A PR reporta 41 commits e 8 arquivos alterados; nenhuma execução de CI válida para o HEAD foi localizada nas consultas anteriores. Não integrar nem publicar enquanto `mergeable=false` e CI não aprovado.
 - **Situação desta sessão:** não foi possível reconciliar a branch nem disparar CI por falta de operação de merge/rebase/cherry-pick no conjunto de ferramentas conectado. Nenhuma alteração de código ou deploy foi realizada nesta etapa. Não marcar PR #193 como concluída.
 - **Próximo passo bloqueante:** sincronizar a branch com a base atual preservando os oito arquivos de escopo; remover a definição duplicada de teste; obter um novo HEAD e aguardar CI verde nesse SHA; só então merge, deploy e smoke/E2E.
+
+
+### Atualização de continuidade — correção da PR #193 (30/12/2026)
+
+- Removida a segunda definição duplicada de `test_partial_order_book_fields_do_not_crash_or_claim_completion` em `tests/test_analysis_workflow.py`.
+- Commit corretivo na branch `ci/market-evidence-dashboard-validation`: `99d3e924f4dafcabe1aec7f5b066baa213b21eea`. Verificação posterior do arquivo confirmou exatamente uma definição do teste.
+- Nova comparação com `main`: branch divergente, 42 commits à frente e 19 atrás; merge-base `d6ca20368c7ceb0c6fb7c6578dba0776ce9ca8f2`. O escopo continua em oito arquivos: workflow, inteligência de mercado, dashboard e cinco módulos de teste.
+- CI do novo HEAD: nenhuma execução encontrada para eventos `pull_request` ou `push`; status combinado sem verificações. CI ainda não aprovado.
+- Não forçar merge nem deploy. Próximo passo: reconciliar os 19 commits da main com a branch preservando mudanças em arquivos compartilhados; obter novo HEAD, validar CI, revisar mergeability, então integrar e publicar. A extensão do navegador está instalada segundo o contexto do usuário, mas a sessão atual não expõe controle remoto da aba local; não declarar automação de navegador comprovada.
