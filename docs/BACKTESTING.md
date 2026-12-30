@@ -26,6 +26,7 @@ A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `G
 - Parâmetros candidatos: SMA rápida 10/20/30 e lenta 40/50/60.
 - Em cada fold, seleção é feita apenas com dados anteriores ao bloco de teste.
 - Seleção in-sample prioriza retorno líquido; desempate por menor drawdown e maior número de trades.
+- Cada fold informa quantidade de candidatos e dispersão de retorno no treino (mínimo, mediana, máximo, amplitude e prêmio do selecionado sobre a mediana). São diagnósticos de sensibilidade, não correção do viés de seleção nem prova de robustez.
 - Bloco OOS vem depois do treino, sem usar candles futuros na seleção.
 - Cada fold começa com capital inicial próprio; o retorno agregado é composto entre folds. Não representa uma única carteira contínua com posições carregadas.
 - Com limite 999 e janelas padrão 200/100, podem existir até sete folds completos, dependendo do tamanho efetivo da amostra.
