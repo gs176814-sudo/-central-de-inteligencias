@@ -36,6 +36,12 @@ class BacktestTests(unittest.TestCase):
             run_sma_backtest(candles)
 
 
+    def test_accepts_999_candles_and_rejects_1000(self):
+        result = run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(999)]))
+        self.assertEqual(result["candles"], 999)
+        with self.assertRaises(ValueError):
+            run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(1000)]))
+
     def test_final_liquidation_costs_are_included_in_drawdown_and_equity_curve(self):
         closes = [100 + i for i in range(100)]
         result = run_sma_backtest(make_candles(closes), fee_bps=10, slippage_bps=5)
