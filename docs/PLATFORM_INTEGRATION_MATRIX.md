@@ -1,11 +1,13 @@
 # Matriz de integração de plataformas
 
-**Revisão:** 29/12/2026  
+**Revisão:** 30/12/2026  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
 
 ## Estado resumido
+
+**Atualização de engenharia:** PR #131 adicionou gate para bloquear sizing quando a recompensa líquida estimada no alvo não é positiva após taxas/slippage. Integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. O cálculo permanece simulação-only; não altera capacidades de conectores nem permite execução real.
 
 | Plataforma | Estado atual | Caminho permitido nesta fase |
 |---|---|---|
