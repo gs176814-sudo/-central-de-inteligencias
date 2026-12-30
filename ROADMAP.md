@@ -36,13 +36,13 @@
 - **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; deploy `dep-dcq4v8o473hc739s2b80` live, endpoints básicos HTTP 200.
 - **PR #128 — provedor efetivo no painel de agentes:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado e publicada no Render no deploy `dep-dcq5iq3l550s73ak38d0`.
 - **PR #131 — gate de recompensa líquida:** integrada por squash no commit `11340c9bf4a41ba1c665a1ba76f74b1d680072c2`; CI run `52653540965` concluído com sucesso (`unit-tests`). Bloqueia sizing quando a recompensa estimada por unidade não permanece positiva após taxas e slippage; inclui métricas auditáveis e teste de regressão. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; status `live`. Logs confirmam `Application startup complete`, `HEAD /` HTTP 200 e `GET /` + `/health` HTTP 200.
-- **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` aprovado (`unit-tests`). Corrige a curva de patrimônio e o drawdown após custos da liquidação forçada. CI pós-merge `52655156863` estava em andamento na última consulta; deploy Render ainda pendente.
+- **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` aprovado (`unit-tests`). Corrige a curva de patrimônio e o drawdown após custos da liquidação forçada. CI pós-merge `52655156863` concluído com sucesso; deploy Render `dep-dcq5ub59el5s73futs10` em andamento.
 - **PR #133 — texto da inteligência de mercado:** integrada por squash em `d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`; CI PR `52654710909` aprovado (`unit-tests`). Corrige avisos desatualizados sobre macro/notícias e delimita paper trading à Binance Spot. Deploy Render ainda pendente.
 - **PR #122 — seleção explícita da fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. Binance Spot, MT5 e CSV selecionáveis sem fallback silencioso; propostas/paper trading seguem restritos à Binance Spot. MT5/CSV em modo informativo e avaliação histórica sem feed proxy. CI PR `52637263281` e pós-merge `52637496215` passaram. Essa versão permanece no Render até a próxima publicação.
 - **PR #111 — teste de ordenação da auditoria:** fechada sem merge como redundante; main já contém a expectativa newest-first.
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis; PR #128 já publicada.
 - PR #131 integrada e CI verde; publicação manual concluída no deploy `dep-dcq5r53rjlhs73f83e0g`, status `live`; AutoDeploy desligado.
-- PR #132 e PR #133 integradas; aguardar CI pós-merge da #132 e publicar o main atualizado no Render (AutoDeploy desligado).
+- PR #132 e PR #133 integradas; CI pós-merge da #132 aprovado; deploy manual `dep-dcq5ub59el5s73futs10` iniciado. Confirmar `live` e health checks.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
 
 ## Prioridades
