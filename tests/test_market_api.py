@@ -824,6 +824,34 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["checked"], 1)
         self.assertEqual(evaluate.call_args.args[0]["id"], old_created["id"])
 
+    def test_forecast_evaluation_cursor_reaches_records_beyond_first_500(self, evaluate):
+        from datetime import datetime, timedelta, timezone
+        from central.server import configured_store
+        store = configured_store()
+        now = datetime.now(timezone.utc)
+        old = {
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "observed_at": (now - timedelta(hours=2)).isoformat(),
+            "reference_price": 100.0, "decision_status": "sem_entrada",
+            "evaluation_status": "pending", "decision": {"direction": None},
+            "evaluation": {h: {"status": "pending"} for h in ("1h", "4h", "12h", "24h")},
+        }
+        oldest = store.create_market_forecast(old)
+        import time
+        time.sleep(0.002)
+        for index in range(500):
+            recent = {**old, "symbol": f"BTCUSDT{index}", "observed_at": (now - timedelta(minutes=20)).isoformat()}
+            store.create_market_forecast(recent)
+        evaluate.side_effect = lambda item: item
+        response = self.client.post(
+            "/api/market/forecasts/evaluate?limit=3&offset=0", headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["checked"], 1)
+        self.assertEqual(response.json()["scan_total"], 501)
+        self.assertEqual(response.json()["next_offset"], 3)
+        self.assertEqual(evaluate.call_args.args[0]["id"], oldest["id"])
+
     def test_forecast_evaluation_route_requires_ceo_authentication(self):
         response = self.client.post("/api/market/forecasts/evaluate")
         self.assertEqual(response.status_code, 401)
