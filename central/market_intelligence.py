@@ -263,6 +263,11 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         raise ValueError("Horários de fechamento dos candles não são crescentes.")
 
     expected_interval_ms = FIXED_INTERVAL_MILLISECONDS.get(interval)
+    if expected_interval_ms and any(
+        close_time - open_time != expected_interval_ms - 1
+        for open_time, close_time in zip(open_times, close_times)
+    ):
+        raise ValueError("Duração de candle não corresponde ao intervalo solicitado.")
     candle_gaps = []
     if expected_interval_ms:
         for index in range(1, len(open_times)):
