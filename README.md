@@ -4,6 +4,7 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 
 **Painel:** https://central-de-inteligencias-2vea.onrender.com  
 **Repositório:** https://github.com/gs176814-sudo/-central-de-inteligencias
+**Mapa mental e catálogo de testes:** https://github.com/gs176814-sudo/-central-de-inteligencias/blob/main/docs/MAPA_MENTAL_DA_CENTRAL.md
 
 ## Estado real do MVP
 
