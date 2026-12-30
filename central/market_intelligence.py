@@ -99,9 +99,12 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
                 reasons.append("Desequilíbrio de profundidade fora do intervalo [-1, 1].")
             elif all(field in parsed for field in ("bid_depth_quote_1pct", "ask_depth_quote_1pct")):
                 total_depth = parsed["bid_depth_quote_1pct"] + parsed["ask_depth_quote_1pct"]
-                expected_imbalance = (parsed["bid_depth_quote_1pct"] - parsed["ask_depth_quote_1pct"]) / total_depth
-                if abs(parsed["depth_imbalance"] - expected_imbalance) > 0.02:
-                    reasons.append("Desequilíbrio não corresponde à profundidade compradora/vendedora.")
+                if total_depth <= 0:
+                    reasons.append("Profundidade total ausente ou inválida para conferir o desequilíbrio.")
+                else:
+                    expected_imbalance = (parsed["bid_depth_quote_1pct"] - parsed["ask_depth_quote_1pct"]) / total_depth
+                    if abs(parsed["depth_imbalance"] - expected_imbalance) > 0.02:
+                        reasons.append("Desequilíbrio não corresponde à profundidade compradora/vendedora.")
         if liquidity.get("observed_at_source") != "local_receipt_time":
             reasons.append("Origem do timestamp do livro não é verificável.")
         try:
