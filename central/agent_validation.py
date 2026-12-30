@@ -339,7 +339,7 @@ def parse_reviewer_gate(raw: str) -> dict[str, Any]:
         }
     issues = _safe_gate_items(data, "issues")
     verified_facts = _safe_gate_items(data, "verified_facts")
-    if data.get("status") == "clear" and isinstance(data.get("issues"), list) and not issues:
+    if data.get("status") == "clear" and isinstance(data.get("issues"), list) and not data.get("issues"):
         return {
             "status": "clear",
             "reason": "Revisor não identificou erro material ou divergência pendente.",
@@ -366,8 +366,8 @@ def parse_synthesis_gate(raw: str) -> dict[str, Any]:
     limitations = _safe_gate_items(data, "limitations")
     consistent = (
         data.get("status") == "consistent"
-        and isinstance(data.get("divergences"), list) and not divergences
-        and isinstance(data.get("unavailable_agents"), list) and not unavailable
+        and isinstance(data.get("divergences"), list) and not data.get("divergences")
+        and isinstance(data.get("unavailable_agents"), list) and not data.get("unavailable_agents")
     )
     return {
         "status": "clear" if consistent else "blocked",
