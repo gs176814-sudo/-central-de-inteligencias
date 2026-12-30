@@ -19,6 +19,7 @@ class QuantitativeRiskTests(unittest.TestCase):
         self.assertLessEqual(result["estimated_loss_at_stop"], 10)
         self.assertLessEqual(result["estimated_notional"], 500)
         self.assertTrue(result["within_limits"])
+        self.assertTrue(result["net_reward_positive"])
         self.assertEqual(result["order_execution"], "disabled")
 
     def test_daily_loss_limit_blocks_new_risk(self):
@@ -33,6 +34,17 @@ class QuantitativeRiskTests(unittest.TestCase):
         data["current_exposure"] = 490
         result = calculate_long_spot_size(data)
         self.assertLessEqual(result["estimated_notional"], 10)
+
+    def test_non_positive_net_reward_after_costs_blocks_sizing(self):
+        data = self.valid_input()
+        data["target_price"] = 100.05
+        result = calculate_long_spot_size(data)
+        self.assertLessEqual(result["net_reward_per_unit_including_costs"], 0)
+        self.assertFalse(result["net_reward_positive"])
+        self.assertEqual(result["quantity"], 0)
+        self.assertIsNone(result["risk_reward_net"])
+        self.assertEqual(result["limiting_factor"], "non_positive_net_reward")
+        self.assertFalse(result["within_limits"])
 
     def test_rejects_wrong_long_price_order(self):
         data = self.valid_input()
