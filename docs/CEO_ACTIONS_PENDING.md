@@ -27,7 +27,7 @@
 ## Engenharia em andamento
 
 - [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; `live`, inicialização completa e endpoints `/`, `/health` HTTP 200.
-- [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` aprovado (`unit-tests`). Corrige a curva de patrimônio e o drawdown após custos de liquidação forçada. CI pós-merge `52655156863` estava em andamento na última consulta; deploy pendente.
+- [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` aprovado (`unit-tests`). Corrige a curva de patrimônio e o drawdown após custos de liquidação forçada. CI pós-merge `52655156863` concluído com sucesso; deploy Render `dep-dcq5ub59el5s73futs10` iniciado.
 - [x] **PR #133 — texto da inteligência de mercado:** integrada por squash em `d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`; CI PR `52654710909` aprovado (`unit-tests`). Corrige aviso sobre macro/notícias e esclarece que paper trading segue restrito à Binance Spot. Deploy pendente.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
@@ -44,7 +44,7 @@
 - [x] Corrigir o aviso de configuração da conta privada Binance: UI/backend orientam confirmar elegibilidade com suporte oficial antes de qualquer credencial e não contornar HTTP 451. Correção publicada no Render no commit `323991f`.
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
-- [ ] Publicar no Render o main que inclui PRs #132 e #133, após CI pós-merge aprovado; AutoDeploy desligado.
+- [ ] Confirmar deploy Render `dep-dcq5ub59el5s73futs10` como `live` e verificar `/` + `/health` HTTP 200; AutoDeploy desligado.
 
 ## Validação manual do CEO — adiada a pedido do CEO
 
