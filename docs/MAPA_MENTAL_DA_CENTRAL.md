@@ -3,7 +3,7 @@
 > A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
 
 ---
-> **Atualização de continuidade — 30/12/2026, após PR #178 e publicação Render `dep-dcqg51jl550s73bmv7ag`:**
+> **Atualização de continuidade — 30/12/2026, após PR #179; PR #180 em validação:**
 > - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
 > - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
 > - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
@@ -12,8 +12,8 @@
 
 ---
 
-> **Auditoria de continuidade do mapa — 30/12/2026, após PR #178:**
-> - Estado de referência confirmado: PRs #145 e #149–#178 integradas. Deploy Render `dep-dcqg51jl550s73bmv7ag` (`live`) foi construído a partir de commit descendente do merge da PR #178; build/deploy succeeded, startup concluído e logs registram `/`, `/health` e sessão HTTP 200. O HEAD atual `ae2dfea6e60eec5d5415a0318c579d16ce5bad12` contém apenas commits documentais posteriores ao commit implantado.
+> **Auditoria de continuidade do mapa — 30/12/2026, após PR #179 e durante PR #180:**
+> - Estado de referência confirmado: PRs #145 e #149–#179 integradas. PR #179 altera somente CI/testes; não exige deploy. Render `dep-dcqg51jl550s73bmv7ag` (`live`) contém o runtime das PRs #173–#178; build/deploy succeeded, startup e endpoints básicos 200. Main após PR #179 inclui o seletor de testes; não há alteração de runtime desde o commit implantado.
 > - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual `dep-dcqg51jl550s73bmv7ag` concluído como `live`; startup e HTTP básico verificados nos logs.
 > - **Revisão final da PR #173:** os limites encontrados na revisão inicial foram corrigidos antes do merge: cursor agora fica persistido em `runtime_state`, a interface não mantém offset local, retomada sobrevive a reload/restart, atualização condicional protege contra sobrescrita concorrente e `pending_scope=current_scan_window` explicita que a contagem é da janela. Não tratar essa contagem como global.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
@@ -23,8 +23,10 @@
 > - **PR #175 — painéis dos sete papéis:** integrada por squash em `687bb8f31a3498b1a2919621c9a32bc8d06568be`. Os cartões são agrupados pelos rótulos reais do runtime (Grupo 1, Grupo 2 e Gerência-Geral), com contagem e estados vazios explícitos, sem fabricar agentes. Mantém provedor, modelo, latência e falha/fallback. CI aprovado no run `52751197682`.
 > - **PR #176 — reorganização da Inteligência de Mercado:** integrada por squash em `c2a5f12820467ca36fe5e8439484c17ab85e5ad6`. Divide visualmente a página em Mercado, Derivativos, Fontes, Estudo, Contexto e Conta; adiciona cabeçalhos explicativos e preserva os dez painéis/IDs/rotas. Corrige o título de comunicados para não sugerir cobertura mundial de imprensa. CI aprovado no run `52751576590`.
 > - **PR #177 — eficiência do CI:** integrada por squash em `1dcf383c0127220f52497b67ca05313493663f67`. Filtros de caminho executam a suíte Python em mudanças de código, testes, dependências, build ou no próprio workflow; alterações exclusivamente documentais não disparam a bateria. `workflow_dispatch` permite execução manual completa. CI do workflow aprovado no run `52752193379`.
-> - **PR #178 — navegação mobile:** integrada por squash em `154d4ba2cecc22efbb3d9714691abf89c9b7b035`. Preserva rótulos dos sete grupos no menu horizontal em mobile/tablet, usa rolagem com snap e alvos de toque de 40–42 px; desktop permanece inalterado. IDs e destinos não mudam. CI aprovado no run `52752587790`: suíte completa com 422 testes.
-> - **Documentação da interface reconciliada:** `docs/CURRENT_SCREEN_ROUTE_INVENTORY.md` agora registra a localização real do chat, fluxo guiado, agrupamento dos sete papéis e navegação mobile; `docs/INFORMATION_ARCHITECTURE.md` separa implementação entregue de validação visual/E2E. Commits `79a3fe876cb991b9275145ffb33abc82bc3d5c50` e `da3629b63c154589c9ea75e53778b369a363d56e`.
+> - **PR #178 — navegação mobile:** integrada por squash em `154d4ba2cecc22efbb3d9714691abf89c9b7b035`. Preserva rótulos dos sete grupos no menu horizontal em mobile/tablet, usa rolagem com snap e alvos de toque de 40–42 px; desktop permanece inalterado. IDs e destinos não mudam. CI run `52752587790` aprovado com 422 testes.
+> - **PR #179 — seletor incremental de testes:** integrada por squash em `3984bc71be7e5694d244f694096d7217e2266141`. Seletor determinístico por diff executa módulos afetados e regressões de API; alterações transversais, workflow, dependências, servidor principal, arquivos auxiliares ou caminhos desconhecidos acionam suíte completa (fail-safe). `workflow_dispatch` mantém execução integral manual. CI run `52758523782` aprovou 432 testes em 4,371s. Sem mudança de runtime/deploy.
+> - **Documentação da interface reconciliada:** `docs/CURRENT_SCREEN_ROUTE_INVENTORY.md` registra a localização real do chat, fluxo guiado, agrupamento dos sete papéis e navegação mobile; `docs/INFORMATION_ARCHITECTURE.md` separa implementação entregue de validação visual/E2E.
+> - **PR #180 — walk-forward com seleção por estabilidade interna:** aberta em `fix/walk-forward-inner-validation`; head atual `e37d89fa64f4d531ba5135f48417ec9a0e98e0f0`. Introduz validações internas sequenciais no treino e seleciona por mediana/consistência, mantendo o bloco OOS externo intocado. Teste determinístico novo diferencia retorno agregado de treino de estabilidade interna. CI inicial `52758710915` falhou somente por decorator mock duplicado; corrigido em `e37d89f`. Novo CI `52758998383` em execução. Não marcar concluído nem integrar antes de CI aprovado e revisão do diff.
 > - **Arquitetura multi-IA transversal:** requisito do CEO para atender projetos atuais e futuros, com ChatGPT como coordenador, distribuição especializada, auditoria independente e consolidação no mapa de cada projeto. Documento inicial criado em `00 - Central de Comando/Arquitetura Multi-IA Transversal.md` (commit `28a4eb1fbafac2fe54a06366a0018036c21cdf39`); os sete papéis internos da Central de Inteligências continuam sendo uma arquitetura específica do produto de trading.
 > - Este mapa contém blocos históricos preservados de 29/12. Só os trechos explicitamente identificados como históricos devem ser usados para reconstruir estados antigos; não tratá-los como estado operacional atual.
 > **Estado de continuidade — 30/12/2026, atualização após PR #160:** PR #145 integrada e publicada; PR #149 integrada e publicada (`0dbb4116e7e2e256d772214047c5462cb42b1ad2`, CI `52726189588` aprovado); PR #150 integrada (`5d253156a2d56584f66952fbb0aea59dee90bf54`); PR #151 integrada (`69fa10df41e5da65a15809449328b00872a880d6`); PR #152 integrada (`0fa492d48702339d43a8d27cb888f7f8dde1f044`); PR #153 integrada e publicada (`61f6dcf37437e36ee21cb5a0c30afb6748ec4796`).
@@ -715,7 +717,7 @@ Links de evidência:
 
 ## 13. Catálogo único de testes e regra de execução — 30/12/2026
 
-**Inventário da branch main após PR #178:** 35 módulos de teste e 422 métodos `test_*`. A relação abaixo reflete os arquivos da main com as quatro novas verificações de interface adicionadas nas PRs #174, #175, #176 e #178. Consultar este índice antes de criar ou repetir um teste.
+**Inventário da branch main após PR #179:** 36 módulos de teste e 432 métodos `test_*`. Inclui 35 módulos anteriores e os dez testes de `tests/test_ci_test_selection.py`, integrados na PR #179. O teste novo da PR #180 ainda pertence à branch e não está contado nesta base.
 
 ### Protocolo obrigatório: trabalha → registra → trabalha → registra
 
@@ -745,7 +747,7 @@ Links de evidência:
 - **Previsões, avaliação e aprendizagem:** `test_forecast_evaluation.py`, `test_forecast_journal.py`, `test_learning_engine.py`, `test_attribution.py`.
 - **Persistência, API, interface e memória:** `test_central_store.py`, `test_central_web.py`, `test_central_core.py`, `test_assistant_memory.py`, `test_manager_chat.py`.
 - **Risco, simulação e proteção:** `test_risk_engine.py`, `test_paper_risk_api.py`, `test_paper_trading.py`, `test_sizing.py`, `test_circuit_breakers.py`, `test_take_profit.py`, `test_gate_alert.py`, `test_anomaly_alerts.py`.
-- **Infraestrutura e formatação:** `test_backtesting.py`, `test_log_format.py`.
+- **Infraestrutura, seleção de CI e formatação:** `test_backtesting.py`, `test_ci_test_selection.py`, `test_log_format.py`.
 
 ### Relação completa dos casos existentes
 
@@ -862,7 +864,8 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 | Data | SHA/PR | Escopo | Resultado | Evidência |
 |---|---|---|---|---|
 | 30/12/2026 | PR #173, head `986a88f202463cb70f144d1bf8cad87ffbbf9ce4` | Suíte completa; 418 testes | **Aprovado** antes do merge | CI run `52749070033`; log final `Ran 418 tests`, `OK`. PR integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. |
-| 30/12/2026 | PR #178, head `04a14c78a268ccd0d96b7d192f2df75568feccd9` | Suíte completa; 422 testes | **Aprovado** antes do merge | CI run `52752587790`; log final `Ran 422 tests`, `OK`. Merge `154d4ba2cecc22efbb3d9714691abf89c9b7b035`. Cobertura inclui as mudanças das PRs #174, #175, #176 e #178; não repetir suíte integral sem novo impacto. |
+| 30/12/2026 | PR #178, head `04a14c78a268ccd0d96b7d192f2df75568feccd9` | Suíte completa; 422 testes | **Aprovado** antes do merge | CI run `52752587790`; log final `Ran 422 tests`, `OK`. Merge `154d4ba2cecc22efbb3d9714691abf89c9b7b035`. Cobertura inclui as mudanças das PRs #174, #175, #176 e #178. |
+| 30/12/2026 | PR #179, head `594d74ed9cf26726cc6dd77071461d455e751c40` | Suíte completa; 432 testes | **Aprovado** antes do merge | CI run `52758523782`; log final `Ran 432 tests in 4.371s`, `OK`. Merge `3984bc71be7e5694d244f694096d7217e2266141`. Inclui 10 testes de seleção de impacto; não repetir suíte integral sem novo impacto. |
 
 | 30/12/2026 | PR #173 integrada; deploy `dep-dcqg51jl550s73bmv7ag` | Publicação manual de runtime | **Live; smoke checks básicos aprovados** | Render marcou `live`; build e deploy succeeded; commit implantado `1d1f0d429639d02deb1e38d8f2334c354183a586`; logs registram startup completo, `/health` 200, `/` 200 e `/api/session/status` 200. Isso não comprova avaliação de forecasts autenticada nem E2E do fluxo. |
 | 30/12/2026 | PR #173, commit anterior `f2cf2fa571475a83b810b58fd638036acb1b43aa` | Suíte completa; 416 testes | Falhou em 1 novo teste por falta de decorator de mock | CI run `52736491543`; corrigido antes do CI aprovado. Não repetir esse erro: o caso atualizado já está no catálogo. |
@@ -879,24 +882,24 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 - Deploy `dep-dcqg51jl550s73bmv7ag`: `live`; build e deploy concluídos com sucesso; commit de runtime `1d1f0d429639d02deb1e38d8f2334c354183a586`.
 - Eventos Render confirmam `build_ended=succeeded` e `deploy_ended=succeeded`. Logs posteriores mostram verificações repetidas de `GET /health` com HTTP 200 e chamadas autenticadas da aplicação `/api/chat/history` e `/api/paper/trades` com HTTP 200. Isso comprova disponibilidade básica e resposta dessas rotas, não aceite E2E integral.
 - Main do repositório de código avançou para HEAD documental `8dc88c54896de406e1e39e61c7a7e2005f8c09b9`; o commit implantado continua sendo o descendente de runtime `1d1f0d4...`. Os commits posteriores verificados são documentais; não disparar deploy adicional sem mudança de runtime.
-- CI integral de referência permanece run `52752587790`, 422 testes aprovados em 35 módulos. Nenhuma suíte foi repetida nesta verificação, pois não houve mudança de código.
+- CI integral mais recente da main após PR #179: run `52758523782`, 432 testes aprovados em 36 módulos. A PR #180 está sendo validada por seleção de impacto; não repetir a suíte completa se os três módulos afetados passarem.
 - **Protocolo obrigatório de execução:** trabalhar → registrar no mapa → selecionar testes pela superfície de impacto → executar apenas testes novos/afetados → registrar resultado e SHA → voltar ao trabalho. A suíte completa só roda quando houver alteração ampla, falha/cancelamento, alteração transversal ou justificativa técnica documentada.
 - O catálogo de testes existente é a fonte de verdade. Antes de criar teste, procurar primeiro o comportamento no catálogo e no corpo dos testes existentes; ampliar caso existente quando adequado. Não criar duplicatas para o mesmo comportamento.
 - Pendências de engenharia preservadas: reduzir risco de sobreajuste do walk-forward; melhorar evidência de spread na saída automática sem fingir que existe histórico bid-ask sincronizado; avaliar necessidade real de processamento contínuo da avaliação de forecasts. Testes visuais/E2E de aceite continuam reservados ao CEO, conforme decisão anterior.
 
 ---
 
-## Trabalho em andamento — PR #179 — seleção incremental de testes
+## Trabalho em andamento — PR #180 — walk-forward com validação interna de estabilidade
 
-- PR #179 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/179
-- Branch: `ci/impact-based-test-selection`; head `594d74ed9cf26726cc6dd77071461d455e751c40`.
-- Objetivo: deixar de executar automaticamente a suíte completa em toda alteração localizada, sem perder regressões relevantes.
-- Implementação: seletor determinístico por diff; alterações em módulos `central/` selecionam o teste unitário correspondente e regressões de API; interface seleciona contrato de dashboard; ponte local seleciona bridge/API; alterações transversais, dependências, servidor principal, workflow, arquivos auxiliares e caminhos desconhecidos acionam a suíte completa (fail-safe).
-- Foram adicionados 10 testes unitários para o seletor. A execução integral nesta PR é intencional porque o próprio workflow foi alterado; CI run `52758523782` estava `queued` na última consulta. Não declarar aprovado até conclusão do run.
-- A suíte completa de referência do produto permanece 422 testes/35 módulos; com os 10 testes do seletor, a execução integral desta PR deverá cobrir 432 testes se todos forem descobertos. Registrar o número real do log do CI antes de atualizar a contagem oficial.
-- O workflow mantém `workflow_dispatch` para a suíte completa sob demanda. Push de squash-merge é ignorado quando o PR já validou o merge ref; commits diretos na main continuam executando CI.
-- Nenhum arquivo de runtime, banco, configuração de produção, credencial ou permissão financeira foi alterado nesta PR. Não requer deploy Render.
-- Próxima ação: aguardar o CI #179, corrigir qualquer falha, conferir a seleção por diff e só então solicitar/realizar merge conforme as regras do repositório. Depois do merge, atualizar mapa, espelho público e issue #29.
+- PR #180 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/180.
+- Branch: `fix/walk-forward-inner-validation`; head `e37d89fa64f4d531ba5135f48417ec9a0e98e0f0`.
+- Mudança: cada candidato SMA é avaliado em blocos internos sequenciais de 50 candles, após 100 candles de histórico; a seleção usa mediana do retorno, proporção de blocos positivos, drawdown mediano e trades. O bloco OOS externo permanece posterior e não participa da seleção.
+- A interface apresenta mediana, proporção positiva e quantidade de blocos internos; `training_net_return_pct` passa a ser somente descritivo.
+- Teste novo: `test_walk_forward_selects_by_inner_validation_stability_not_full_train_return` comprova que o maior retorno agregado do treino pode perder para o candidato mais estável nos blocos internos.
+- CI inicial `52758710915` executou 423 testes e falhou em um erro do teste devido a decorator mock duplicado; corrigido no commit `e37d89f`.
+- Novo CI `52758998383` está em execução após PR #179. Espera-se seleção dos módulos afetados; confirmar o escopo no log antes de registrar aprovação.
+- O catálogo oficial main permanece em 36 módulos/432 testes até o merge da PR #180; o teste novo está apenas na branch.
+- Não requer deploy Render se a CI aprovar; código de backtest e interface é servido no runtime, portanto será necessário deploy manual após merge. Nenhuma ordem real, permissão ou dado de trading foi alterado.
 
 ---
 
