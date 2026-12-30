@@ -3,7 +3,7 @@
 > A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
 
 ---
-> **Atualização de continuidade — 30/12/2026, após merge da PR #180; deploy de runtime pendente:**
+> **Atualização de continuidade — 30/12/2026, após PR #180 e deploy Render live:**
 > - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
 > - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
 > - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
@@ -12,8 +12,8 @@
 
 ---
 
-> **Auditoria de continuidade do mapa — 30/12/2026, após PR #180:**
-> - Estado de referência confirmado: PRs #145 e #149–#179 integradas. PR #179 altera somente CI/testes; não exige deploy. Render `dep-dcqg51jl550s73bmv7ag` (`live`) contém o runtime das PRs #173–#178; build/deploy succeeded, startup e endpoints básicos 200. Main após PR #179 inclui o seletor de testes; não há alteração de runtime desde o commit implantado.
+> **Auditoria de continuidade do mapa — 30/12/2026, após PR #180 e publicação:**
+> - Estado de referência confirmado: PRs #145 e #149–#180 integradas. PR #179 altera somente CI/testes. PR #180 alterou backtest/UI e foi publicada no Render `dep-dcqgd0ajnfac73feh8m0` (`live`), commit `373fede0367fa4fd72f87b04312c3ef759846cbe`; build/deploy succeeded, startup e HTTP básico 200.
 > - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual `dep-dcqg51jl550s73bmv7ag` concluído como `live`; startup e HTTP básico verificados nos logs.
 > - **Revisão final da PR #173:** os limites encontrados na revisão inicial foram corrigidos antes do merge: cursor agora fica persistido em `runtime_state`, a interface não mantém offset local, retomada sobrevive a reload/restart, atualização condicional protege contra sobrescrita concorrente e `pending_scope=current_scan_window` explicita que a contagem é da janela. Não tratar essa contagem como global.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
@@ -911,4 +911,4 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 - O novo teste `test_walk_forward_selects_by_inner_validation_stability_not_full_train_return` comprova que o maior retorno agregado in-sample pode perder para o candidato mais estável nos blocos internos.
 - O seletor de testes executou `FULL` porque o diff misturava código e documentação. A suíte completa passou; caminho documental conhecido em diff misto fica registrado como oportunidade de melhoria do seletor, sem reduzir o fallback para caminhos desconhecidos.
 - O catálogo main passa a conter **36 módulos e 433 métodos de teste**.
-- **Deploy Render:** iniciado manualmente em `dep-dcqgd0ajnfac73feh8m0` (build em andamento no momento do registro), commit `373fede0367fa4fd72f87b04312c3ef759846cbe`. AutoDeploy permanece desligado. Confirmar `live`, startup e health checks antes de marcar publicada. Nenhuma ordem real ou permissão financeira foi habilitada.
+- **Deploy Render:** `dep-dcqgd0ajnfac73feh8m0` está `live`; build/deploy succeeded; commit `373fede0367fa4fd72f87b04312c3ef759846cbe`. Logs confirmam `Application startup complete`, `GET /health` 200, `HEAD /` 200 e `GET /` 200. Isso comprova publicação e smoke checks HTTP, não validação E2E visual. Nenhuma ordem real ou permissão financeira foi habilitada.
