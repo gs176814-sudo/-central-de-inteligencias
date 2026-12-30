@@ -243,6 +243,17 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Fallback de:", self.html)
 
 
+    def test_agent_runtime_panel_groups_roles_by_real_orchestration_stage(self):
+        self.assertIn("agent-runtime-layout", self.html)
+        self.assertIn("agent-runtime-group-grid", self.html)
+        self.assertIn("role.group||'Grupo não identificado'", self.html)
+        self.assertIn("Grupo 1 • Inteligência de mercado", self.html)
+        self.assertIn("Grupo 2 • Validação e controle", self.html)
+        self.assertIn("Gerência-Geral • entrega exclusiva ao CEO", self.html)
+        self.assertIn("Nenhum resultado deste grupo consta na última execução.", self.html)
+        self.assertIn("roles.length+'/7 resultados registrados", self.html)
+        self.assertNotIn("agent-runtime-grid", self.html)
+
     def test_broker_catalog_selects_correct_manual_csv_venue(self):
         self.assertIn('data-broker-venue="IQ Option"', self.html)
         self.assertIn('data-broker-venue="Quotex"', self.html)

@@ -78,13 +78,19 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 @media(max-width:560px){.broker-grid{grid-template-columns:1fr}.broker-head{flex-wrap:wrap}}
 </style>
 <style id="agent-runtime-panel-styles">
-.agent-runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.agent-runtime-layout{display:grid;gap:14px;margin-top:12px}
+.agent-runtime-group{min-width:0;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.agent-runtime-group-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.agent-runtime-group-head h4{margin:0;font-size:13px}
+.agent-runtime-group-head span{font-size:11px;color:var(--muted)}
+.agent-runtime-group-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .agent-runtime-card{border:1px solid var(--line);background:var(--surface-soft);border-radius:12px;padding:12px;min-width:0}
-.agent-runtime-card h4{font-size:13px;margin:0 0 7px}
+.agent-runtime-card h5{font-size:13px;margin:0 0 7px}
 .agent-runtime-card p{font-size:12px;line-height:1.45;margin:4px 0;color:var(--muted);overflow-wrap:anywhere}
 .agent-runtime-card .tag{display:inline-flex;margin-bottom:6px}
-@media(min-width:1100px){.agent-runtime-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:560px){.agent-runtime-grid{grid-template-columns:1fr}}
+.agent-runtime-empty{padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12px}
+@media(max-width:900px){.agent-runtime-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.agent-runtime-group{padding:10px}.agent-runtime-group-head{align-items:flex-start;flex-direction:column;gap:4px}.agent-runtime-group-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -259,7 +265,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
  <div id="agentRuntimePanel" class="panel">
   <div class="item-head"><div><h3>Estado operacional dos sete papéis</h3><p class="muted small">Mostra a última execução persistida no diário. Não é monitoramento em tempo real nem disponibilidade presumida dos provedores.</p></div><button type="button" id="refreshAgentRuntime">Atualizar histórico</button></div>
   <div id="agentRuntimeSummary" class="notice" aria-live="polite">Aguardando consulta ao histórico autenticado.</div>
-  <div id="agentRuntimeCards" class="agent-runtime-grid"><div class="empty">Nenhuma execução carregada.</div></div>
+  <div id="agentRuntimeCards" class="agent-runtime-layout"><div class="empty">Nenhuma execução carregada.</div></div>
  </div>
  <div id="aiAgentsPanel" class="panel"><h3>Equipe hierárquica de IA • 3 + 3 + Gerente-Geral</h3><p class="muted small">Os seis especialistas trabalham em dois grupos. Todas as análises passam obrigatoriamente pelo Gerente-Geral (Orquestrador), que verifica divergências e produz a única entrega executiva ao CEO. Somente leitura; sem ferramentas de corretora ou ordens.</p><div class="item"><strong>Grupo 1 • Inteligência de mercado</strong><p>Macro e Notícias • Analista Técnico • Volume e Liquidez</p></div><div class="item"><strong>Grupo 2 • Validação e controle</strong><p>Gestão de Risco • Revisor Cético • Síntese e Relatórios</p></div><div class="item"><strong>Gerência-Geral • Orquestrador</strong><p>Recebe os seis pareceres, audita conflitos e entrega um relatório consolidado ao CEO.</p></div><div class="row"><button type="button" id="checkAiAgents">Testar conexão dos provedores</button><button type="button" class="primary" id="runAiAgents">Executar os dois grupos e o gerente</button></div><div id="aiAgentsStatus" class="notice" style="margin-top:12px">Aguardando verificação.</div><div id="aiManagerReport" class="item hidden" aria-live="polite"></div><div id="aiAgentsResult" class="list"></div></div>
 
@@ -1383,10 +1389,60 @@ const cards=document.getElementById('agentRuntimeCards');
 const refresh=document.getElementById('refreshAgentRuntime');
 if(!summary||!cards||!refresh)return;
 const labels={concluído:'Concluído',indisponível:'Indisponível',erro:'Erro'};
+const groupDefinitions=[
+ {key:'Grupo 1 • Inteligência de mercado',title:'Grupo 1 • Inteligência de mercado',expected:3},
+ {key:'Grupo 2 • Validação e controle',title:'Grupo 2 • Validação e controle',expected:3},
+ {key:'Gerência-Geral • entrega exclusiva ao CEO',title:'Gerência-Geral • entrega exclusiva ao CEO',expected:1}
+];
 function addText(parent,tag,text,className){
  const node=document.createElement(tag);node.textContent=String(text??'—');
  if(className)node.className=className;
  parent.append(node);return node;
+}
+function renderRole(role){
+ const card=document.createElement('article');card.className='agent-runtime-card';
+ addText(card,'h5',role.agent||'Papel sem nome');
+ const status=role.status||'não informado';
+ const statusClass=status==='concluído'?'tag green':status==='erro'?'tag red':'tag yellow';
+ addText(card,'span',labels[status]||status,statusClass);
+ addText(card,'p','Provedor: '+(role.provider||'não identificado'));
+ addText(card,'p','Modelo: '+(role.model||'não identificado'));
+ addText(card,'p','Latência: '+(role.latency_ms==null?'—':role.latency_ms+' ms'));
+ if(role.fallback_from)addText(card,'p','Fallback de: '+role.fallback_from+' • '+(role.fallback_reason||'motivo não registrado'));
+ if(status!=='concluído'&&role.finding)addText(card,'p','Motivo operacional: '+role.finding);
+ return card;
+}
+function renderGroups(roles){
+ cards.replaceChildren();
+ const byGroup=new Map(groupDefinitions.map(group=>[group.key,[]]));
+ const unknownGroups=new Map();
+ roles.forEach(role=>{
+  const key=role.group||'Grupo não identificado';
+  if(byGroup.has(key))byGroup.get(key).push(role);
+  else{
+   if(!unknownGroups.has(key))unknownGroups.set(key,[]);
+   unknownGroups.get(key).push(role);
+  }
+ });
+ const groups=groupDefinitions.map(group=>({...group,roles:byGroup.get(group.key)}));
+ unknownGroups.forEach((items,key)=>groups.push({key,title:key,expected:null,roles:items}));
+ groups.forEach(group=>{
+  const section=document.createElement('section');
+  section.className='agent-runtime-group'+(group.expected===1?' manager-group':'');
+  const head=document.createElement('div');head.className='agent-runtime-group-head';
+  addText(head,'h4',group.title);
+  addText(head,'span',group.expected===null
+   ? group.roles.length+' resultado(s) registrado(s)'
+   : group.roles.length+'/'+group.expected+' papéis registrados');
+  section.append(head);
+  const grid=document.createElement('div');grid.className='agent-runtime-group-grid';
+  if(!group.roles.length){
+   addText(grid,'div','Nenhum resultado deste grupo consta na última execução. Nenhuma atividade foi presumida.','agent-runtime-empty');
+  }else{
+   group.roles.forEach(role=>grid.append(renderRole(role)));
+  }
+  section.append(grid);cards.append(section);
+ });
 }
 async function load(){
  const token=window.centralGetApiToken?.();
@@ -1397,27 +1453,13 @@ async function load(){
   const data=await response.json();
   if(!response.ok)throw new Error(data.detail||'Falha ao consultar histórico ('+response.status+').');
   const record=(data.items||[])[0];
-  cards.replaceChildren();
-  if(!record){summary.textContent='Nenhuma execução multiagente foi registrada ainda. Execute a revisão na página Mercado para criar o primeiro registro.';return;}
+  if(!record){summary.textContent='Nenhuma execução multiagente foi registrada ainda. Execute a revisão na página Mercado para criar o primeiro registro.';cards.replaceChildren();return;}
   const roles=Array.isArray(record.roles)?record.roles:[];
   const done=roles.filter(x=>x.status==='concluído').length;
+  const unavailable=roles.filter(x=>x.status!=='concluído').length;
   const when=record.created_at||'horário não informado';
-  summary.textContent=(record.symbol||'Ativo')+' • '+(record.market||'Mercado não informado')+' • '+(record.interval||'timeframe não informado')+' • '+when+' • '+done+'/'+roles.length+' papéis concluídos • decisão: '+(record.decision_status||'não informada')+' • tipo de fonte: '+(record.market_data_source||'não informada')+' • fonte: '+(record.source||'não informada')+'.';
-  roles.forEach(role=>{
-   const card=document.createElement('article');card.className='agent-runtime-card';
-   addText(card,'h4',role.agent||'Papel sem nome');
-   const status=role.status||'não informado';
-   const statusClass=status==='concluído'?'tag green':'tag yellow';
-   addText(card,'span',labels[status]||status,statusClass);
-   addText(card,'p',role.group||'Grupo não informado');
-   addText(card,'p','Provedor: '+(role.provider||'não identificado'));
-   addText(card,'p','Modelo: '+(role.model||'não identificado'));
-   addText(card,'p','Latência: '+(role.latency_ms==null?'—':role.latency_ms+' ms'));
-   if(role.fallback_from)addText(card,'p','Fallback de: '+role.fallback_from+' • '+(role.fallback_reason||'motivo não registrado'));
-   if(status!=='concluído'&&role.finding)addText(card,'p','Motivo operacional: '+role.finding);
-   cards.append(card);
-  });
-  if(!roles.length)cards.append(Object.assign(document.createElement('p'),{textContent:'O registro mais recente não contém auditoria individual dos papéis.'}));
+  summary.textContent=(record.symbol||'Ativo')+' • '+(record.market||'Mercado não informado')+' • '+(record.interval||'timeframe não informado')+' • '+when+' • '+done+'/7 papéis concluídos • '+roles.length+'/7 resultados registrados • '+unavailable+' indisponível(is) ou não concluído(s) • decisão: '+(record.decision_status||'não informada')+' • tipo de fonte: '+(record.market_data_source||'não informada')+' • fonte: '+(record.source||'não informada')+'.';
+  renderGroups(roles);
  }catch(error){summary.textContent='Histórico indisponível: '+error.message;cards.replaceChildren();}
  finally{refresh.disabled=false;}
 }
