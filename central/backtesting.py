@@ -28,12 +28,20 @@ def run_sma_backtest(
 
     try:
         opens = [float(row[1]) for row in candles]
+        highs = [float(row[2]) for row in candles]
+        lows = [float(row[3]) for row in candles]
         closes = [float(row[4]) for row in candles]
+        volumes = [float(row[5]) for row in candles]
         times = [int(row[0]) for row in candles]
     except (IndexError, TypeError, ValueError) as exc:
         raise ValueError("Candles em formato inválido para backtest.") from exc
-    if any(not isfinite(x) or x <= 0 for x in opens + closes):
+    if any(not isfinite(x) or x <= 0 for x in opens + highs + lows + closes):
         raise ValueError("Candles contêm preços inválidos.")
+    if any(not isfinite(x) or x < 0 for x in volumes):
+        raise ValueError("Candles contêm volume inválido.")
+    for i, (open_price, high, low, close) in enumerate(zip(opens, highs, lows, closes)):
+        if high < max(open_price, close) or low > min(open_price, close) or high < low:
+            raise ValueError(f"Candle {i} contém OHLC inconsistente.")
     if any(times[i] >= times[i + 1] for i in range(len(times) - 1)):
         raise ValueError("Candles devem estar em ordem cronológica estrita.")
 
