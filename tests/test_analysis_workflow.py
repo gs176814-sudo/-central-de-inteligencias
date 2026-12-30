@@ -14,6 +14,7 @@ class IntegratedWorkflowTests(unittest.TestCase):
                 "sma20": 98.0, "sma50": 95.0, "rsi14": 62.0,
                 "volume_vs_avg20": 1.7, "average_volume20": 100.0,
                 "volume_sma5_vs_avg20": 1.2, "taker_buy_ratio_20": 0.55,
+                "taker_buy_quote_ratio_20": 0.56,
             },
             "volume_evidence": {"status": "available", "volume_type": "exchange_reported"},
             "technical_evidence": {
@@ -89,6 +90,7 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertIn("2.5000", role["finding"])
         self.assertTrue(any("Profundidade nocional" in item for item in role["evidence"]))
         self.assertTrue(any("taker-buy" in item.lower() for item in role["evidence"]))
+        self.assertTrue(any("volume cotado" in item.lower() for item in role["evidence"]))
 
 
 if __name__ == "__main__":
