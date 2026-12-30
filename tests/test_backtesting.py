@@ -66,6 +66,16 @@ class BacktestTests(unittest.TestCase):
                 expected_drawdown = max(expected_drawdown, (peak - point["equity"]) / peak * 100)
         self.assertAlmostEqual(result["max_drawdown_pct"], round(expected_drawdown, 6), places=6)
 
+    def test_rejects_inconsistent_ohlc_and_invalid_volume(self):
+        candles = make_candles([100.0] * 80)
+        candles[20][2] = 99.0
+        with self.assertRaises(ValueError):
+            run_sma_backtest(candles)
+        candles = make_candles([100.0] * 80)
+        candles[20][5] = -1.0
+        with self.assertRaises(ValueError):
+            run_sma_backtest(candles)
+
     def test_rejects_unsorted_candles(self):
         candles = make_candles([100.0] * 80)
         candles[20], candles[21] = candles[21], candles[20]
