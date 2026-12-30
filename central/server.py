@@ -15,6 +15,7 @@ import re
 import math
 import sqlite3
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from pathlib import Path
@@ -2009,6 +2010,134 @@ def historical_walk_forward_backtest(
 @app.get("/api/exchange/binance/spot/status")
 def binance_spot_connection_status(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return account_connection_status()
+
+
+@app.get("/api/connectors/status")
+def connector_status(
+    symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Check public feeds once and report last recorded use for local/manual sources."""
+    try:
+        symbol, _, _ = validate_request(symbol.strip().upper(), "1h", 60)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    checked_at = datetime.now(timezone.utc).isoformat()
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        spot_future = executor.submit(fetch_klines, symbol, "1h", 60)
+        futures_future = executor.submit(fetch_futures_context, symbol)
+        options_future = executor.submit(fetch_options_context, symbol, 1)
+
+        def collect(future: Any) -> tuple[Any | None, str | None]:
+            try:
+                return future.result(timeout=25), None
+            except Exception as exc:
+                return None, type(exc).__name__
+
+        spot_data, spot_error = collect(spot_future)
+        futures_data, futures_error = collect(futures_future)
+        options_data, options_error = collect(options_future)
+
+    records = configured_store().list_market_forecasts(500)
+
+    def latest_source_use(markers: tuple[str, ...]) -> dict[str, Any] | None:
+        matches = [
+            item for item in records
+            if isinstance(item, dict)
+            and any(marker in str(item.get("source") or "").lower() for marker in markers)
+        ]
+        if not matches:
+            return None
+        latest = max(
+            matches,
+            key=lambda item: str(item.get("observed_at") or item.get("created_at") or ""),
+        )
+        return {
+            "observed_at": latest.get("observed_at") or latest.get("created_at"),
+            "symbol": latest.get("symbol"),
+            "interval": latest.get("interval"),
+            "source": latest.get("source"),
+        }
+
+    spot_status = "available" if isinstance(spot_data, list) and len(spot_data) >= 2 else "unavailable"
+    futures_status = str(futures_data.get("status") or "unavailable") if isinstance(futures_data, dict) else "unavailable"
+    options_status = str(options_data.get("status") or "unavailable") if isinstance(options_data, dict) else "unavailable"
+
+    return {
+        "checked_at": checked_at,
+        "symbol": symbol,
+        "platforms": [
+            {
+                "id": "binance_spot",
+                "name": "Binance Spot",
+                "status": spot_status,
+                "last_used": latest_source_use(("binance spot",)),
+                "detail": "Verificação pontual de candles públicos; não verifica conta privada.",
+                "error_type": spot_error,
+                "execution_enabled": False,
+            },
+            {
+                "id": "binance_futures",
+                "name": "Binance USD-M Futures",
+                "status": futures_status,
+                "last_used": latest_source_use(("binance usd-m futures", "binance futures")),
+                "detail": "Verificação pública de mark/funding e open interest; não verifica conta ou posições.",
+                "mark_price_available": bool(isinstance(futures_data, dict) and futures_data.get("mark_price") is not None),
+                "open_interest_available": bool(isinstance(futures_data, dict) and futures_data.get("open_interest_contracts") is not None),
+                "error_type": futures_error,
+                "execution_enabled": False,
+            },
+            {
+                "id": "binance_options",
+                "name": "Binance Options",
+                "status": options_status,
+                "last_used": latest_source_use(("binance options",)),
+                "detail": "Verificação pública do catálogo/cadeia de opções; não verifica conta nem payoff personalizado.",
+                "active_contract_count": options_data.get("active_contract_count") if isinstance(options_data, dict) else None,
+                "selected_contract_count": options_data.get("selected_contract_count") if isinstance(options_data, dict) else None,
+                "error_type": options_error,
+                "execution_enabled": False,
+            },
+            {
+                "id": "binance_margin",
+                "name": "Binance Cross Margin",
+                "status": "not_checked",
+                "last_used": latest_source_use(("binance cross margin", "binance margin")),
+                "detail": "Não consultado: depende de API key/permissão MARKET_DATA. Sem leitura de saldo, dívida ou juros personalizados.",
+                "execution_enabled": False,
+            },
+            {
+                "id": "mt5",
+                "name": "MetaTrader 5",
+                "status": "last_seen_only" if latest_source_use(("metatrader5", "meta trader 5", "mt5")) else "not_seen",
+                "last_used": latest_source_use(("metatrader5", "meta trader 5", "mt5")),
+                "detail": "Último uso registrado no diário; não comprova que o terminal/bridge esteja conectado agora.",
+                "execution_enabled": False,
+            },
+            {
+                "id": "iq_option",
+                "name": "IQ Option",
+                "status": "manual_csv_only",
+                "last_used": latest_source_use(("iq option",)),
+                "detail": "Última previsão registrada com origem CSV, se houver; não verifica uploads nem conexão ativa.",
+                "execution_enabled": False,
+            },
+            {
+                "id": "quotex",
+                "name": "Quotex",
+                "status": "manual_csv_only",
+                "last_used": latest_source_use(("quotex",)),
+                "detail": "Última previsão registrada com origem CSV, se houver; não verifica uploads nem conexão ativa.",
+                "execution_enabled": False,
+            },
+        ],
+        "notes": [
+            "Verificações Spot/Futures/Options são pontuais e somente leitura; não constituem monitoramento contínuo.",
+            "last_used é histórico do diário e não representa conexão ativa.",
+            "Margin não é consultado automaticamente porque depende de credencial/permissão; nenhuma credencial é solicitada aqui.",
+            "Execução financeira real permanece desabilitada em todas as plataformas.",
+        ],
+    }
 
 
 @app.get("/api/exchange/binance/spot/account")
