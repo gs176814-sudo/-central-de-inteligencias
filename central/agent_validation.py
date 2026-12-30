@@ -320,27 +320,64 @@ def _json_object(raw: str) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def _safe_gate_items(data: dict[str, Any], key: str, limit: int = 8, max_length: int = 220) -> list[str]:
+    values = data.get(key)
+    if not isinstance(values, list):
+        return []
+    return [str(value).strip()[:max_length] for value in values
+            if isinstance(value, (str, int, float)) and str(value).strip()][:limit]
+
+
 def parse_reviewer_gate(raw: str) -> dict[str, Any]:
     """Only a structured, explicit clear verdict with no issues passes."""
     data = _json_object(raw)
     if data is None:
-        return {"status": "blocked", "reason": "Revisor Cético não entregou JSON validável.", "issues": []}
-    issues = data.get("issues")
-    if data.get("status") == "clear" and isinstance(issues, list) and not issues:
-        return {"status": "clear", "reason": "Revisor não identificou erro material ou divergência pendente.", "issues": []}
-    safe_issues = [str(x)[:220] for x in issues[:8]] if isinstance(issues, list) else []
-    return {"status": "blocked", "reason": "Revisor sinalizou divergência/erro ou não confirmou explicitamente a revisão.", "issues": safe_issues}
+        return {
+            "status": "blocked",
+            "reason": "Revisor Cético não entregou JSON validável.",
+            "issues": [], "verified_facts": [],
+        }
+    issues = _safe_gate_items(data, "issues")
+    verified_facts = _safe_gate_items(data, "verified_facts")
+    if data.get("status") == "clear" and isinstance(data.get("issues"), list) and not issues:
+        return {
+            "status": "clear",
+            "reason": "Revisor não identificou erro material ou divergência pendente.",
+            "issues": [], "verified_facts": verified_facts,
+        }
+    return {
+        "status": "blocked",
+        "reason": "Revisor sinalizou divergência/erro ou não confirmou explicitamente a revisão.",
+        "issues": issues, "verified_facts": verified_facts,
+    }
 
 
 def parse_synthesis_gate(raw: str) -> dict[str, Any]:
-    """Block a final proposal when the pre-synthesis reports unresolved divergence."""
+    """Preserve bounded, structured consensus evidence while blocking unresolved divergence."""
     data = _json_object(raw)
     if data is None:
-        return {"status": "blocked", "reason": "Síntese não entregou JSON validável.", "divergences": []}
-    divergences = data.get("divergences")
-    unavailable = data.get("unavailable_agents")
-    if (data.get("status") == "consistent" and isinstance(divergences, list) and not divergences
-            and isinstance(unavailable, list) and not unavailable):
-        return {"status": "clear", "reason": "Síntese confirmou consistência e ausência de agentes indisponíveis.", "divergences": []}
-    safe = [str(x)[:220] for x in divergences[:8]] if isinstance(divergences, list) else []
-    return {"status": "blocked", "reason": "Síntese identificou divergência ou não confirmou consistência completa.", "divergences": safe}
+        return {
+            "status": "blocked", "reason": "Síntese não entregou JSON validável.",
+            "divergences": [], "convergences": [], "unavailable_agents": [], "limitations": [],
+        }
+    divergences = _safe_gate_items(data, "divergences")
+    convergences = _safe_gate_items(data, "convergences")
+    unavailable = _safe_gate_items(data, "unavailable_agents", max_length=100)
+    limitations = _safe_gate_items(data, "limitations")
+    consistent = (
+        data.get("status") == "consistent"
+        and isinstance(data.get("divergences"), list) and not divergences
+        and isinstance(data.get("unavailable_agents"), list) and not unavailable
+    )
+    return {
+        "status": "clear" if consistent else "blocked",
+        "reason": (
+            "Síntese confirmou consistência e ausência de agentes indisponíveis."
+            if consistent else
+            "Síntese identificou divergência ou não confirmou consistência completa."
+        ),
+        "divergences": divergences,
+        "convergences": convergences,
+        "unavailable_agents": unavailable,
+        "limitations": limitations,
+    }
