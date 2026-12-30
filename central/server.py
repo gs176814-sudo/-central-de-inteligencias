@@ -1811,6 +1811,7 @@ def market_analysis(
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
+            snapshot["volume_source"] = "Binance Spot base-asset traded volume (closed kline)"
 
         freshness_reason = _snapshot_freshness_reason(snapshot)
         snapshot["freshness_status"] = "fresh" if not freshness_reason else "stale"
@@ -2342,6 +2343,7 @@ def _build_market_agent_review(
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
+            snapshot["volume_source"] = "Binance Spot base-asset traded volume (closed kline)"
             try:
                 _attach_market_data_consistency(snapshot, analyze_order_book(fetch_order_book(symbol)))
             except (MarketDataError, ValueError):

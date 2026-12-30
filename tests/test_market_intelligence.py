@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
@@ -26,10 +27,14 @@ class MarketIntelligenceTests(unittest.TestCase):
             "freshness_reason": None,
             "liquidity_status": "available",
             "liquidity": {
-                "spread_bps": 4.5,
+                "spread_bps": 20.0,
                 "mid_price": 100.0,
+                "best_bid": 99.9,
+                "best_ask": 100.1,
                 "bid_depth_quote_1pct": 1500.0,
                 "ask_depth_quote_1pct": 1200.0,
+                "depth_imbalance": 300 / 2700,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
                 "observed_at_source": "local_receipt_time",
             },
         }
@@ -41,10 +46,14 @@ class MarketIntelligenceTests(unittest.TestCase):
 
     def test_radar_data_gates_reject_stale_missing_or_inconsistent_market_data(self):
         valid_liquidity = {
-            "spread_bps": 4.5,
+            "spread_bps": 20.0,
             "mid_price": 100.0,
+            "best_bid": 99.9,
+            "best_ask": 100.1,
             "bid_depth_quote_1pct": 1500.0,
             "ask_depth_quote_1pct": 1200.0,
+            "depth_imbalance": 300 / 2700,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
             "observed_at_source": "local_receipt_time",
         }
         cases = [
@@ -57,8 +66,16 @@ class MarketIntelligenceTests(unittest.TestCase):
                                "liquidity": valid_liquidity}),
             ("invalid_depth", {"freshness_status": "fresh", "liquidity_status": "available",
                                "liquidity": {**valid_liquidity, "ask_depth_quote_1pct": 0}}),
+            ("zero_total_depth", {"freshness_status": "fresh", "liquidity_status": "available",
+                                  "liquidity": {**valid_liquidity, "bid_depth_quote_1pct": 0, "ask_depth_quote_1pct": 0, "depth_imbalance": 0}}),
             ("unverified_timestamp", {"freshness_status": "fresh", "liquidity_status": "available",
                                       "liquidity": {**valid_liquidity, "observed_at_source": "unknown"}}),
+            ("inconsistent_spread", {"freshness_status": "fresh", "liquidity_status": "available",
+                                     "liquidity": {**valid_liquidity, "spread_bps": 4.5}}),
+            ("inconsistent_imbalance", {"freshness_status": "fresh", "liquidity_status": "available",
+                                        "liquidity": {**valid_liquidity, "depth_imbalance": -0.8}}),
+            ("stale_book", {"freshness_status": "fresh", "liquidity_status": "available",
+                            "liquidity": {**valid_liquidity, "observed_at": (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat()}}),
         ]
         for label, snapshot in cases:
             with self.subTest(label=label):
@@ -87,10 +104,19 @@ class MarketIntelligenceTests(unittest.TestCase):
         changes = [1.0, 1.0, 1.0, -1.0, -1.0]
         for index in range(59):
             closes.append(closes[-1] + changes[index % len(changes)])
-        result = analyze_klines("BTCUSDT", "1h", make_candles(closes))
+        candles = make_candles(closes)
+        candles[-1][5] = "20"
+        result = analyze_klines("BTCUSDT", "1h", candles)
         self.assertEqual(result["bias"], "altista")
         self.assertEqual(result["market"], "Binance Spot")
         self.assertEqual(result["source"], "Binance public market-data API")
+        self.assertEqual(result["volume_source_semantics"], "exchange_trade_volume")
+        self.assertEqual(result["quote_volume"], 100.0)
+        self.assertEqual(result["trade_count"], 1)
+        self.assertEqual(result["taker_buy_quote_ratio_pct"], 50.0)
+        self.assertEqual(result["indicators"]["volume_vs_avg20"], 2.0)
+        self.assertEqual(result["calculation_audit"]["volume_reference_values_previous_20"], [10.0] * 20)
+        self.assertEqual(result["price_action"]["breakout_volume_threshold_note"][:4], "1,5x")
         self.assertGreater(result["indicators"]["sma20"], result["indicators"]["sma50"])
         self.assertIn("limitations", result)
         audit = result["calculation_audit"]
@@ -183,6 +209,18 @@ class MarketIntelligenceTests(unittest.TestCase):
                 candles[-1][5] = str(invalid)
                 with self.assertRaises(ValueError):
                     analyze_klines("BTCUSDT", "1h", candles)
+                candles = make_candles([100.0] * 60)
+                candles[-1][7] = str(invalid)
+                with self.assertRaises(ValueError):
+                    analyze_klines("BTCUSDT", "1h", candles)
+                candles = make_candles([100.0] * 60)
+                candles[-1][10] = str(invalid)
+                with self.assertRaises(ValueError):
+                    analyze_klines("BTCUSDT", "1h", candles)
+        candles = make_candles([100.0] * 60)
+        candles[-1][10] = "101"
+        with self.assertRaisesRegex(ValueError, "excede o volume financeiro total"):
+            analyze_klines("BTCUSDT", "1h", candles)
 
 
     def test_rejects_inconsistent_ohlc_ranges(self):
@@ -226,6 +264,8 @@ class MarketIntelligenceTests(unittest.TestCase):
         candles[-1][4] = "100"
         result = analyze_klines("BTCUSDT", "1h", candles)
         self.assertEqual(result["price_action"]["breakout"], "sem_rompimento_confirmado_no_fechamento")
+        self.assertIsNone(result["price_action"]["breakout_volume_expansion_1_5x"])
+        self.assertIsNone(result["price_action"]["breakout_volume_ratio_vs_prior20"])
 
 
 if __name__ == "__main__":
