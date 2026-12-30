@@ -26,10 +26,13 @@ class GlobalNewsTests(unittest.TestCase):
         with patch("central.global_news._fetch_one", side_effect=[
             {"source": "Fed", "status": "available", "items": [{"title": "A"}]},
             {"source": "ECB", "status": "unavailable", "items": [], "error": "offline"},
+            {"source": "BCB", "status": "available", "items": [{"title": "Ata"}]},
         ]):
             result = fetch_global_central_bank_news()
-        self.assertEqual(result["available_sources"], 1)
-        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["available_sources"], 2)
+        self.assertEqual(len(result["items"]), 2)
+        self.assertIn("observed_at", result)
+        self.assertEqual(len(result["sources"]), 3)
 
 
 if __name__ == "__main__":

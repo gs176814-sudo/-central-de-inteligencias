@@ -172,12 +172,21 @@ def official_policy_events() -> list[dict]:
             "America/New_York", FED_URL, tag + "-meeting",
             note="Agenda oficial provisória; datas podem ser revistas.", all_day=True
         ))
-        events.append(_policy_event(
-            "Federal Reserve", "Decisão de política monetária do FOMC (horário previsto)",
-            datetime(2027, month, second, 14, 0), "America/New_York",
-            FED_URL, tag + "-decision",
-            note="O Fed informa divulgação às 14h ET no segundo dia; agenda sujeita a revisão."
-        ))
+        if month == 10:
+            events.append(_policy_event(
+                "Federal Reserve", "Reunião de estratégia de política monetária do FOMC",
+                datetime(2027, month, first, 0, 0), "America/New_York",
+                FED_URL, tag + "-strategy",
+                note="O Fed informa que esta reunião é dedicada à discussão da estratégia; não há decisão de taxa prevista.",
+                all_day=True,
+            ))
+        else:
+            events.append(_policy_event(
+                "Federal Reserve", "Decisão de política monetária do FOMC (horário previsto)",
+                datetime(2027, month, second, 14, 0), "America/New_York",
+                FED_URL, tag + "-decision",
+                note="O Fed informa divulgação às 14h ET no segundo dia; agenda sujeita a revisão."
+            ))
     return events
 
 

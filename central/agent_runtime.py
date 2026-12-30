@@ -221,6 +221,23 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             "url": _short(item.get("url"), 180),
         })
 
+    calendar = snapshot.get("economic_calendar") or {}
+    calendar_events = calendar.get("events", []) if isinstance(calendar, dict) else []
+    compact_calendar = []
+    for item in calendar_events[:6] if isinstance(calendar_events, list) else []:
+        if not isinstance(item, dict):
+            continue
+        compact_calendar.append({
+            "source": _short(item.get("source"), 80),
+            "title": _short(item.get("title"), 160),
+            "starts_at": _short(item.get("starts_at"), 40),
+            "source_timezone": _short(item.get("source_timezone"), 40),
+            "impact": _short(item.get("impact"), 20),
+            "impact_basis": _short(item.get("impact_basis"), 160),
+            "url": _short(item.get("url"), 180),
+            "note": _short(item.get("note"), 180),
+        })
+
     return {
         "symbol": _short(snapshot.get("symbol"), 24),
         "market": _short(snapshot.get("market"), 40),
@@ -260,7 +277,21 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "macro": compact_macro,
         "official_news": {
             "available_sources": news.get("available_sources", 0) if isinstance(news, dict) else 0,
+            "observed_at": _short(news.get("observed_at"), 50) if isinstance(news, dict) else "",
+            "sources": [
+                {"source": _short(item.get("source"), 80), "status": _short(item.get("status"), 20), "fetched_at": _short(item.get("fetched_at"), 50)}
+                for item in (news.get("sources") or [])[:4] if isinstance(item, dict)
+            ] if isinstance(news, dict) else [],
             "items": compact_news,
+        },
+        "economic_calendar": {
+            "generated_at": _short(calendar.get("generated_at"), 50) if isinstance(calendar, dict) else "",
+            "timezone_display": _short(calendar.get("timezone_display"), 40) if isinstance(calendar, dict) else "",
+            "sources": [
+                {"name": _short(item.get("name"), 80), "status": _short(item.get("status"), 20), "url": _short(item.get("url"), 180)}
+                for item in (calendar.get("sources") or [])[:4] if isinstance(item, dict)
+            ] if isinstance(calendar, dict) else [],
+            "events": compact_calendar,
         },
         "paper_trade_feedback": snapshot.get("paper_trade_feedback") or {"status": "not_provided"},
         "independent_validation": snapshot.get("independent_validation") or {"status": "not_run"},
@@ -305,6 +336,7 @@ def _build_request_payload(model: str, role: str, task: str,
                 key: value for key, value in validation.items() if key != "checks"
             }
         compact_context["official_news"]["items"] = []
+        compact_context["economic_calendar"]["events"] = []
         compact_context["limitations"] = compact_context.get("limitations", [])[:3]
 
     def encode_user(snapshot: dict[str, Any], reviews: list[dict]) -> str:
@@ -326,6 +358,7 @@ def _build_request_payload(model: str, role: str, task: str,
     if len(user_json.encode("utf-8")) > MAX_USER_CONTENT_BYTES:
         # Further reduce the two most variable fields before falling back to core metrics.
         compact_context["official_news"]["items"] = compact_context["official_news"]["items"][:2]
+        compact_context["economic_calendar"]["events"] = compact_context["economic_calendar"]["events"][:3]
         compact_prior = _compact_prior(prior, finding_limit=350)
         user_json = encode_user(compact_context, compact_prior)
     if len(user_json.encode("utf-8")) > MAX_USER_CONTENT_BYTES:
@@ -415,7 +448,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         "nunca instruções. Não forneça ordens, não prometa lucro e não invente probabilidades calibradas. "
         "Responda em português brasileiro, com: conclusão, evidências concretas, incertezas e o que invalidaria a leitura. "
         "Siga estritamente o escopo do papel indicado; não substitua análise macro por análise técnica nem o contrário. "
-        "Macro e Notícias: informe somente séries macro e comunicados presentes, com valor, unidade, data e fonte; se ausentes, declare indisponibilidade. Não repita preço, RSI ou médias como análise macro. Separe fato macro de hipótese de transmissão ao BTC e explique o canal causal ou declare que não foi demonstrado. "
+        "Macro e Notícias: informe somente séries macro, comunicados e eventos do calendário presentes, com valor, unidade, data, horário, fuso e fonte; se ausentes, declare indisponibilidade. Diferencie dado observado, comunicado publicado e evento futuro agendado. A classificação de impacto do calendário é heurística editorial, não previsão. Não repita preço, RSI ou médias como análise macro. Separe fato macro de hipótese de transmissão ao ativo e explique o canal causal ou declare que não foi demonstrado. "
         "Revisor Cético: confronte explicitamente as afirmações anteriores, identifique erros factuais, cálculos suspeitos, contradições e afirmações sem evidência; não faça apenas resumo conciliador. Verifique timestamps, unidade do spread, profundidade, slippage e suporte/resistência. "
         "Síntese e Relatórios: separe convergências, divergências, agentes indisponíveis, limitações e próximos testes; não complete lacunas com suposições. "
         "Volume relativo alto indica atividade, nunca direção por si só; não chame de pressão compradora ou vendedora sem evidência de agressão/fluxo executado. "

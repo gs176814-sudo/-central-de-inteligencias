@@ -32,16 +32,29 @@ class MacroIntelligenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_sgs_series(99999)
 
+    @patch("central.macro_intelligence.urlopen")
+    def test_fetches_official_ibc_br_series(self, mocked):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return b'[{"data":"01/10/2026","valor":"150.1"},{"data":"01/11/2026","valor":"151.2"}]'
+        mocked.return_value = Response()
+        result = fetch_sgs_series(24363)
+        self.assertEqual(result[-1]["value"], 151.2)
+
     @patch("central.macro_intelligence.fetch_sgs_series")
     def test_macro_snapshot_keeps_partial_data(self, mocked):
         mocked.side_effect = [
             [{"date":"20/12/2026","value":15.0},{"date":"21/12/2026","value":15.0}],
             MacroDataError("offline"),
+            [{"date":"01/10/2026","value":150.1},{"date":"01/11/2026","value":151.2}],
         ]
         result = fetch_brazil_macro_snapshot()
         self.assertEqual(result["indicators"]["selic_meta"]["status"], "available")
         self.assertEqual(result["indicators"]["usd_brl"]["status"], "unavailable")
         self.assertIn("usd_brl", result["errors"])
+        self.assertEqual(result["indicators"]["ibc_br"]["status"], "available")
 
 
 if __name__ == "__main__":

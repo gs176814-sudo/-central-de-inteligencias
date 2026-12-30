@@ -19,6 +19,7 @@
 
 ## Entregas integradas recentes
 
+- **Macro e Notícias — baseline operacional concluído:** séries oficiais BCB SGS (Meta Selic, USD/BRL e IBC-Br), publicações institucionais BCB/Fed/BCE, calendário Copom/FOMC/BLS, timestamps e limites explícitos; calendário e contexto publicados são encaminhados à análise multiagente. Escopo documentado em `docs/MACRO_NEWS_SCOPE.md`. Não é cobertura mundial de imprensa nem painel quantitativo macro global.
 - **PR #115:** tema claro/escuro e quatro cores de destaque, preferências persistidas no navegador.
 - **PR #116:** página Central de Corretoras, com status/capacidades descritos por plataforma; não cria integração nova.
 - **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
@@ -49,7 +50,6 @@
 5. Melhorar memória compartilhada, projetos, tarefas, aprovações e relatórios como sistema de colaboração — não reduzir o produto a chatbot.
 
 ### P2 — qualidade de inteligência e risco
-1. Inventariar fontes macro/notícias, cobertura, timestamps, atraso e falhas.
 2. Diferenciar volume de candle, tick volume, negócios executados, spread, profundidade e agressão; não afirmar absorção sem dados adequados.
 3. Confrontar estrutura OHLCV (HH/HL, LH/LL, pivôs, rompimentos por fechamento, range, compressão e pavios) com indicadores, explicitando conflitos.
 4. Revisar sizing, taxas, spread, slippage e PnL líquido no ciclo proposta → paper trade → fechamento.

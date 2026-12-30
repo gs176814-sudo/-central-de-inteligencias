@@ -47,7 +47,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; próximo da referência"
 
     macro_evidence = []
-    for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda")):
+    for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda"), ("ibc_br", "IBC-Br")):
         item = macro_indicators.get(key) or {}
         if item.get("status") == "available":
             latest = item.get("latest") or {}
@@ -59,7 +59,10 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     macro_available = sum(item.get("status") == "available" for item in macro_indicators.values())
     news_items = official_news.get("items") or []
     news_sources = official_news.get("available_sources", 0)
-    macro_context_available = bool(macro_available or news_sources)
+    calendar = snapshot.get("economic_calendar") or {}
+    calendar_events = calendar.get("events") or [] if isinstance(calendar, dict) else []
+    calendar_sources = calendar.get("sources") or [] if isinstance(calendar, dict) else []
+    macro_context_available = bool(macro_available or news_sources or calendar_events)
 
     roles = [
         {
@@ -73,16 +76,18 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "status": "parcial" if macro_context_available else "dados insuficientes",
             "finding": (
                 ("Séries oficiais do Banco Central disponíveis. " if macro_available else "Séries do Banco Central indisponíveis. ")
-                + ("Comunicados primários do Fed e BCE consultados; cobertura institucional, não notícias globais completas."
-                   if news_sources else "Feeds oficiais do Fed e BCE indisponíveis nesta consulta.")
+                + ("Publicações primárias do BCB, Fed e BCE consultadas; cobertura institucional delimitada, não imprensa global."
+                   if news_sources else "Feeds oficiais do BCB, Fed e BCE indisponíveis nesta consulta.")
                 if macro_context_available else
                 "Fontes macroeconômicas e feeds oficiais não retornaram dados válidos. Nenhuma conclusão macro deve ser presumida."
             ),
             "evidence": [
                 *macro_evidence,
-                f"Comunicados oficiais recentes: {len(news_items)} item(ns) de {news_sources} fonte(s) disponíveis (Fed/BCE).",
-                "Fontes: Banco Central do Brasil — SGS; Federal Reserve e Banco Central Europeu — RSS oficial.",
+                f"Publicações institucionais recentes: {len(news_items)} item(ns) de {news_sources} feed(s) disponíveis (BCB/Fed/BCE).",
+                f"Calendário macro: {len(calendar_events)} evento(s) no horizonte; {sum(x.get('status') == 'available' for x in calendar_sources if isinstance(x, dict))} fonte(s) de calendário disponíveis.",
+                "Fontes: BCB SGS/Atas do Copom; Federal Reserve; BCE; calendário oficial BLS.",
                 *(macro.get("limitations", []) if macro else ["Contexto macro não consultado."]),
+                *(calendar.get("limitations", []) if isinstance(calendar, dict) else []),
             ],
         },
         {

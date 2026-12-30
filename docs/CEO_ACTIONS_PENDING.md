@@ -14,6 +14,14 @@
 - Render: deploy dep-dcq3k9h42hec73ad2djg live; logs com GET / e GET /health HTTP 200.
 - A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
+## Entregas concluídas — Macro e Notícias
+
+- [x] Séries oficiais BCB SGS: Meta Selic, USD/BRL e IBC-Br, com data da observação, unidade, status e falhas por série.
+- [x] Publicações institucionais RSS/Atom do BCB, Federal Reserve e BCE, com horário de consulta e status individual.
+- [x] Calendário Copom/FOMC/BLS com horário/fuso, fontes e classificação heurística identificada; reunião de estratégia do FOMC em outubro não é tratada como decisão de taxa.
+- [x] Contexto macro, notícias e próximos eventos incorporados ao ciclo de análise multiagente.
+- Escopo e limitações documentados em `docs/MACRO_NEWS_SCOPE.md`; a capacidade deixa de ser pendência de implementação. Manutenção de fontes permanece rotina operacional.
+
 ## Engenharia em andamento
 
 - [x] **PR #122 — seleção explícita de fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. CI PR `52637263281` e pós-merge `52637496215` aprovados. Render deploy `dep-dcq4683rjlhs73f2kmhg` live; `/` e `/health` responderam HTTP 200. PRs #117 e #121 encerradas como branches obsoletas.

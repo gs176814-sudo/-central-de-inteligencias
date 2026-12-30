@@ -18,11 +18,12 @@ class MacroDataError(RuntimeError):
 SERIES = {
     "selic_meta": {"code": 432, "name": "Meta Selic definida pelo Copom", "unit": "% ao ano", "frequency": "diária"},
     "usd_brl": {"code": 1, "name": "Dólar americano — taxa de venda", "unit": "BRL por USD", "frequency": "diária"},
+    "ibc_br": {"code": 24363, "name": "Índice de Atividade Econômica do Banco Central (IBC-Br)", "unit": "índice", "frequency": "mensal"},
 }
 
 
 def fetch_sgs_series(code: int, limit: int = 5) -> list[dict]:
-    if code not in {432, 1} or limit < 2 or limit > 20:
+    if code not in {432, 1, 24363} or limit < 2 or limit > 20:
         raise ValueError("Série ou quantidade inválida.")
     url = f"{BASE_URL}.{code}/dados/ultimos/{limit}?formato=json"
     request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
@@ -96,6 +97,6 @@ def fetch_brazil_macro_snapshot() -> dict:
             "Indicadores oficiais com periodicidade diária; não representam cotação intradiária.",
             "A meta Selic é decisão de política monetária, não previsão de direção de ativos.",
             "A cotação do dólar é referência oficial diária e pode diferir do preço negociado agora.",
-            "Contexto inicial restrito ao Brasil; ainda não inclui Fed, BCE, China ou calendário global.",
+            "Séries quantitativas cobrem o Brasil (Selic, câmbio e IBC-Br); Fed/BCE são acompanhados por comunicados e calendário, não por séries quantitativas nesta versão.",
         ],
     }
