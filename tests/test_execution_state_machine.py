@@ -176,15 +176,15 @@ class ExecutionStateMachineTests(unittest.TestCase):
 
     def test_gateway_same_id_same_payload_is_idempotent(self):
         gateway = SimulatedExecutionGateway()
-        first = gateway.submit(client_order_id="g-3", payload_hash=HASH, quantity="1", dry_run_ready=True)
-        second = gateway.submit(client_order_id="g-3", payload_hash=HASH, quantity="1", dry_run_ready=True)
+        first = gateway.submit(client_order_id="g-3", payload_hash=HASH, quantity="1", dry_run_result=DRY_RUN, kill_switch_active=False)
+        second = gateway.submit(client_order_id="g-3", payload_hash=HASH, quantity="1", dry_run_result=DRY_RUN, kill_switch_active=False)
         self.assertEqual(first, second)
 
     def test_gateway_same_id_different_payload_is_rejected(self):
         gateway = SimulatedExecutionGateway()
-        gateway.submit(client_order_id="g-4", payload_hash=HASH, quantity="1", dry_run_ready=True)
+        gateway.submit(client_order_id="g-4", payload_hash=HASH, quantity="1", dry_run_result=DRY_RUN, kill_switch_active=False)
         with self.assertRaises(StateTransitionError):
-            gateway.submit(client_order_id="g-4", payload_hash="b" * 64, quantity="1", dry_run_ready=True)
+            gateway.submit(client_order_id="g-4", payload_hash="b" * 64, quantity="1", dry_run_result=DRY_RUN, kill_switch_active=False)
 
 
 if __name__ == "__main__":
