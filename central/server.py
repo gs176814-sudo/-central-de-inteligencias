@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, fetch_klines, fetch_order_book, validate_request
+from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, evaluate_radar_data_gates, fetch_klines, fetch_order_book, validate_request
 from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback, summarize_forecast_feedback
@@ -1794,6 +1794,7 @@ def market_analysis(
     limit: int = Query(default=100, ge=60, le=500),
     source: str = Query(default="binance_spot"),
     venue: str | None = Query(default=None),
+    include_liquidity: bool = Query(default=False),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
     """Return a read-only technical snapshot from the explicitly selected market source."""
@@ -1810,6 +1811,32 @@ def market_analysis(
         else:
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
+
+        freshness_reason = _snapshot_freshness_reason(snapshot)
+        snapshot["freshness_status"] = "fresh" if not freshness_reason else "stale"
+        snapshot["freshness_reason"] = freshness_reason
+        try:
+            candle_close = datetime.fromisoformat(
+                str(snapshot.get("last_candle_close_time", "")).replace("Z", "+00:00")
+            )
+            if candle_close.tzinfo is None:
+                candle_close = candle_close.replace(tzinfo=timezone.utc)
+            snapshot["freshness_age_seconds"] = max(
+                0.0, round((datetime.now(timezone.utc) - candle_close.astimezone(timezone.utc)).total_seconds(), 1)
+            )
+        except (TypeError, ValueError):
+            snapshot["freshness_age_seconds"] = None
+
+        if include_liquidity:
+            if source == "binance_spot":
+                try:
+                    liquidity = analyze_order_book(fetch_order_book(symbol, limit=20))
+                    _attach_market_data_consistency(snapshot, liquidity)
+                except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
+                    _attach_market_data_consistency(snapshot, None)
+            else:
+                _attach_market_data_consistency(snapshot, None)
+            snapshot["radar_gate"] = evaluate_radar_data_gates(snapshot)
         return snapshot
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

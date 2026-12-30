@@ -38,6 +38,64 @@ def validate_request(symbol: str, interval: str, limit: int) -> tuple[str, str, 
     return symbol, interval, limit
 
 
+def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Approve radar candidates only when candle freshness and Spot book data are verifiable."""
+    reasons: list[str] = []
+    if snapshot.get("freshness_status") != "fresh":
+        freshness_reason = str(snapshot.get("freshness_reason") or "motivo de frescor indisponível")
+        reasons.append(f"Candles não frescos: {freshness_reason}.")
+
+    liquidity_status = str(snapshot.get("liquidity_status") or "unavailable")
+    liquidity = snapshot.get("liquidity")
+    if liquidity_status != "available":
+        if liquidity_status == "available_with_reference_gap":
+            warnings = snapshot.get("reference_consistency_warnings") or []
+            detail = "; ".join(str(item) for item in warnings[:3])
+            reasons.append("Livro e candle não passaram na consistência de referência." + (f" {detail}" if detail else ""))
+        else:
+            reasons.append("Livro público indisponível ou inconsistente.")
+
+    if not isinstance(liquidity, dict):
+        reasons.append("Métricas de spread/profundidade ausentes.")
+    else:
+        numeric_fields = {
+            "spread_bps": "spread",
+            "mid_price": "preço médio",
+            "bid_depth_quote_1pct": "profundidade compradora",
+            "ask_depth_quote_1pct": "profundidade vendedora",
+        }
+        parsed: dict[str, float] = {}
+        for field, label in numeric_fields.items():
+            try:
+                value = float(liquidity.get(field))
+            except (TypeError, ValueError):
+                value = math.nan
+            if not math.isfinite(value):
+                reasons.append(f"{label.capitalize()} ausente ou não finito.")
+            else:
+                parsed[field] = value
+        if "spread_bps" in parsed and not 0 <= parsed["spread_bps"] <= 1000:
+            reasons.append("Spread fora do intervalo válido para a triagem.")
+        if "mid_price" in parsed and parsed["mid_price"] <= 0:
+            reasons.append("Preço médio do livro inválido.")
+        for field, label in (("bid_depth_quote_1pct", "compradora"), ("ask_depth_quote_1pct", "vendedora")):
+            if field in parsed and parsed[field] <= 0:
+                reasons.append(f"Profundidade {label} insuficiente ou inválida.")
+        if liquidity.get("observed_at_source") != "local_receipt_time":
+            reasons.append("Origem do timestamp do livro não é verificável.")
+
+    return {
+        "status": "approved" if not reasons else "rejected",
+        "reasons": reasons,
+        "checks": {
+            "freshness": snapshot.get("freshness_status") == "fresh",
+            "liquidity_status": liquidity_status,
+            "book_timestamp_verified": isinstance(liquidity, dict)
+            and liquidity.get("observed_at_source") == "local_receipt_time",
+        },
+    }
+
+
 def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[list]:
     symbol, interval, limit = validate_request(symbol, interval, limit)
     # Request one extra row so removing the still-forming candle does not

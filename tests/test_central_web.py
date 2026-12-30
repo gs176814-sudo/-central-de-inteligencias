@@ -6,6 +6,19 @@ class WebMvpTests(unittest.TestCase):
         self.path = Path(__file__).resolve().parents[1] / "central" / "web" / "index.html"
         self.html = self.path.read_text(encoding="utf-8")
 
+    def test_guided_radar_requires_freshness_and_liquidity_gates_and_reports_rejections(self):
+        for fragment in (
+            "include_liquidity:'true'",
+            "gate.status!=='approved'",
+            "Ativos excluídos pelos gates de dados",
+            "freshness_age_seconds",
+            "bid_depth_quote_1pct",
+            "ask_depth_quote_1pct",
+            "GATES APROVADOS",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.html)
+
     def test_dashboard_is_standalone_and_portuguese(self):
         self.assertIn('<html lang="pt-BR">', self.html)
         self.assertIn("<title>Central de Inteligências</title>", self.html)

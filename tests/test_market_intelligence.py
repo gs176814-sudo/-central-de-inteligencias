@@ -4,7 +4,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 
-from central.market_intelligence import analyze_klines, fetch_klines, validate_request, MarketDataError
+from central.market_intelligence import analyze_klines, evaluate_radar_data_gates, fetch_klines, validate_request, MarketDataError
 
 
 def make_candles(closes):
@@ -20,6 +20,53 @@ def make_candles(closes):
 
 
 class MarketIntelligenceTests(unittest.TestCase):
+    def test_radar_data_gates_approve_fresh_snapshot_with_verified_spot_book(self):
+        snapshot = {
+            "freshness_status": "fresh",
+            "freshness_reason": None,
+            "liquidity_status": "available",
+            "liquidity": {
+                "spread_bps": 4.5,
+                "mid_price": 100.0,
+                "bid_depth_quote_1pct": 1500.0,
+                "ask_depth_quote_1pct": 1200.0,
+                "observed_at_source": "local_receipt_time",
+            },
+        }
+        result = evaluate_radar_data_gates(snapshot)
+        self.assertEqual(result["status"], "approved")
+        self.assertEqual(result["reasons"], [])
+        self.assertTrue(result["checks"]["freshness"])
+        self.assertTrue(result["checks"]["book_timestamp_verified"])
+
+    def test_radar_data_gates_reject_stale_missing_or_inconsistent_market_data(self):
+        valid_liquidity = {
+            "spread_bps": 4.5,
+            "mid_price": 100.0,
+            "bid_depth_quote_1pct": 1500.0,
+            "ask_depth_quote_1pct": 1200.0,
+            "observed_at_source": "local_receipt_time",
+        }
+        cases = [
+            ("stale", {"freshness_status": "stale", "freshness_reason": "stale_candle",
+                       "liquidity_status": "available", "liquidity": valid_liquidity}),
+            ("missing_book", {"freshness_status": "fresh", "liquidity_status": "unavailable",
+                              "liquidity": None}),
+            ("reference_gap", {"freshness_status": "fresh", "liquidity_status": "available_with_reference_gap",
+                               "reference_consistency_warnings": ["desvio de referência"],
+                               "liquidity": valid_liquidity}),
+            ("invalid_depth", {"freshness_status": "fresh", "liquidity_status": "available",
+                               "liquidity": {**valid_liquidity, "ask_depth_quote_1pct": 0}}),
+            ("unverified_timestamp", {"freshness_status": "fresh", "liquidity_status": "available",
+                                      "liquidity": {**valid_liquidity, "observed_at_source": "unknown"}}),
+        ]
+        for label, snapshot in cases:
+            with self.subTest(label=label):
+                result = evaluate_radar_data_gates(snapshot)
+                self.assertEqual(result["status"], "rejected")
+                self.assertTrue(result["reasons"])
+
+
     def test_validate_request_normalizes_symbol(self):
         self.assertEqual(validate_request(" btcusdt ", "1h", 100),
                          ("BTCUSDT", "1h", 100))
