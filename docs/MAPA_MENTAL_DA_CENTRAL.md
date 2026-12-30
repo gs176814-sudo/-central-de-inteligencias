@@ -7,7 +7,7 @@
 > - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
 > - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
 > - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
-> - **Espelho público de consulta:** `docs/MAPA_MENTAL_DA_CENTRAL.md` no repositório público `gs176814-sudo/-central-de-inteligencias`; commit de publicação `0e4d543b03cb99f009341f3ff303a7fdff10709d`. A fonte canônica continua neste repositório privado.
+> - **Espelho público de consulta:** `docs/MAPA_MENTAL_DA_CENTRAL.md` no repositório público `gs176814-sudo/-central-de-inteligencias`; a fonte canônica continua privada e o espelho é sincronizado após cada mudança relevante.
 > - **Regra de sincronização:** após cada mudança relevante neste mapa, atualizar também o espelho público e verificar o link publicado.
 
 ---
