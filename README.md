@@ -58,6 +58,7 @@ Funcionalidades já implementadas no código:
 - PR #142: resumo de desempenho de previsões com gate de amostra.
 - PR #143: verificação on-demand e somente leitura dos feeds públicos Spot/Futures/Options; Margin não verificado sem credencial; MT5/CSV mostram somente histórico de uso.
 - PR #144: timestamps de frescor Spot/Futures/Options; Spot stale quando última vela 1h está mais de 2h atrasada.
+- PR #145: fechamento manual do paper trade consulta spread atual do livro Spot e registra proveniência; fallback explícito para spread de entrada se indisponível.
 - PR #140 foi encerrada sem merge e substituída pela PR #141.
 
 **Última publicação Render:** deploy `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
