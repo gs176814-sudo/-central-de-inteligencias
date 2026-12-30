@@ -231,7 +231,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
   <div id="agentRuntimeSummary" class="notice" aria-live="polite">Aguardando consulta ao histórico autenticado.</div>
   <div id="agentRuntimeCards" class="agent-runtime-grid"><div class="empty">Nenhuma execução carregada.</div></div>
  </div>
- <div id="aiAgentsPanel" class="panel"><h3>Equipe hierárquica de IA • 3 + 3 + Gerente-Geral</h3><p class="muted small">Os seis especialistas trabalham em dois grupos. Todas as análises passam obrigatoriamente pelo Gerente-Geral (Orquestrador), que verifica divergências e produz a única entrega executiva ao CEO. Somente leitura; sem ferramentas de corretora ou ordens.</p><div class="item"><strong>Grupo 1 • Inteligência de mercado</strong><p>Macro e Notícias • Analista Técnico • Volume e Liquidez</p></div><div class="item"><strong>Grupo 2 • Validação e controle</strong><p>Gestão de Risco • Revisor Cético • Síntese e Relatórios</p></div><div class="item"><strong>Gerência-Geral • Orquestrador</strong><p>Recebe os seis pareceres, audita conflitos e entrega um relatório consolidado ao CEO.</p></div><div class="row"><button type="button" id="checkAiAgents">Testar conexão Groq</button><button type="button" class="primary" id="runAiAgents">Executar os dois grupos e o gerente</button></div><div id="aiAgentsStatus" class="notice" style="margin-top:12px">Aguardando verificação.</div><div id="aiManagerReport" class="item hidden" aria-live="polite"></div><div id="aiAgentsResult" class="list"></div></div>
+ <div id="aiAgentsPanel" class="panel"><h3>Equipe hierárquica de IA • 3 + 3 + Gerente-Geral</h3><p class="muted small">Os seis especialistas trabalham em dois grupos. Todas as análises passam obrigatoriamente pelo Gerente-Geral (Orquestrador), que verifica divergências e produz a única entrega executiva ao CEO. Somente leitura; sem ferramentas de corretora ou ordens.</p><div class="item"><strong>Grupo 1 • Inteligência de mercado</strong><p>Macro e Notícias • Analista Técnico • Volume e Liquidez</p></div><div class="item"><strong>Grupo 2 • Validação e controle</strong><p>Gestão de Risco • Revisor Cético • Síntese e Relatórios</p></div><div class="item"><strong>Gerência-Geral • Orquestrador</strong><p>Recebe os seis pareceres, audita conflitos e entrega um relatório consolidado ao CEO.</p></div><div class="row"><button type="button" id="checkAiAgents">Testar conexão dos provedores</button><button type="button" class="primary" id="runAiAgents">Executar os dois grupos e o gerente</button></div><div id="aiAgentsStatus" class="notice" style="margin-top:12px">Aguardando verificação.</div><div id="aiManagerReport" class="item hidden" aria-live="polite"></div><div id="aiAgentsResult" class="list"></div></div>
 
 </section>
 <section id="tasks" class="page"><div class="heading"><div><h2>Gestão de tarefas</h2><p>Registre objetivos, distribua manualmente e consolide as respostas.</p></div><button class="primary" data-open="taskModal">+ Nova tarefa</button></div><div id="taskList" class="list"></div></section>
@@ -354,15 +354,24 @@ function save(){
 function log(message){state.activity.unshift({id:uid(),message,at:new Date().toISOString()});state.activity=state.activity.slice(0,40)}
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const BUILTIN_AI_AGENT_IDS=new Set(['orchestrator','macro','technical','volume','risk','skeptic','synthesis']);
+function agentProviderLabel(){
+ const c=window.centralAiConnection||{};
+ const names=(c.providers||[]).map(p=>p.name).filter(Boolean);
+ if(c.provider&&c.provider!=='Nenhum provedor')return c.provider;
+ if(names.length===1)return names[0];
+ if(names.length>1)return 'Múltiplos provedores';
+ return 'Provedor de IA';
+}
 function agentConnectionLabel(a){
  if(!BUILTIN_AI_AGENT_IDS.has(a.id))return a.status||'Não conectado';
  const c=window.centralAiConnection||{};
- if(c.status==='connected')return 'Groq conectada • API compartilhada';
- if(c.status==='unavailable')return 'Groq configurada • conexão indisponível';
- if(c.status==='configured')return 'Groq configurada • conexão não testada';
- return 'Integração Groq • ainda não verificada';
+ const provider=agentProviderLabel();
+ if(c.status==='connected')return 'Conexão validada • '+provider;
+ if(c.status==='unavailable')return provider+' configurado • conexão indisponível';
+ if(c.status==='configured')return provider+' configurado • conexão não testada';
+ return 'Integração de IA • ainda não verificada';
 }
-function agentModeLabel(a){return BUILTIN_AI_AGENT_IDS.has(a.id)?'API compartilhada (Groq)':(a.mode==='manual'?'manual/assistido':'API não configurada');}
+function agentModeLabel(a){return BUILTIN_AI_AGENT_IDS.has(a.id)?'API compartilhada ('+agentProviderLabel()+')':(a.mode==='manual'?'manual/assistido':'API não configurada');}
 
 function date(v){try{return new Date(v).toLocaleString('pt-BR')}catch{return ''}}
 function empty(t){return '<div class="empty">'+safe(t)+'</div>'}
