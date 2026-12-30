@@ -1107,16 +1107,19 @@ class CentralStore:
             )
         return {**data, "id": record_id, "created_at": now, "updated_at": now}
 
-    def list_market_forecasts(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    def list_market_forecasts(
+        self, limit: int = 100, offset: int = 0, oldest_first: bool = False
+    ) -> list[dict[str, Any]]:
         if not 1 <= limit <= 1000:
             raise ValueError("O limite de previsões deve ficar entre 1 e 1000.")
         if not 0 <= offset <= 1000000:
             raise ValueError("O deslocamento do histórico é inválido.")
+        direction = "ASC" if oldest_first else "DESC"
         self.initialize()
         with self.session() as db:
             rows = db.execute(
                 "SELECT id, data, created_at, updated_at FROM market_forecasts "
-                "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (limit, offset)
+                f"ORDER BY created_at {direction}, id {direction} LIMIT ? OFFSET ?", (limit, offset)
             ).fetchall()
         return [{**json.loads(row["data"]), "id": row["id"],
                  "created_at": row["created_at"], "updated_at": row["updated_at"]}
@@ -2658,13 +2661,16 @@ def list_market_forecasts(
 @app.post("/api/market/forecasts/evaluate")
 def evaluate_market_forecasts(
     limit: int = Query(default=3, ge=1, le=3),
+    offset: int = Query(default=0, ge=0, le=1000000),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Evaluate matured forecast horizons against the source recorded with each forecast."""
+    """Evaluate matured forecast horizons with a rotating oldest-first scan cursor."""
     store = configured_store()
-    # Scan a bounded journal window, then prioritize records with matured horizons.
-    # This prevents the newest, still-immature forecasts from starving older records.
-    items = store.list_market_forecasts(500)
+    # Scan an overlapping bounded window in oldest-first order. Advancing by the
+    # small update batch lets every stored record enter the scan, even beyond 500.
+    scan_limit = 500
+    items = store.list_market_forecasts(scan_limit, offset, oldest_first=True)
+    total_count = store.count_market_forecasts()
     updated_count = 0
     checked_count = 0
     errors = []
@@ -2724,15 +2730,20 @@ def evaluate_market_forecasts(
                 "symbol": str(item.get("symbol", ""))[:20],
                 "detail": str(exc)[:200],
             })
-    remaining = sum(
-        item.get("evaluation_status") == "pending" for item in store.list_market_forecasts(500)
-    )
+    remaining = sum(item.get("evaluation_status") == "pending" for item in items)
+    next_offset = offset + limit
+    if next_offset >= total_count:
+        next_offset = 0
     return {
         "checked": checked_count,
         "updated": updated_count,
         "pending": remaining,
+        "scanned": len(items),
+        "scan_offset": offset,
+        "next_offset": next_offset,
+        "scan_total": total_count,
         "errors": errors,
-        "source": "Source-specific closed candles (Binance Spot or MetaTrader 5)",
+        "source": "Source-specific closed candles (Binance Spot, MetaTrader 5 or manual CSV)",
         "execution": "disabled",
     }
 
