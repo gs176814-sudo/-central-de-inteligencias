@@ -19,6 +19,13 @@ SUPPORTED_INTERVALS = frozenset({
     "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h",
     "8h", "12h", "1d", "3d", "1w", "1M",
 })
+FIXED_INTERVAL_MILLISECONDS = {
+    "1m": 60_000, "3m": 180_000, "5m": 300_000, "15m": 900_000,
+    "30m": 1_800_000, "1h": 3_600_000, "2h": 7_200_000,
+    "4h": 14_400_000, "6h": 21_600_000, "8h": 28_800_000,
+    "12h": 43_200_000, "1d": 86_400_000, "3d": 259_200_000,
+    "1w": 604_800_000,
+}
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
 BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
@@ -248,6 +255,26 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         raise ValueError("Candles devem estar em ordem cronológica estrita.")
     if any(close_time <= open_time for open_time, close_time in zip(open_times, close_times)):
         raise ValueError("Candles contêm horários de abertura/fechamento inválidos.")
+    if any(close_times[i] >= open_times[i + 1] for i in range(len(open_times) - 1)):
+        raise ValueError("Janelas de candles sobrepostas ou horários de fechamento inconsistentes.")
+    if any(close_times[i] >= close_times[i + 1] for i in range(len(close_times) - 1)):
+        raise ValueError("Horários de fechamento dos candles não são crescentes.")
+
+    expected_interval_ms = FIXED_INTERVAL_MILLISECONDS.get(interval)
+    candle_gaps = []
+    if expected_interval_ms:
+        for index in range(1, len(open_times)):
+            actual_delta = open_times[index] - open_times[index - 1]
+            if actual_delta > expected_interval_ms:
+                candle_gaps.append({
+                    "after_candle_index": index - 1,
+                    "missing_interval_estimate": max(0, actual_delta // expected_interval_ms - 1),
+                    "gap_milliseconds": actual_delta - expected_interval_ms,
+                })
+    continuity_status = (
+        "not_assessed_calendar_interval" if interval == "1M"
+        else "gaps_detected" if candle_gaps else "continuous"
+    )
 
     price = closes[-1]
     sma20 = _sma(closes, 20)
@@ -377,6 +404,9 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "ohlc_validation": "passed",
             "chronological_order": "strictly_increasing",
             "timestamp_validation": "passed",
+            "continuity_status": continuity_status,
+            "gap_count": len(candle_gaps),
+            "gaps": candle_gaps[:20],
             "indicator_methods": {
                 "sma20_sma50": "Média aritmética dos fechamentos dos respectivos períodos.",
                 "rsi14": "Suavização de Wilder com seed de média simples dos primeiros 14 retornos.",
@@ -385,7 +415,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             },
             "limitations": [
                 "A validação OHLC não comprova integridade independente da fonte.",
-                "A análise usa candles fornecidos pela fonte selecionada e não valida ausência de lacunas de sessão.",
+                "Lacunas temporais são reportadas, mas podem refletir sessões/pausas do mercado e exigem interpretação conforme o instrumento.",
             ],
         },
         "levels": {
