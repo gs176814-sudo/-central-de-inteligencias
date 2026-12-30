@@ -1,8 +1,11 @@
 name: Python tests
 
 on:
+  # Pull requests are the normal validation gate. Main push is retained for
+  # direct commits; squash-merge pushes are skipped because the PR merge ref
+  # has already run the same validation.
   push:
-    branches: ["main", "central-inteligencias-mvp", "fase-2-backend-persistencia", "fase-3-painel-banco-persistente", "fase-4-neon-postgres-render"]
+    branches: ["main"]
     paths:
       - "**.py"
       - "central/**"
@@ -33,10 +36,13 @@ on:
 
 jobs:
   unit-tests:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '(#')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -47,5 +53,27 @@ jobs:
             .github/workflows/central-tests.yml
       - name: Install Central and legacy test dependencies
         run: python -m pip install --prefer-binary --disable-pip-version-check -r requirements.txt -r requirements-central.txt "httpx>=0.27.0"
-      - name: Run complete unit-test suite
-        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Select impacted test modules
+        id: test-selection
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "FULL" > /tmp/test-selection.txt
+          else
+            python ci_test_selection.py --base "$BASE_SHA" --head "$HEAD_SHA" > /tmp/test-selection.txt
+          fi
+          echo "Selected test scope:"
+          cat /tmp/test-selection.txt
+      - name: Run selected tests
+        run: |
+          if grep -qx "FULL" /tmp/test-selection.txt; then
+            python -m unittest discover -s tests -p "test_*.py" -v
+          else
+            while IFS= read -r test_file; do
+              [ -z "$test_file" ] && continue
+              python -m unittest discover -s tests -p "$test_file" -v
+            done < /tmp/test-selection.txt
+          fi
