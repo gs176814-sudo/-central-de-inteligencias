@@ -9,9 +9,9 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 
 **PR #143:** status on-demand de conectores integrado e publicado; verifica Binance Spot/Futures/Options por chamadas públicas pontuais, deixa Margin não verificado sem credencial e mostra MT5/IQ Option/Quotex apenas como última previsão no diário, nunca como conexão ativa. CI `52662706521` aprovado (397 testes). Publicada no Render no deploy `dep-dcq6o4p42hec73amvqm0`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200.
 
-**PR #144:** integrada; CI `52663297732` aprovado (398 testes). Status Spot agora inclui timestamp da última vela e stale acima de duas horas; Futures exibe timestamps de mark/open interest; Options exibe timestamp do índice subjacente. Deploy Render pendente.
+**PR #144:** integrada e publicada; CI `52663297732` aprovado (398 testes). Status Spot inclui timestamp da última vela e stale acima de duas horas; Futures exibe timestamps de mark/open interest; Options exibe timestamp do índice subjacente. Publicada no Render no deploy `dep-dcq6qbd9el5s7381sd80`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200.
 
-**Última publicação:** Render deploy `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
+**Última publicação:** Render deploy `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
 
 **Atualizações integradas desde a última revisão:**
 - PR #137: síntese estruturada dos sete papéis e propagação explícita da fonte selecionada ao painel multiagente.
