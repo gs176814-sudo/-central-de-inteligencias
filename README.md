@@ -40,7 +40,7 @@ Funcionalidades já implementadas no código:
 - Feeds e painéis de contexto de MT5, CSV, Futures, Options e Margin não equivalem a integrações operacionais completas. MT5 depende de ativação local; IQ Option/Quotex dependem de CSV. Margem, futuros e opções não possuem paper trading específico validado. A seleção explícita de fonte foi integrada na PR #122.
 - Não existe execução de ordens financeiras.
 
-Entregas recentes integradas: PR #115 (tema e acento), #116 (Central de Corretoras), #118 (painel dos sete papéis), #120 (atalhos CSV) e #122 (seleção explícita de fonte). CI PR #122 e pós-merge aprovados. Deploy Render dep-dcq4683rjlhs73f2kmhg live; logs confirmaram / e /health HTTP 200. Isso não substitui validação visual/E2E pelo CEO, que continua adiada. Consulte [roadmap atual](ROADMAP.md), [matriz de integrações](docs/PLATFORM_INTEGRATION_MATRIX.md) e [pendências](docs/CEO_ACTIONS_PENDING.md).
+Entregas recentes integradas: PR #115 (tema e acento), #116 (Central de Corretoras), #118 (painel dos sete papéis), #120 (atalhos CSV), #122 (seleção explícita de fonte), #127 (Macro & Notícias), #128 (provedor efetivo no painel), #130 (integridade do livro de ofertas) e #131 (gate de recompensa líquida no sizing). PR #131 passou no CI run `52653540965` e foi integrada por squash no commit `11340c9bf4a41ba1c665a1ba76f74b1d680072c2`. Publicação Render está sendo atualizada no deploy `dep-dcq5r53rjlhs73f83e0g`; validação funcional visual/E2E pelo CEO continua adiada. Consulte [roadmap atual](ROADMAP.md), [matriz de integrações](docs/PLATFORM_INTEGRATION_MATRIX.md) e [pendências](docs/CEO_ACTIONS_PENDING.md).
 
 ## Arquitetura de segurança e decisão
 
