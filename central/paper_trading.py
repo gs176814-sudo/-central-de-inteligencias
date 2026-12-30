@@ -193,6 +193,9 @@ def close_paper_trade(
     trade: dict[str, Any], exit_price: float,
     exit_source: str | None = None, exit_observed_at: str | None = None,
     exit_reason: str | None = None, trigger_candle: dict[str, Any] | None = None,
+    exit_spread_bps: float | None = None,
+    exit_spread_source: str | None = None,
+    exit_spread_observed_at: str | None = None,
 ) -> dict[str, Any]:
     if trade.get("kind") != "paper_trade" or trade.get("status") != "open":
         raise ValueError("Operação simulada inexistente ou já encerrada.")
@@ -202,14 +205,18 @@ def close_paper_trade(
         quantity = _positive_number(trade["quantity"], "Quantidade")
         fee_bps = float(trade["fee_bps"])
         slippage_bps = float(trade.get("slippage_bps", 0))
-        spread_bps = float(trade.get("spread_bps", 0))
+        entry_spread_bps = float(trade.get("spread_bps", 0))
+        exit_spread = entry_spread_bps if exit_spread_bps is None else float(exit_spread_bps)
     except (TypeError, ValueError, KeyError) as exc:
         raise ValueError("Dados da operação inválidos.") from exc
-    if not all(isfinite(x) for x in (fee_bps, slippage_bps, spread_bps)):
+    if not all(isfinite(x) for x in (fee_bps, slippage_bps, entry_spread_bps, exit_spread)):
         raise ValueError("Custos devem ser finitos.")
-    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100 or not 0 <= spread_bps <= 1000:
+    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100 or not 0 <= entry_spread_bps <= 1000 or not 0 <= exit_spread <= 1000:
         raise ValueError("Custos armazenados fora dos limites permitidos.")
-    exit_effective = reference * (1 - slippage_bps / 10000 - spread_bps / 20000)
+    exit_spread_label = (exit_spread_source or "").strip() or (
+        "entry_spread_fallback" if exit_spread_bps is None else "explicit_exit_spread"
+    )
+    exit_effective = reference * (1 - slippage_bps / 10000 - exit_spread / 20000)
     gross = (exit_effective - entry) * quantity
     exit_fee = exit_effective * quantity * fee_bps / 10000
     entry_fee = entry * quantity * fee_bps / 10000
@@ -220,6 +227,13 @@ def close_paper_trade(
         "status": "closed", "exit_reference_price": reference,
         "exit_price": exit_effective, "exit_source": (exit_source or "").strip() or None,
         "exit_observed_at": _timestamp(exit_observed_at, "Horário de saída") if exit_observed_at else None,
+        "entry_spread_bps": round(entry_spread_bps, 6),
+        "exit_spread_bps": round(exit_spread, 6),
+        "exit_spread_source": exit_spread_label,
+        "exit_spread_observed_at": (
+            _timestamp(exit_spread_observed_at, "Horário da cotação de spread")
+            if exit_spread_observed_at else None
+        ),
         "gross_pnl": round(gross, 8), "exit_fee": round(exit_fee, 8),
         "exit_reason": exit_reason, "trigger_candle": trigger_candle,
         "net_pnl": round(net, 8),
