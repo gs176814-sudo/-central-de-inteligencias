@@ -77,3 +77,26 @@ jobs:
               python -m unittest discover -s tests -p "$test_file" -v
             done < /tmp/test-selection.txt
           fi
+
+  web-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser test runner
+        run: python -m pip install --disable-pip-version-check "playwright==1.55.0"
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run responsive visual and end-to-end checks
+        run: python -m unittest discover -s tests/e2e -p "test_*.py" -v
+      - name: Upload desktop and mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: central-web-visual-checks
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

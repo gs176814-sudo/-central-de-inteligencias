@@ -333,5 +333,20 @@ class WebMvpTests(unittest.TestCase):
         self.assertNotIn("importação CSV em etapa posterior", self.html)
 
 
+
+    def test_accessibility_has_skip_link_focus_styles_and_labeled_controls(self):
+        self.assertIn('href="#main-content"', self.html)
+        self.assertIn('<main id="main-content" tabindex="-1">', self.html)
+        self.assertIn("prefers-reduced-motion:reduce", self.html)
+        self.assertIn(":focus-visible", self.html)
+        self.assertIn('aria-label="Arquivo JSON para importar dados da Central"', self.html)
+        self.assertIn('aria-label="Mensagem para o Gerente-Geral"', self.html)
+
+    def test_responsive_rules_cover_market_cards_and_mobile_navigation(self):
+        self.assertIn("@media(max-width:560px)", self.html)
+        self.assertIn(".market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}", self.html)
+        self.assertIn("scroll-snap-type:x proximity", self.html)
+        self.assertIn("min-width:0", self.html)
+
 if __name__ == "__main__":
     unittest.main()
