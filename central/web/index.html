@@ -250,7 +250,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 </section>
 <section id="intelligence" class="page">
  <div class="heading"><div><h2>Equipe de inteligência artificial</h2><p>Orquestração, provedores, estado e validação dos seis especialistas e Gerente-Geral.</p></div></div>
-
+ <nav class="market-subnav" aria-label="Seções da equipe de IA"><a href="#agentRuntimePanel">Últimas execuções</a><a href="#aiAgentsPanel">Orquestração e provedores</a><button type="button" data-page="agents">Cadastro de agentes</button><button type="button" data-page="tasks">Tarefas</button><button type="button" data-page="projects">Projetos</button></nav>
  <div id="agentRuntimePanel" class="panel">
   <div class="item-head"><div><h3>Estado operacional dos sete papéis</h3><p class="muted small">Mostra a última execução persistida no diário. Não é monitoramento em tempo real nem disponibilidade presumida dos provedores.</p></div><button type="button" id="refreshAgentRuntime">Atualizar histórico</button></div>
   <div id="agentRuntimeSummary" class="notice" aria-live="polite">Aguardando consulta ao histórico autenticado.</div>
