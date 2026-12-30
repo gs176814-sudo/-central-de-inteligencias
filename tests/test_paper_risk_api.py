@@ -20,6 +20,12 @@ class PaperRiskApiTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PaperRiskSizingInput(**payload)
 
+    def test_spread_assumption_is_required(self):
+        payload = self.valid_payload()
+        del payload["spread_bps"]
+        with self.assertRaises(ValidationError):
+            PaperRiskSizingInput(**payload)
+
     def test_calculates_without_creating_a_trade_or_order(self):
         result = calculate_paper_risk_size(
             PaperRiskSizingInput(**self.valid_payload()), "test-ceo-session"
