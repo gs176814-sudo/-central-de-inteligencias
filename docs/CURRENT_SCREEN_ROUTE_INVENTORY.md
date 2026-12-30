@@ -32,6 +32,7 @@ As páginas têm IDs HTML correspondentes às chaves de navegação. A interface
 - **Mercado:** navegação horizontal por âncoras para Spot, Futures, Options, Margin, MT5, CSV, backtest, calendário e notícias.
 - **Operações:** âncoras para propostas, paper trading/risco e auditoria; atalho para a página de aprovações internas.
 - **Equipe de IA:** âncoras para últimas execuções e orquestração/provedores; atalhos para cadastro de agentes, tarefas e projetos.
+- **Plataformas:** âncoras para os oito cartões do catálogo: Binance Spot, USD-M Futures, Options, Cross Margin, MT5, IQ Option, Quotex e outras.
 
 Os atalhos usam o handler compartilhado `data-page`; os links de seção apontam para IDs existentes. PRs #154–#157 não alteram APIs nem regras de negócio.
 
