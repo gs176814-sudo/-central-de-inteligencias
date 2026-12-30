@@ -53,6 +53,12 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
         self.assertIn("central-session-expired", self.html)
 
+    def test_walk_forward_ui_calls_oos_endpoint_and_shows_folds(self):
+        self.assertIn('id="runWalkForward"', self.html)
+        self.assertIn("/api/market/backtest/walk-forward", self.html)
+        self.assertIn("data.out_of_sample_compounded_return_pct", self.html)
+        self.assertIn("data.folds_count", self.html)
+
     def test_backtest_requires_and_passes_explicit_spread(self):
         self.assertIn('id="btSpread"', self.html)
         self.assertIn("spread_bps:Number($('#btSpread').value)", self.html)
