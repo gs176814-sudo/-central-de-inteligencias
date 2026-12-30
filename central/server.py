@@ -1952,8 +1952,25 @@ def close_paper_trade_endpoint(
     if trade is None:
         raise HTTPException(status_code=404, detail="Operação simulada não encontrada.")
     try:
+        exit_spread_bps = None
+        exit_spread_source = "entry_spread_fallback"
+        exit_spread_observed_at = None
+        try:
+            order_book = analyze_order_book(fetch_order_book(trade["symbol"], limit=5))
+            candidate_spread_bps = float(order_book["spread_bps"])
+            if not math.isfinite(candidate_spread_bps) or not 0 <= candidate_spread_bps <= 1000:
+                raise ValueError("Spread de saída fora dos limites.")
+            exit_spread_bps = candidate_spread_bps
+            exit_spread_source = "Binance Spot public order book at manual close"
+            exit_spread_observed_at = order_book.get("observed_at")
+        except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
+            # A manual paper close remains possible; provenance records the entry-spread fallback.
+            pass
         updated = close_paper_trade(
-            trade, payload.exit_price, payload.exit_source, payload.exit_observed_at
+            trade, payload.exit_price, payload.exit_source, payload.exit_observed_at,
+            exit_spread_bps=exit_spread_bps,
+            exit_spread_source=exit_spread_source,
+            exit_spread_observed_at=exit_spread_observed_at,
         )
         result = store.update_paper_trade_if_unchanged(trade_id, trade, updated)
         if result is None:

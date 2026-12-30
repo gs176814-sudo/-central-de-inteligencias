@@ -606,14 +606,15 @@ class CentralApiTests(unittest.TestCase):
         self.assertEqual(trade["source"], "Binance Spot")
         self.assertGreater(trade["risk_amount"], 0)
 
-        closed = self.client.post(
-            f"/api/paper/trades/{trade['id']}/close",
-            json={
-                "exit_price": 105, "exit_source": "Binance Spot",
-                "exit_observed_at": "2026-12-27T13:00:00Z",
-            },
-            headers=headers,
-        )
+        with patch("central.server.fetch_order_book", side_effect=ValueError("book unavailable")):
+            closed = self.client.post(
+                f"/api/paper/trades/{trade['id']}/close",
+                json={
+                    "exit_price": 105, "exit_source": "Binance Spot",
+                    "exit_observed_at": "2026-12-27T13:00:00Z",
+                },
+                headers=headers,
+            )
         self.assertEqual(closed.status_code, 200)
         self.assertEqual(closed.json()["status"], "closed")
         self.assertIsNotNone(closed.json()["r_multiple"])
@@ -635,14 +636,15 @@ class CentralApiTests(unittest.TestCase):
         store = configured_store()
         with patch("central.server.configured_store", return_value=store):
             with patch.object(store, "update_paper_trade_if_unchanged", return_value=None):
-                response = self.client.post(
-                    f"/api/paper/trades/{opened.json()['id']}/close",
-                    json={
-                        "exit_price": 105, "exit_source": "Binance Spot",
-                        "exit_observed_at": "2026-12-27T13:00:00Z",
-                    },
-                    headers=headers,
-                )
+                with patch("central.server.fetch_order_book", side_effect=ValueError("book unavailable")):
+                    response = self.client.post(
+                        f"/api/paper/trades/{opened.json()['id']}/close",
+                        json={
+                            "exit_price": 105, "exit_source": "Binance Spot",
+                            "exit_observed_at": "2026-12-27T13:00:00Z",
+                        },
+                        headers=headers,
+                    )
         self.assertEqual(response.status_code, 409)
         self.assertIn("alterada por outra solicitação", response.json()["detail"])
 

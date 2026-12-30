@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from central.market_intelligence import MarketDataError
 from central.server import app, configured_store, validate_mt5_snapshot, _build_market_agent_review
+from central.paper_trading import open_paper_trade
 
 
 TOKEN = "test-token-that-is-long-enough-123456"
@@ -116,6 +117,59 @@ class MarketApiRouteTests(unittest.TestCase):
         self.client.cookies.set("central_session", "1.invalid")
         response = self.client.get("/api/session/status")
         self.assertEqual(response.status_code, 401)
+
+    @patch("central.server.fetch_order_book", return_value={"snapshot_id": 123})
+    @patch("central.server.analyze_order_book", return_value={
+        "spread_bps": 40.0, "observed_at": "2026-12-30T02:00:00+00:00",
+    })
+    def test_manual_paper_close_uses_current_public_order_book_spread(self, analyze, fetch):
+        store = configured_store()
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        saved = store.create_paper_trade(trade)
+        response = self.client.post(
+            f"/api/paper/trades/{saved['id']}/close",
+            headers=self.headers,
+            json={
+                "exit_price": 110,
+                "exit_source": "Manual CEO",
+                "exit_observed_at": "2026-12-30T02:00:00Z",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result["entry_spread_bps"], 20)
+        self.assertEqual(result["exit_spread_bps"], 40)
+        self.assertAlmostEqual(result["exit_price"], 109.78)
+        self.assertEqual(result["exit_spread_source"], "Binance Spot public order book at manual close")
+        self.assertEqual(result["exit_spread_observed_at"], "2026-12-30T02:00:00+00:00")
+        fetch.assert_called_once_with("BTCUSDT", limit=5)
+        analyze.assert_called_once_with({"snapshot_id": 123})
+
+    @patch("central.server.fetch_order_book", side_effect=MarketDataError("book unavailable"))
+    def test_manual_paper_close_falls_back_to_entry_spread_if_order_book_unavailable(self, fetch):
+        store = configured_store()
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        saved = store.create_paper_trade(trade)
+        response = self.client.post(
+            f"/api/paper/trades/{saved['id']}/close",
+            headers=self.headers,
+            json={
+                "exit_price": 110,
+                "exit_source": "Manual CEO",
+                "exit_observed_at": "2026-12-30T02:00:00Z",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result["exit_spread_bps"], 20)
+        self.assertEqual(result["exit_spread_source"], "entry_spread_fallback")
+        fetch.assert_called_once_with("BTCUSDT", limit=5)
 
     def test_approved_proposal_endpoint_creates_linked_paper_trade_once(self):
         from datetime import timedelta

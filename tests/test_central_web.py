@@ -53,6 +53,12 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
         self.assertIn("central-session-expired", self.html)
 
+    def test_paper_trade_ui_displays_entry_and_exit_spread_provenance(self):
+        self.assertIn("Spread entrada:", self.html)
+        self.assertIn("Spread saída:", self.html)
+        self.assertIn("spread atual do livro Spot", self.html)
+        self.assertIn("exit_spread_source", self.html)
+
     def test_connector_status_panel_is_explicit_about_live_and_historical_state(self):
         self.assertIn('id="refreshConnectorStatus"', self.html)
         self.assertIn('id="connectorStatusSummary"', self.html)
