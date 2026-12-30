@@ -87,7 +87,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Divergências:", self.html)
         self.assertIn("Fatos verificados:", self.html)
         self.assertIn("Especialistas indisponíveis:", self.html)
-        self.assertIn("não expostos", self.html)
+        self.assertIn("não são expostos", self.html)
         self.assertIn("fallback_from", self.html)
         self.assertIn("fallback_attempt", self.html)
         self.assertIn("fallback_reason", self.html)
