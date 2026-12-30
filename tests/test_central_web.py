@@ -110,6 +110,12 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("spread atual do livro Spot", self.html)
         self.assertIn("exit_spread_source", self.html)
 
+    def test_paper_trade_ui_displays_automatic_exit_spread_timing_provenance(self):
+        self.assertIn("exit_spread_lag_seconds", self.html)
+        self.assertIn("exit_spread_observed_at_source", self.html)
+        self.assertIn("Defasagem do snapshot:", self.html)
+        self.assertIn("local_receipt_time", self.html)
+
     def test_connector_status_panel_is_explicit_about_live_and_historical_state(self):
         self.assertIn('id="refreshConnectorStatus"', self.html)
         self.assertIn('id="connectorStatusSummary"', self.html)
