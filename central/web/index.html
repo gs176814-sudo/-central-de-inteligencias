@@ -1122,11 +1122,11 @@ function marketSourceParams(symbol,interval){
 function card(title,body){const el=document.createElement('article');el.className='guided-result';const h=document.createElement('strong');h.textContent=title;const p=document.createElement('p');p.textContent=body;el.append(h,p);return el;}
 function renderCandidates(items){
  results.replaceChildren();
- if(!items.length){results.append(card('Nenhum candidato válido','Não foi possível obter dados suficientes para a triagem. Isso não significa que não existam oportunidades.'));return;}
+ if(!items.length){results.append(card('Nenhum candidato passou pelos gates','Nenhum ativo passou simultaneamente pelos critérios de frescor e qualidade do livro. Consulte os motivos de exclusão abaixo.'));return;}
  items.forEach(x=>{
   const el=document.createElement('article');el.className='guided-result guided-candidate';
-  const info=document.createElement('div');const h=document.createElement('strong');h.textContent=x.symbol+' • '+x.bias;
-  const p=document.createElement('p');p.textContent='Preço '+Number(x.price).toLocaleString('pt-BR',{maximumFractionDigits:8})+' • RSI '+(x.rsi==null?'—':x.rsi.toFixed(1))+' • Volume/média '+(x.volume==null?'—':x.volume.toFixed(2)+'x');
+  const info=document.createElement('div');const h=document.createElement('strong');h.textContent=x.symbol+' • '+x.bias+' • GATES APROVADOS';
+  const p=document.createElement('p');p.textContent='Preço '+Number(x.price).toLocaleString('pt-BR',{maximumFractionDigits:8})+' • RSI '+(x.rsi==null?'—':x.rsi.toFixed(1))+' • Volume/média '+(x.volume==null?'—':x.volume.toFixed(2)+'x')+' • Spread '+x.spreadBps.toFixed(2)+' bps • Profundidade 1% bid/ask '+x.bidDepth.toLocaleString('pt-BR',{maximumFractionDigits:0})+'/'+x.askDepth.toLocaleString('pt-BR',{maximumFractionDigits:0})+' • Idade do candle '+Math.round(x.freshnessAge)+'s';
   info.append(h,p);const b=document.createElement('button');b.type='button';b.textContent='Selecionar ativo';
   b.addEventListener('click',()=>{$('guidedSymbol').value=x.symbol;$('guidedAssetMode').value='single';$('guidedSymbolWrap').classList.remove('hidden');guidedCandidateSelected=true;guidedStep=3;renderGuidedStep();status.textContent=x.symbol+' selecionado. Escolha o timeframe e avance para a análise.';});
   el.append(info,b);results.append(el);
@@ -1134,36 +1134,47 @@ function renderCandidates(items){
 }
 async function scan(){
  if($('guidedPlatform').value!=='binance'){status.textContent='O radar multiactivo está disponível nesta etapa somente para Binance Spot.';return;}
- status.textContent='Consultando dados públicos de '+symbols.length+' pares em lotes controlados. Nenhum agente será chamado nesta triagem inicial.';
+ status.textContent='Consultando '+symbols.length+' pares. Apenas dados frescos e livros consistentes podem virar candidatos; nenhum agente será chamado nesta triagem.';
  results.replaceChildren();$('guidedScan').disabled=true;
  try{
   const interval=$('guidedInterval').value==='best'?'1h':$('guidedInterval').value;
   const settled=[];
-  // Limit concurrency to reduce bursts against the public market-data endpoint.
+  // Duas consultas por lote: candles e livro público no mesmo endpoint, sem rajadas.
   for(let offset=0;offset<symbols.length;offset+=2){
    const batch=await Promise.allSettled(symbols.slice(offset,offset+2).map(async symbol=>{
-    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot'}));
-    const price=Number(d.price);
+    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot',include_liquidity:'true'}));
+    const gate=d.radar_gate||{};
+    if(gate.status!=='approved'){
+     return {rejected:true,symbol,reason:Array.isArray(gate.reasons)&&gate.reasons.length?gate.reasons.join(' • '):'Gates de frescor/liquidez não aprovados.'};
+    }
+    const price=Number(d.price),book=d.liquidity||{};
     if(!Number.isFinite(price)||price<=0)throw Error('Resposta sem preço válido.');
-    return {symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,sma20:Number.isFinite(Number(d.indicators?.sma20))?Number(d.indicators.sma20):null,sma50:Number.isFinite(Number(d.indicators?.sma50))?Number(d.indicators.sma50):null};
+    return {
+     symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',
+     rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,
+     volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,
+     spreadBps:Number(book.spread_bps),bidDepth:Number(book.bid_depth_quote_1pct),
+     askDepth:Number(book.ask_depth_quote_1pct),freshnessAge:Number(d.freshness_age_seconds)
+    };
    }));
    settled.push(...batch);
   }
-  const found=settled.filter(x=>x.status==='fulfilled').map(x=>x.value);
-  found.sort((a,b)=>(b.volume??-1)-(a.volume??-1));
+  const found=settled.filter(x=>x.status==='fulfilled'&&!x.value.rejected).map(x=>x.value);
+  const rejected=settled.filter(x=>x.status==='fulfilled'&&x.value.rejected).map(x=>x.value);
   const failed=settled.map((x,i)=>x.status==='rejected'?{symbol:symbols[i],reason:String(x.reason?.message||x.reason||'Falha desconhecida')}:null).filter(Boolean);
-  if(!found.length){
-   const reasons=failed.slice(0,4).map(x=>x.symbol+': '+x.reason).join(' • ');
-   results.append(card('Coleta de dados indisponível','Nenhum dos '+symbols.length+' ativos retornou dados válidos. '+(reasons||'A fonte não retornou detalhes do erro.')+' Não é possível concluir que não existam oportunidades.'));
-   status.textContent='RADAR INDISPONÍVEL — 0/'+symbols.length+' ativos consultados com sucesso. Verifique os motivos exibidos; não avance com uma seleção presumida.';
-   return;
-  }
+  found.sort((a,b)=>(b.volume??-1)-(a.volume??-1));
   renderCandidates(found);
-  const failures=failed.length;
-  if(failures){
+  if(rejected.length){
+   const box=document.createElement('section');box.className='guided-result';
+   const title=document.createElement('strong');title.textContent='Ativos excluídos pelos gates de dados';
+   const list=document.createElement('ul');
+   rejected.forEach(x=>{const item=document.createElement('li');item.textContent=x.symbol+': '+x.reason;list.append(item);});
+   box.append(title,list);results.append(box);
+  }
+  if(failed.length){
    results.append(card('Ativos não consultados',failed.map(x=>x.symbol+': '+x.reason).join(' • ')));
   }
-  status.textContent='Triagem concluída: '+found.length+'/'+symbols.length+' pares com dados válidos; '+failures+' indisponíveis. Ordenação por volume relativo, sem probabilidade ou promessa de entrada. Selecione um ativo para a revisão completa.';
+  status.textContent='Triagem concluída: '+found.length+'/'+symbols.length+' candidatos aprovados; '+rejected.length+' excluídos pelos gates; '+failed.length+' consultas indisponíveis. Ordenação por volume relativo; não é sinal nem recomendação.';
  }catch(e){
   results.append(card('Falha no radar',String(e.message||e)));
   status.textContent='A triagem foi interrompida por uma falha. Nenhum candidato será presumido.';
