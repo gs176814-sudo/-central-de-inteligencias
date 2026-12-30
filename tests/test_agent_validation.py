@@ -105,6 +105,8 @@ class AgentValidationTests(unittest.TestCase):
         blocked = parse_reviewer_gate('{"status":"review_required","issues":["spread incorreto"]}')
         self.assertEqual(blocked["status"], "blocked")
         self.assertEqual(blocked["issues"], ["spread incorreto"])
+        malformed = parse_reviewer_gate('{"status":"clear","issues":[{"hidden":"issue"}]}')
+        self.assertEqual(malformed["status"], "blocked")
 
     def test_synthesis_gate_blocks_unresolved_divergence(self):
         clear = parse_synthesis_gate('{"status":"consistent","divergences":[],"unavailable_agents":[],"convergences":["tendência alinhada"],"limitations":["spread momentâneo"]}')
@@ -115,3 +117,5 @@ class AgentValidationTests(unittest.TestCase):
         self.assertEqual(blocked["status"], "blocked")
         self.assertEqual(blocked["divergences"], ["RSI diverge"])
         self.assertEqual(blocked["unavailable_agents"], ["Volume e Liquidez"])
+        malformed = parse_synthesis_gate('{"status":"consistent","divergences":[{"hidden":"divergence"}],"unavailable_agents":[]}')
+        self.assertEqual(malformed["status"], "blocked")
