@@ -585,6 +585,22 @@ class MarketApiRouteTests(unittest.TestCase):
         futures.assert_called_once_with("BTCUSDT")
         options.assert_called_once_with("BTCUSDT", 1)
 
+    @patch("central.server.fetch_klines", return_value=[
+        ["open", "high", "low", "close", "volume", "close_time",
+         str(int((__import__("time").time() - 3 * 3600) * 1000))],
+        ["open", "high", "low", "close", "volume", "close_time",
+         str(int((__import__("time").time() - 3 * 3600) * 1000))],
+    ])
+    @patch("central.server.fetch_futures_context", return_value={"status": "available"})
+    @patch("central.server.fetch_options_context", return_value={"status": "available"})
+    def test_connector_status_marks_old_spot_candle_stale(self, options, futures, spot):
+        response = self.client.get("/api/connectors/status?symbol=BTCUSDT", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        spot_status = next(x for x in response.json()["platforms"] if x["id"] == "binance_spot")
+        self.assertEqual(spot_status["status"], "stale")
+        self.assertEqual(spot_status["freshness_status"], "stale")
+        self.assertGreater(spot_status["freshness_age_seconds"], 7200)
+
     def test_connector_status_rejects_invalid_symbol_before_network_checks(self):
         response = self.client.get("/api/connectors/status?symbol=BTC/USDT", headers=self.headers)
         self.assertEqual(response.status_code, 422)
