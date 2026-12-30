@@ -1,13 +1,16 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #132–#137 integradas; PR #137 CI aprovado; deploy Render em andamento  
+**Revisão:** 30/12/2026 — PRs #132–#142 integradas; PR #142 CI aprovado (394 testes); Render live  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado atual — evidência técnica
 
-- PR #132–#137 integradas. PR #137 squash `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`, CI `52656849078` aprovado; publicação Render `dep-dcq643rrjlhs73f93a40` concluída `live`, commit `cb4f882e1f3e1ce9dc7167d94167bf6b8df76c10`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- Deploy anterior PR #136: `dep-dcq60pkipgvc73d6249g`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`, `live`; logs confirmam inicialização, `/` e `/health` HTTP 200.
-- PR #135 e #136 integradas/publicadas; PR #137 integra resumo estruturado de convergências, divergências, fatos verificados, limitações e indisponibilidade dos agentes, sem expor raciocínio interno completo.
+- Main contém PRs #127–#142 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141.
+- PR #142 integrada por squash em `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
+- Render: deploy mais recente `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
+- PRs #137–#142 estão publicadas. AutoDeploy desligado; deploy manual.
+- Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
+- CI e health checks não substituem validação funcional visual/E2E pelo CEO.
 
 ## Histórico de publicações e evidências anteriores
 
@@ -30,7 +33,7 @@
 - [x] Contexto macro, notícias e próximos eventos incorporados ao ciclo de análise multiagente.
 - Escopo e limitações documentados em `docs/MACRO_NEWS_SCOPE.md`; a capacidade deixa de ser pendência de implementação. Manutenção de fontes permanece rotina operacional.
 
-## Engenharia em andamento
+## Histórico de engenharia e entregas
 
 - [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; `live`, inicialização completa e endpoints `/`, `/health` HTTP 200.
 - [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` e pós-merge `52655156863` aprovados. Publicada no Render no deploy `dep-dcq5ub59el5s73futs10`, `live`; logs `/` e `/health` HTTP 200.
@@ -53,11 +56,22 @@
 - [x] **PR #136 — integridade OHLCV no backtest:** integrada por squash em `a017dac8b403317ad0a8b5582a620e7cf41c8bd0`; CI PR `52655841606` aprovado (`unit-tests`). Valida preços OHLC finitos/positivos, coerência de high/low com open/close e volume finito/não negativo. Publicada no Render no deploy `dep-dcq60pkipgvc73d6249g`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [x] **PR #137 — síntese estruturada dos sete papéis:** integrada por squash em `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`; CI `52656849078` aprovado. Preserva convergências/divergências, limitações, fatos verificados e especialistas indisponíveis; gates fail-closed; UI mostra resumo sem expor raciocínio interno; fonte/plataforma selecionada é propagada à chamada multiagente. Publicada no Render no deploy `dep-dcq643rrjlhs73f93a40`, commit `cb4f882e1f3e1ce9dc7167d94167bf6b8df76c10`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [x] **PR #138 — spread no sizing e paper trading:** integrada por squash em `6e0fdc7e19f174f950b377a0101bdaca535171a0`; CI `52658161674` aprovado. Aplica meia-spread na entrada e saída, exige spread explícito no sizing/manual e usa spread observado no livro em proposta aprovada; mantém a premissa da entrada até o fechamento. Publicada no Render no deploy `dep-dcq68mvlot8c73f8un6g`, commit `0fe9976ad38ac649c5cd2e04b2494ae8c5646c53`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- [ ] **PR #139 — spread no backtest histórico:** aberta; aplica meia-spread em cada lado, usa a mesma premissa no benchmark e documenta OHLC como proxy mid/indicativo. [PR #139](https://github.com/gs176814-sudo/-central-de-inteligencias/pull/139); CI `52658631146` aprovado (`unit-tests`); merge aguardando atualização de mergeability.
-- [ ] **PR #140** encerrada sem merge como substituída por divergência documental. **PR #141 — walk-forward expanding-window:** integrada por squash em `daab202ccdb74d56974d5fc81a1c11cb8e09c6d8`; CI `52660103294` aprovado (390 testes). Seleção SMA in-sample com janelas expansivas, avaliação OOS em blocos posteriores, teste de ausência de lookahead e métricas por fold; limitações estatísticas documentadas. Publicada no Render no deploy `dep-dcq6feg473hc73a19qdg`, commit `6636b448c8c972cd001c40e557178056f82fd448`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- [x] **PR #142 — métricas de previsões com gate de amostra:** integrada por squash em `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes). Agrupa por ativo/timeframe/fonte/regime/direção/horizonte, oculta métricas abaixo de n=30 e mostra IC95% Wilson para amostras elegíveis. Não declara calibração nem PnL. Deploy Render pendente.
+- [x] **PR #139 — spread no backtest histórico:** integrada por squash em `110e1220268edcf3182a3131c23ca6e0a2aa6207`; CI `52658631146` aprovado. Publicada no Render no deploy `dep-dcq6ae59el5s73803c2g`, commit `e814fdcf80cc3db4dc6c2bd3b1af6cf176335c64`, `live`.
+- [x] PR #140 encerrada sem merge como substituída por divergência documental. **PR #141 — walk-forward expanding-window:** integrada por squash em `daab202ccdb74d56974d5fc81a1c11cb8e09c6d8`; CI `52660103294` aprovado (390 testes). Publicada no Render no deploy `dep-dcq6feg473hc73a19qdg`, commit `6636b448c8c972cd001c40e557178056f82fd448`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
+- [x] **PR #142 — métricas de previsões com gate de amostra:** integrada por squash em `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes). Agrupa por ativo/timeframe/fonte/regime/direção/horizonte, oculta métricas abaixo de n=30 e mostra IC95% Wilson para amostras elegíveis. Publicada no Render no deploy `dep-dcq6iv88v5cc7385lvdg`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
 - [x] Publicar o main atualizado com PR #135 no Render; deploy `dep-dcq5vcd9el5s73fv1hd0` live, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy permanece desligado.
+
+## Pendências atuais de engenharia
+
+- [ ] P0: manter README, matriz, Roadmap, este arquivo, mapa mental e issue #29 reconciliados com main e Render; remover estados antigos que contradigam evidências recentes.
+- [ ] P1: concluir auditoria de seleção de fonte e estados de conectores/frescor/cobertura por plataforma. Não confundir capacidade declarada com conexão ativa.
+- [ ] P1: validação visual/mobile/desktop e E2E permanece adiada a pedido do CEO.
+- [ ] P2: paper trade mantém o spread observado na entrada como premissa de saída; spread histórico de saída e impacto de mercado não são observados.
+- [ ] P2: walk-forward usa grade SMA pequena e até 500 candles; resultados podem sobreajustar e não demonstram robustez estatística.
+- [ ] P2: resumo de previsões cobre até 500 registros; métricas abaixo de n=30 ficam ocultas, e amostras maiores continuam descritivas.
+- [ ] P3: integrações Futures/Options/Margin/MT5/IQ Option/Quotex continuam nos limites de leitura atuais; execução real segue desabilitada.
+- [ ] Nenhuma PR de código está aberta neste momento.
 
 ## Validação manual do CEO — adiada a pedido do CEO
 
