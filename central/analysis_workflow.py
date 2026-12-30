@@ -5,6 +5,7 @@ not estimate calibrated probabilities, recommend trades, or place orders.
 """
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 
@@ -21,10 +22,36 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     liquidity = snapshot.get("liquidity") or {}
     liquidity_status = snapshot.get("liquidity_status", "unavailable")
     liquidity_required_fields = ("spread_bps", "best_bid", "best_ask", "bid_depth_quote_1pct", "ask_depth_quote_1pct", "depth_imbalance")
+    liquidity_numbers: dict[str, float] = {}
+    if isinstance(liquidity, dict):
+        for field in liquidity_required_fields:
+            try:
+                value = float(liquidity.get(field))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if isfinite(value):
+                liquidity_numbers[field] = value
     liquidity_complete = (
         liquidity_status == "available"
-        and isinstance(liquidity, dict)
-        and all(liquidity.get(field) is not None for field in liquidity_required_fields)
+        and len(liquidity_numbers) == len(liquidity_required_fields)
+        and 0 <= liquidity_numbers.get("spread_bps", -1) <= 1000
+        and liquidity_numbers.get("best_bid", 0) > 0
+        and liquidity_numbers.get("best_ask", 0) > liquidity_numbers.get("best_bid", 0)
+        and liquidity_numbers.get("bid_depth_quote_1pct", 0) > 0
+        and liquidity_numbers.get("ask_depth_quote_1pct", 0) > 0
+        and -1 <= liquidity_numbers.get("depth_imbalance", 2) <= 1
+    )
+    technical_sample_size = technical_evidence.get("sample_size")
+    try:
+        technical_sample_size = int(technical_sample_size)
+    except (TypeError, ValueError, OverflowError):
+        technical_sample_size = 0
+    technical_complete = (
+        technical_evidence.get("status") == "validated"
+        and technical_sample_size >= 50
+        and technical_evidence.get("ohlc_validation") == "passed"
+        and technical_evidence.get("chronological_order") == "strictly_increasing"
+        and technical_evidence.get("timestamp_validation") == "passed"
     )
     macro = snapshot.get("macro") or {}
     official_news = snapshot.get("official_news") or {}
@@ -125,7 +152,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Analista Técnico",
-            "status": "concluído" if technical_evidence.get("status") == "validated" else "dados insuficientes",
+            "status": "concluído" if technical_complete else "dados insuficientes",
             "finding": f"{trend}. {momentum}. Viés descritivo informado pela análise-base: {snapshot.get('bias', 'indisponível')}.",
             "evidence": [
                 f"Preço: {price:.8g}; SMA20: {sma20:.8g}; SMA50: {sma50:.8g}; RSI14: {rsi:.2f}.",
