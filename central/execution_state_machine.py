@@ -180,7 +180,10 @@ class SimulatedExecutionGateway:
         self.state_machine = ExecutionStateMachine()
 
     def submit(self, *, client_order_id: str, payload_hash: str, quantity: Any,
-               dry_run_result: dict[str, Any]) -> dict[str, Any]:
+               dry_run_result: dict[str, Any],
+               kill_switch_active: bool | None) -> dict[str, Any]:
+        if kill_switch_active is not False:
+            raise StateTransitionError("Gateway bloqueado: kill switch ativo ou indisponível.")
         if (
             not isinstance(dry_run_result, dict)
             or dry_run_result.get("state") != "dry_run_ready"
