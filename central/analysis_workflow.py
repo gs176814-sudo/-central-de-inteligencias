@@ -52,7 +52,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         if item.get("status") == "available":
             latest = item.get("latest") or {}
             macro_evidence.append(
-                f"{label}: {latest.get('value')} {item.get('unit', '')} (referência {latest.get('date')})."
+                f"{label}: {latest.get('value')} {item.get('unit', '')} (referência {latest.get('date')}; frescor {item.get('freshness', 'não informado')}, idade {item.get('data_age_days', 'não informada')} dia(s))."
             )
         else:
             macro_evidence.append(f"{label}: indisponível nesta consulta.")
@@ -64,6 +64,14 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     calendar_sources = calendar.get("sources") or [] if isinstance(calendar, dict) else []
     calendar_available = any(x.get("status") == "available" for x in calendar_sources if isinstance(x, dict))
     macro_context_available = bool(macro_available or news_sources or calendar_available)
+    news_evidence = [
+        f"{item.get('source', 'Fonte institucional')}: {item.get('title', 'Título indisponível')} (publicado: {item.get('published_at') or 'data não informada'})."
+        for item in news_items[:3] if isinstance(item, dict)
+    ]
+    calendar_evidence = [
+        f"{item.get('source', 'Fonte')}: {item.get('title', 'Evento')} — {item.get('starts_at', 'horário indisponível')} ({item.get('source_timezone', 'fuso não informado')})."
+        for item in calendar_events[:3] if isinstance(item, dict)
+    ]
 
     roles = [
         {
@@ -85,6 +93,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             ),
             "evidence": [
                 *macro_evidence,
+                *news_evidence,
+                *calendar_evidence,
                 f"Publicações institucionais recentes: {len(news_items)} item(ns) de {news_sources} feed(s) disponíveis (BCB/Fed/BCE).",
                 f"Calendário macro: {len(calendar_events)} evento(s) no horizonte; {sum(x.get('status') == 'available' for x in calendar_sources if isinstance(x, dict))} fonte(s) de calendário disponíveis.",
                 "Fontes: BCB SGS/Atas do Copom; Federal Reserve; BCE; calendário oficial BLS.",
