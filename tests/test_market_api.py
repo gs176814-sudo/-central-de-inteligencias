@@ -713,7 +713,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(listed.json()["summary"]["total"], 1)
         self.assertEqual(listed.json()["summary"]["proposals"], 1)
         self.assertEqual(listed.json()["items"][0]["decision"]["entry"], 101.0)
-        build_review.assert_called_once_with("BTCUSDT", "1h", 100, source="auto", venue=None)
+        build_review.assert_called_once_with("BTCUSDT", "1h", 100, source="binance_spot", venue=None)
 
     @patch("central.server.evaluate_market_forecast")
     def test_forecast_evaluation_route_updates_only_the_journal(self, evaluate):
@@ -808,6 +808,20 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
 
+
+    def test_market_analysis_defaults_to_binance_spot_without_implicit_fallback(self):
+        with (
+            patch("central.server.fetch_klines", side_effect=MarketDataError("Spot indisponível")),
+            patch("central.server.configured_store") as store,
+        ):
+            store.return_value.get_mt5_snapshot.return_value = mt5_payload()
+            response = self.client.get(
+                "/api/market/analysis?symbol=BTCUSDT&interval=1h&limit=100",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("Spot indisponível", response.json()["detail"])
+        store.return_value.get_mt5_snapshot.assert_not_called()
 
     def test_explicit_mt5_source_does_not_fall_back_to_binance(self):
         payload = validate_mt5_snapshot(mt5_payload())
