@@ -224,6 +224,26 @@ class CentralStoreTests(unittest.TestCase):
         self.assertEqual([x["event"] for x in self.store.audit_events()],
                          ["market_forecast_created", "market_forecast_updated"])
 
+    def test_market_forecast_history_supports_offset_pagination_and_total_count(self):
+        for index in range(3):
+            self.store.create_market_forecast({
+                "kind": "market_forecast", "symbol": f"BTCUSDT{index}", "interval": "1h",
+                "decision_status": "sem_entrada", "evaluation_status": "pending", "evaluation": {},
+            })
+        first_page = self.store.list_market_forecasts(limit=2, offset=0)
+        second_page = self.store.list_market_forecasts(limit=2, offset=2)
+        self.assertEqual(self.store.count_market_forecasts(), 3)
+        self.assertEqual(len(first_page), 2)
+        self.assertEqual(len(second_page), 1)
+        self.assertEqual(
+            {item["id"] for item in first_page}.isdisjoint({item["id"] for item in second_page}),
+            True,
+        )
+        with self.assertRaises(ValueError):
+            self.store.list_market_forecasts(limit=1001, offset=0)
+        with self.assertRaises(ValueError):
+            self.store.list_market_forecasts(limit=10, offset=-1)
+
     def test_market_forecast_rejects_invalid_kind_and_non_finite_json(self):
         with self.assertRaises(ValueError):
             self.store.create_market_forecast({"kind": "paper_trade"})
