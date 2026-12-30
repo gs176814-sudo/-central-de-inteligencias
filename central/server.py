@@ -1957,7 +1957,10 @@ def close_paper_trade_endpoint(
         exit_spread_observed_at = None
         try:
             order_book = analyze_order_book(fetch_order_book(trade["symbol"], limit=5))
-            exit_spread_bps = float(order_book["spread_bps"])
+            candidate_spread_bps = float(order_book["spread_bps"])
+            if not isfinite(candidate_spread_bps) or not 0 <= candidate_spread_bps <= 1000:
+                raise ValueError("Spread de saída fora dos limites.")
+            exit_spread_bps = candidate_spread_bps
             exit_spread_source = "Binance Spot public order book at manual close"
             exit_spread_observed_at = order_book.get("observed_at")
         except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
