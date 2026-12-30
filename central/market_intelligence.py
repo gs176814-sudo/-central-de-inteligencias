@@ -76,8 +76,19 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
         average_volume = float(indicators.get("average_volume20"))
     except (TypeError, ValueError):
         average_volume = math.nan
+    try:
+        latest_volume = float(volume.get("latest_closed_candle_volume"))
+    except (TypeError, ValueError):
+        latest_volume = math.nan
+    volume_valid = (
+        volume_status == "available"
+        and math.isfinite(average_volume) and average_volume > 0
+        and math.isfinite(latest_volume) and latest_volume >= 0
+    )
     if not math.isfinite(average_volume) or average_volume <= 0:
         reasons.append("Média dos 20 candles anteriores ausente, inválida ou igual a zero.")
+    if not math.isfinite(latest_volume) or latest_volume < 0:
+        reasons.append("Volume do último candle fechado ausente, inválido ou negativo.")
 
     liquidity_status = str(snapshot.get("liquidity_status") or "unavailable")
     liquidity = snapshot.get("liquidity")
@@ -124,7 +135,7 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
         "checks": {
             "freshness": snapshot.get("freshness_status") == "fresh",
             "technical_evidence": technical_valid,
-            "volume_evidence": volume_status == "available" and math.isfinite(average_volume) and average_volume > 0,
+            "volume_evidence": volume_valid,
             "liquidity_status": liquidity_status,
             "book_timestamp_verified": isinstance(liquidity, dict)
             and liquidity.get("observed_at_source") == "local_receipt_time",
