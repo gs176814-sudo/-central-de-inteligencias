@@ -407,6 +407,19 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         if has_quote_volume and has_trade_count and quote_total > 0 and 0 <= quote_taker_total <= quote_total * 1.000001
         else None
     )
+    latest_trade_count = trade_counts[-1] if has_trade_count else None
+    latest_quote_volume = quote_volumes[-1] if has_quote_volume else None
+    latest_taker_buy_quote = taker_buy_quote[-1] if has_quote_volume and has_trade_count else None
+    has_exchange_trade_evidence = (
+        latest_trade_count is not None and latest_trade_count > 0
+        and latest_quote_volume is not None and latest_quote_volume > 0
+        and latest_taker_buy_quote is not None
+        and 0 <= latest_taker_buy_quote <= latest_quote_volume * 1.000001
+    )
+    latest_taker_buy_ratio = (
+        latest_taker_buy_quote / latest_quote_volume
+        if has_exchange_trade_evidence else None
+    )
 
     if price > sma20 > sma50 and 50 <= rsi14 < 70:
         bias = "altista"
@@ -424,11 +437,6 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         "interval": interval,
         "source": "Binance public market-data API",
         "volume_source": "Binance Spot base-asset volume",
-        "volume_source_semantics": "exchange_trade_volume" if has_exchange_trade_evidence else "source_reported_volume",
-        "quote_volume": latest_quote_volume if has_exchange_trade_evidence else None,
-        "trade_count": latest_trade_count if has_exchange_trade_evidence else None,
-        "taker_buy_quote_volume": latest_taker_buy_quote if has_exchange_trade_evidence else None,
-        "taker_buy_quote_ratio_pct": round(latest_taker_buy_ratio * 100, 2) if latest_taker_buy_ratio is not None else None,
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "last_candle_open_time": datetime.fromtimestamp(opened_at / 1000, timezone.utc).isoformat(),
         "last_candle_close_time": datetime.fromtimestamp(closed_at / 1000, timezone.utc).isoformat(),
@@ -438,7 +446,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         "quote_volume": latest_quote_volume if has_exchange_trade_evidence else None,
         "trade_count": latest_trade_count if has_exchange_trade_evidence else None,
         "taker_buy_quote_volume": latest_taker_buy_quote if has_exchange_trade_evidence else None,
-        "taker_buy_quote_ratio_pct": round(taker_buy_ratio * 100, 2) if taker_buy_ratio is not None else None,
+        "taker_buy_quote_ratio_pct": round(latest_taker_buy_ratio * 100, 2) if latest_taker_buy_ratio is not None else None,
         "calculation_audit": {
             "candle_count": len(candles),
             "sma20_close_values": closes[-20:],
