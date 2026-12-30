@@ -30,6 +30,21 @@ class WebMvpTests(unittest.TestCase):
                 self.assertIn('href="#' + panel_id + '"', self.html)
         self.assertIn("não representa cobertura mundial de imprensa", self.html)
 
+    def test_mobile_navigation_preserves_group_labels_and_touch_targets(self):
+        self.assertIn("position:sticky;top:0;z-index:4", self.html)
+        self.assertIn("scroll-snap-type:x proximity", self.html)
+        self.assertIn("overscroll-behavior-x:contain", self.html)
+        self.assertIn(".nav-group-label{display:block", self.html)
+        self.assertIn(".nav-group{display:flex;flex:0 0 auto", self.html)
+        self.assertIn("min-height:42px", self.html)
+        self.assertIn("min-height:40px", self.html)
+        for label in (
+            "Visão geral", "Mercado", "Plataformas", "Operações",
+            "Equipe de IA", "Memória", "Configurações",
+        ):
+            with self.subTest(label=label):
+                self.assertIn('class="nav-group-label">' + label + '</span>', self.html)
+
     def test_overview_embeds_manager_chat_and_keeps_guided_workflow_separate(self):
         overview_start = self.html.index('<section id="overview"')
         overview_end = self.html.index("</section>", overview_start)
