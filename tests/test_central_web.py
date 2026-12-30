@@ -11,6 +11,25 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("<title>Central de Inteligências</title>", self.html)
         self.assertIn("localStorage", self.html)
 
+    def test_market_workspace_groups_panels_by_function_without_changing_routes(self):
+        for label in (
+            "Mercado", "Derivativos", "Fontes", "Estudo", "Contexto", "Conta Spot",
+            "Derivativos e modalidades", "Fontes complementares",
+            "Estratégias e validação", "Contexto macroeconômico e notícias",
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, self.html)
+        for panel_id in (
+            "spotMarketPanel", "futuresContextPanel", "optionsContextPanel",
+            "marginContextPanel", "mt5BridgePanel", "manualCsvPanel",
+            "backtestPanel", "economicCalendarPanel", "globalNewsPanel",
+            "binanceAccountPanel",
+        ):
+            with self.subTest(panel_id=panel_id):
+                self.assertIn('id="' + panel_id + '"', self.html)
+                self.assertIn('href="#' + panel_id + '"', self.html)
+        self.assertIn("Não representa cobertura mundial de imprensa", self.html)
+
     def test_overview_embeds_manager_chat_and_keeps_guided_workflow_separate(self):
         overview_start = self.html.index('<section id="overview"')
         overview_end = self.html.index("</section>", overview_start)
