@@ -94,7 +94,7 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
         "entry_reference_price": entry_reference, "entry_price": entry,
         "quantity": quantity, "fee_bps": fee_bps, "slippage_bps": slippage_bps,
         "spread_bps": spread_bps,
-        "spread_model": "Spread total bid-ask; meia-spread aplicada na entrada e na saída, mantendo a premissa da entrada no encerramento.",
+        "spread_model": "Preço de referência tratado como mid/indicativo; spread total bid-ask dividido em meia-spread na entrada e na saída, mantendo a premissa da entrada no encerramento.",
         "entry_notional": round(notional, 8),
         "entry_fee": round(notional * fee_bps / 10000, 8),
         "source": source or None, "observed_at": observed_at,
