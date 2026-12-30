@@ -281,6 +281,7 @@ class PaperTradeInput(BaseModel):
     quantity: float = Field(gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
+    spread_bps: float = Field(default=0.0, ge=0, le=1000)
     source: str = Field(min_length=3, max_length=160)
     observed_at: str = Field(min_length=10, max_length=64)
     interval: str = Field(min_length=2, max_length=3)
@@ -299,6 +300,7 @@ class PaperRiskSizingInput(BaseModel):
     target_price: float = Field(gt=0)
     fee_bps: float = Field(ge=0, le=1000)
     slippage_bps: float = Field(ge=0, le=1000)
+    spread_bps: float = Field(default=0.0, ge=0, le=1000)
     current_exposure: float = Field(ge=0)
     max_exposure_pct: float = Field(ge=0, le=100)
     daily_loss_used: float = Field(ge=0)
@@ -1891,6 +1893,7 @@ def create_paper_trade_from_approved_proposal(
             "entry_price": current_price, "stop_price": stop_price,
             "target_price": target_price, "fee_bps": payload.fee_bps,
             "slippage_bps": payload.slippage_bps,
+            "spread_bps": float(live_book["spread_bps"]),
             "current_exposure": payload.current_exposure,
             "max_exposure_pct": payload.max_exposure_pct,
             "daily_loss_used": payload.daily_loss_used,
@@ -1902,7 +1905,8 @@ def create_paper_trade_from_approved_proposal(
         trade = open_paper_trade({
             "symbol": proposal["symbol"], "entry_price": current_price,
             "quantity": quantity, "fee_bps": payload.fee_bps,
-            "slippage_bps": payload.slippage_bps, "source": "Binance Spot order book",
+            "slippage_bps": payload.slippage_bps,
+            "spread_bps": float(live_book["spread_bps"]), "source": "Binance Spot order book",
             "observed_at": quote_time.isoformat(), "interval": proposal["interval"],
             "thesis": str(proposal.get("manager_report") or "Proposta aprovada pelo CEO.")[:2000],
             "invalidation": str(plan.get("invalidation") or "Perda do stop aprovado.")[:1000],
