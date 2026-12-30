@@ -1,6 +1,6 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PR #131 integrada; CI aprovado; publicação Render em andamento  
+**Revisão:** 30/12/2026 — PRs #132 e #133 integradas; CI pré-merge aprovado; deploy Render pendente  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado publicado — evidência técnica
@@ -27,8 +27,8 @@
 ## Engenharia em andamento
 
 - [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; `live`, inicialização completa e endpoints `/`, `/health` HTTP 200.
-- [ ] **PR #132 — drawdown da liquidação final:** aberta; inclui custos de saída no último ponto da curva de patrimônio e no drawdown. CI ainda sem resultado confirmado. [PR #132](https://github.com/gs176814-sudo/-central-de-inteligencias/pull/132).
-- [ ] **PR #133 — texto da inteligência de mercado:** corrige descrição antiga sobre macro/notícias e delimita paper trading à Binance Spot. CI ainda sem resultado confirmado. [PR #133](https://github.com/gs176814-sudo/-central-de-inteligencias/pull/133).
+- [x] **PR #132 — drawdown da liquidação final:** integrada por squash em `28ef55060dc957a92e12753744a2880dc350ab67`; CI PR `52654783317` aprovado (`unit-tests`). Corrige a curva de patrimônio e o drawdown após custos de liquidação forçada. CI pós-merge `52655156863` estava em andamento na última consulta; deploy pendente.
+- [x] **PR #133 — texto da inteligência de mercado:** integrada por squash em `d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`; CI PR `52654710909` aprovado (`unit-tests`). Corrige aviso sobre macro/notícias e esclarece que paper trading segue restrito à Binance Spot. Deploy pendente.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
@@ -44,6 +44,7 @@
 - [x] Corrigir o aviso de configuração da conta privada Binance: UI/backend orientam confirmar elegibilidade com suporte oficial antes de qualquer credencial e não contornar HTTP 451. Correção publicada no Render no commit `323991f`.
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
+- [ ] Publicar no Render o main que inclui PRs #132 e #133, após CI pós-merge aprovado; AutoDeploy desligado.
 
 ## Validação manual do CEO — adiada a pedido do CEO
 
