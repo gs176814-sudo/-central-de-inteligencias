@@ -24,6 +24,20 @@ def select_test_files(
     selected: set[str] = set()
     for path in changed:
         name = Path(path).name
+        suffix = Path(path).suffix.lower()
+
+        # Known prose-only files are ignored when mixed with code changes.
+        # Docs-only changes do not trigger the workflow through path filters;
+        # an explicit manual dispatch still uses the full suite.
+        if (
+            (path.startswith("docs/") and suffix in {".md", ".rst", ".txt"})
+            or name in {
+                "README.md", "ROADMAP.md", "CHANGELOG.md",
+                "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md",
+            }
+            or name in {"LICENSE", "NOTICE"}
+        ):
+            continue
 
         # Build/dependency/workflow changes can affect every module.
         if (
