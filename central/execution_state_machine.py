@@ -6,8 +6,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
-from hashlib import sha256
-import json
 from typing import Any
 
 
@@ -172,10 +170,6 @@ class ExecutionStateMachine:
     def _record(self, client_order_id: str, event: str, details: dict[str, Any]) -> None:
         self._audit.append({"client_order_id": client_order_id, "event": event, **details})
 
-    def _apply_reconciliation_digest(self, order: dict[str, Any]) -> str:
-        return sha256(json.dumps(order, sort_keys=True).encode("utf-8")).hexdigest()
-
-
 class SimulatedExecutionGateway:
     """Deterministic gateway facade; it never sends a request outside this process."""
 
@@ -189,6 +183,18 @@ class SimulatedExecutionGateway:
                dry_run_ready: bool) -> dict[str, Any]:
         if dry_run_ready is not True:
             raise StateTransitionError("Gateway bloqueado: dry-run não aprovado.")
+        existing = next(
+            (item for item in self.state_machine.all_orders()
+             if item["client_order_id"] == client_order_id),
+            None,
+        )
+        if existing is not None:
+            expected_quantity = self.state_machine._format(
+                self.state_machine._positive_decimal(quantity, "Quantidade")
+            )
+            if existing["payload_hash"] != payload_hash or existing["quantity"] != expected_quantity:
+                raise StateTransitionError("Conflito de idempotência: ID já usado com dados diferentes.")
+            return existing
         self.state_machine.create(client_order_id, payload_hash, quantity)
         for event in ("approve", "preflight_passed", "submit"):
             self.state_machine.apply(client_order_id, event)
