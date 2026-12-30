@@ -9,6 +9,13 @@ async function poll(){
   if(response.status===401){await chrome.storage.local.remove(["deviceId","deviceToken","authorizedTabId","authorizedOrigin"]);return;}
   if(!response.ok)throw Error("API "+response.status);
   const data=await response.json();const command=data.command;if(!command)return;
+  const local=await chrome.storage.local.get(["startedCommandIds"]);
+  const started=Array.isArray(local.startedCommandIds)?local.startedCommandIds:[];
+  if(started.includes(command.id)){
+   await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,status:"failed",result:{ok:false,error:"Repetição bloqueada localmente: este comando já foi iniciado neste dispositivo.",finished_at:new Date().toISOString()}})});
+   return;
+  }
+  await chrome.storage.local.set({startedCommandIds:[...started.slice(-199),command.id]});
   let result;
   try{
    const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
