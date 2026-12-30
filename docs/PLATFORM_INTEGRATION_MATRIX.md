@@ -1,13 +1,13 @@
 # Matriz de integração de plataformas
 
-**Revisão:** 30/12/2026  
+**Revisão:** 30/12/2026 — PRs #132 e #133 integradas; publicação Render pendente  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
 
 ## Estado resumido
 
-**Atualização de engenharia:** PR #131 adicionou gate para bloquear sizing quando a recompensa líquida estimada no alvo não é positiva após taxas/slippage. Integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. O cálculo permanece simulação-only; não altera capacidades de conectores nem permite execução real.
+**Atualização de engenharia:** PR #131 adicionou gate para bloquear sizing quando a recompensa líquida estimada no alvo não é positiva após taxas/slippage. Integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. PR #132 integrou por squash (`28ef55060dc957a92e12753744a2880dc350ab67`) correção para refletir custos da liquidação final na curva de patrimônio e no drawdown; CI pré-merge `52654783317` aprovado, CI pós-merge `52655156863` estava em andamento na última consulta. PR #133 integrou por squash (`d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`) atualização dos avisos da interface sobre macro/notícias e limites do paper trading; CI `52654710909` aprovado. Ambas aguardam deploy manual no Render (AutoDeploy desligado). Todas essas alterações permanecem simulation-only/UI; não alteram permissões nem permitem execução real.
 
 | Plataforma | Estado atual | Caminho permitido nesta fase |
 |---|---|---|
