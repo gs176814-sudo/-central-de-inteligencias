@@ -56,6 +56,8 @@ Funcionalidades já implementadas no código:
 - PR #139: spread no backtest histórico.
 - PR #141: walk-forward expanding-window com avaliação OOS.
 - PR #142: resumo de desempenho de previsões com gate de amostra.
+- PR #143: verificação on-demand e somente leitura dos feeds públicos Spot/Futures/Options; Margin não verificado sem credencial; MT5/CSV mostram somente histórico de uso.
+- PR #144: timestamps de frescor Spot/Futures/Options; Spot stale quando última vela 1h está mais de 2h atrasada.
 - PR #140 foi encerrada sem merge e substituída pela PR #141.
 
 **Última publicação Render:** deploy `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
