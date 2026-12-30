@@ -948,3 +948,12 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - MT5 oferece tick volume e melhor bid/ask, não profundidade completa do livro nesta ponte.
 - CSV manual não comprova independentemente se volume é negociado, tick ou outra unidade.
 - Profundidade e spread são snapshots pontuais; não provam execução, fila, impacto de mercado ou slippage para um tamanho de ordem específico.
+
+
+### Registro de validação e correção — PR #189
+
+- O run inicial `52768217314` concluiu com falha em `test_analysis_workflow.test_marks_missing_macro_and_order_book_data`. A causa foi expectativa antiga: com volume disponível e livro ausente, a classificação correta passou a ser **parcial**, não “dados insuficientes”. O teste foi corrigido para validar também que, quando volume e livro estão ambos ausentes, o status é “dados insuficientes”.
+- Foi acrescentado o teste `test_volume_gate_baseline_preserves_small_asset_precision` para impedir que arredondamento de volumes pequenos zere artificialmente a média de referência. Os campos usados pelo gate preservam precisão integral.
+- **Contagem atual projetada:** 36 módulos / **447 métodos** (441 anteriores + 6 casos novos no módulo `test_market_intelligence.py`). A contagem só passa a oficial após CI aprovado e integração.
+- **HEAD atual da branch:** `0063c771071dea296690e29caf918a91e2688502`.
+- **Estado do CI:** o run `52768217314` está concluído com falha; a correção foi enviada em novo commit. Aguardando o novo run no HEAD atual. Não repetir os módulos já aprovados; o primeiro run interrompeu a sequência no primeiro módulo e, portanto, os demais módulos selecionados não foram executados naquela tentativa.
