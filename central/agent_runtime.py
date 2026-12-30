@@ -338,8 +338,8 @@ def _build_request_payload(model: str, role: str, task: str,
             compact_context["independent_validation"] = {
                 key: value for key, value in validation.items() if key != "checks"
             }
-        compact_context["official_news"]["items"] = []
-        compact_context["economic_calendar"]["events"] = []
+        compact_context["official_news"]["items"] = compact_context["official_news"]["items"][:2]
+        compact_context["economic_calendar"]["events"] = compact_context["economic_calendar"]["events"][:3]
         compact_context["limitations"] = compact_context.get("limitations", [])[:3]
 
     def encode_user(snapshot: dict[str, Any], reviews: list[dict]) -> str:

@@ -63,7 +63,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     calendar_events = calendar.get("events") or [] if isinstance(calendar, dict) else []
     calendar_sources = calendar.get("sources") or [] if isinstance(calendar, dict) else []
     calendar_available = any(x.get("status") == "available" for x in calendar_sources if isinstance(x, dict))
-    macro_context_available = bool(macro_available or news_sources or calendar_available)
+    macro_task_complete = bool(macro_available or calendar_available)
+    macro_context_available = bool(macro_task_complete or news_sources)
     news_evidence = [
         f"{item.get('source', 'Fonte institucional')}: {item.get('title', 'Título indisponível')} (publicado: {item.get('published_at') or 'data não informada'})."
         for item in news_items[:3] if isinstance(item, dict)
@@ -82,7 +83,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Macro e Notícias",
-            "status": "concluído" if macro_context_available else "dados insuficientes",
+            "status": "concluído" if macro_task_complete else "parcial" if news_sources else "dados insuficientes",
             "finding": (
                 ("Séries oficiais do Banco Central disponíveis. " if macro_available else "Séries do Banco Central indisponíveis. ")
                 + ("Publicações primárias do BCB, Fed e BCE consultadas; cobertura institucional delimitada, não imprensa global."
