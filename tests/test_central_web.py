@@ -53,6 +53,12 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
         self.assertIn("central-session-expired", self.html)
 
+    def test_backtest_requires_and_passes_explicit_spread(self):
+        self.assertIn('id="btSpread"', self.html)
+        self.assertIn("spread_bps:Number($('#btSpread').value)", self.html)
+        self.assertIn("Informe o spread total em bps", self.html)
+        self.assertIn("data.quoted_spread_bps", self.html)
+
     def test_paper_risk_and_manual_trade_include_quoted_spread(self):
         self.assertIn('id="paperSpread"', self.html)
         self.assertIn("Informe 0 se desconhecido", self.html)
