@@ -61,7 +61,9 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
     if not isfinite(risk_per_unit) or risk_per_unit <= 0:
         raise ValueError("Custos e preços não produzem risco unitário válido.")
 
+    # Net reward must remain positive after estimated entry/exit costs.
     reward_per_unit = effective_target * (1 - fee) - entry_cost
+    net_reward_positive = isfinite(reward_per_unit) and reward_per_unit > 0
     risk_budget_requested = equity * risk_pct / 100
     daily_loss_limit = equity * max_daily_loss_pct / 100
     daily_loss_remaining = max(0.0, daily_loss_limit - daily_loss_used)
@@ -69,7 +71,7 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
 
     exposure_limit = equity * max_exposure_pct / 100
     exposure_remaining = max(0.0, exposure_limit - current_exposure)
-    quantity_by_risk = risk_budget / risk_per_unit if risk_budget > 0 else 0.0
+    quantity_by_risk = risk_budget / risk_per_unit if risk_budget > 0 and net_reward_positive else 0.0
     quantity_by_exposure = exposure_remaining / effective_entry if exposure_remaining > 0 else 0.0
     raw_quantity = min(quantity_by_risk, quantity_by_exposure)
     quantity = floor(raw_quantity * 100_000_000) / 100_000_000
@@ -77,10 +79,15 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
     estimated_risk = quantity * risk_per_unit
     estimated_notional = quantity * effective_entry
     estimated_reward = quantity * reward_per_unit
-    rr = reward_per_unit / risk_per_unit if reward_per_unit > 0 else None
+    rr = reward_per_unit / risk_per_unit if net_reward_positive else None
 
     if quantity <= 0:
-        limiting_factor = "daily_loss_limit" if daily_loss_remaining <= 0 else "exposure_limit"
+        if daily_loss_remaining <= 0:
+            limiting_factor = "daily_loss_limit"
+        elif not net_reward_positive:
+            limiting_factor = "non_positive_net_reward"
+        else:
+            limiting_factor = "exposure_limit"
     elif quantity_by_risk <= quantity_by_exposure:
         limiting_factor = "risk_budget"
     else:
@@ -99,13 +106,16 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
         "daily_loss_remaining": round(daily_loss_remaining, 8),
         "risk_budget_applied": round(risk_budget, 8),
         "risk_per_unit_including_costs": round(risk_per_unit, 10),
+        "net_reward_per_unit_including_costs": round(reward_per_unit, 10),
+        "net_reward_positive": net_reward_positive,
         "estimated_loss_at_stop": round(estimated_risk, 8),
         "estimated_reward_at_target": round(estimated_reward, 8),
         "risk_reward_net": round(rr, 6) if rr is not None else None,
         "exposure_limit": round(exposure_limit, 8),
         "exposure_remaining": round(exposure_remaining, 8),
         "limiting_factor": limiting_factor,
-        "within_limits": quantity > 0 and estimated_risk <= risk_budget + 1e-8
+        "within_limits": quantity > 0 and net_reward_positive
+            and estimated_risk <= risk_budget + 1e-8
             and estimated_notional <= exposure_remaining + 1e-8,
         "order_execution": "disabled",
         "limitations": [
