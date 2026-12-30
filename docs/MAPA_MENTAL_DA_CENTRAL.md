@@ -854,3 +854,33 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - O seletor de testes executou `FULL` porque o diff misturava código e documentação. A suíte completa passou; caminho documental conhecido em diff misto fica registrado como oportunidade de melhoria do seletor, sem reduzir o fallback para caminhos desconhecidos.
 - O catálogo após a PR #180 continha 36 módulos e 433 métodos; PR #182 acrescenta dois casos ao módulo do seletor. A main atual contém **36 módulos e 435 métodos de teste**.
 - **Deploy Render:** publicação inicial `dep-dcqgd0ajnfac73feh8m0` (`live`); deploy mais recente `dep-dcqgimnb9u1s73cnd250` (`live`), commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`. Build/deploy concluídos; logs confirmam `Application startup complete`, `GET /health` 200, `HEAD /` 200, `GET /` 200, `GET /api/session/status` 200 e `POST /api/paper/trades/monitor` 200. Isso comprova publicação e smoke checks HTTP, não validação E2E visual. Nenhuma ordem real ou permissão financeira foi habilitada.
+
+
+## Continuidade operacional e disciplina de testes — 30/12/2026
+
+### Regra de trabalho obrigatória
+
+**Trabalhar → registrar → trabalhar → registrar.** Cada entrega ou mudança relevante deve ser registrada neste mapa antes de iniciar a próxima frente. O registro deve conter: escopo, arquivos/PR, SHA, testes selecionados, resultado, evidência e estado de publicação. Não interromper o trabalho apenas porque uma publicação está aguardando: avançar em outra frente independente e retornar à verificação do deploy em intervalos de dois minutos enquanto a sessão estiver ativa. Não declarar monitoramento em segundo plano quando não houver execução ativa.
+
+### Catálogo único e antirrepetição
+
+- A seção 13 deste mapa é a **fonte única de verdade** para os casos automatizados: inventário por módulo e nome de teste, histórico de execuções, SHA/PR, resultado e evidência. Não criar uma segunda lista paralela.
+- Baseline atual registrado após PR #187: **36 módulos / 441 métodos de teste**.
+- Execuções relevantes já registradas: PR #173 (418 testes); PR #178 (422); PR #179 (432); PR #180 (433); PR #185 (440, suíte completa aprovada); PR #186 (142 direcionados aprovados); PR #187 (74 direcionados aprovados). Runs: `52749070033`, `52752587790`, `52758523782`, `52758998383`, `52761854283`, `52763220741`, `52764202262`.
+- Antes de criar teste: procurar pelo comportamento no catálogo e no corpo dos testes existentes. Se já coberto, ampliar o caso existente; criar caso novo somente quando houver lacuna demonstrável e registrar qual lacuna.
+- Seleção: mudança localizada → testes do módulo afetado + regressões diretamente relacionadas; mudança transversal, servidor principal, dependências, Docker, workflow ou caminho desconhecido → suíte completa. Mudança apenas documental → não executar suíte Python. Seletor de impacto validado na PR #182.
+- Não repetir suíte aprovada no mesmo SHA. Repetir apenas após mudança de código relevante, falha/cancelamento, mudança transversal ou justificativa técnica explícita. Testes manuais/E2E do CEO permanecem em lista separada e adiados até liberação.
+
+### Estado de publicação — atualização desta continuidade
+
+- PR #186 e PR #187 estão integradas à main; seus testes direcionados passaram. PR #186 altera analytics/API/UI; PR #187 altera regras de evidência de volume/liquidez e análise técnica.
+- Render: AutoDeploy desligado. Deploy anterior `dep-dcqgimnb9u1s73cnd250` permaneceu live no commit anterior às PRs #186/#187.
+- Publicação manual do HEAD `820ee3033aeb6f249413bb194de64aa543773722` foi solicitada. Build `bld-dcqgs07b9u1s73cobg8g` terminou com sucesso e logs mostram inicialização da aplicação e health checks HTTP 200; o rollout ainda não apresentou evento `deploy_ended` na última consulta. Há também uma entrada de deploy em fila para o mesmo SHA. **Estado correto: publicação em andamento, não marcar como live até confirmar o evento final e o deploy ativo.**
+- Próxima verificação: consultar lista de deploys/eventos/logs; não disparar outro deploy enquanto existir rollout ativo ou fila para o mesmo SHA.
+
+### Próxima sequência de execução
+
+1. Confirmar o término do rollout sem criar deploy duplicado.
+2. Confirmar smoke checks HTTP após a troca de instância e revisar logs de erro.
+3. Retomar pendências independentes: secret `CENTRAL_CEO_TOKEN` para workflow agendado (o CEO deve configurá-lo no GitHub; nunca pedir ou registrar o valor no chat); análise de robustez do walk-forward; UX responsiva/acessibilidade; integrações de corretoras dentro dos limites read-only já definidos.
+4. Manter os testes manuais/E2E reservados ao CEO como pendência explícita, sem declará-los aprovados.
