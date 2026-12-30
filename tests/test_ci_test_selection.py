@@ -76,6 +76,32 @@ class TestImpactSelection(unittest.TestCase):
             ["test_market_api.py", "test_mt5_bridge.py"],
         )
 
+    def test_mixed_known_markdown_docs_and_code_selects_affected_modules(self):
+        self.assertEqual(
+            select_test_files(
+                ["docs/BACKTESTING.md", "README.md", "central/backtesting.py"],
+                AVAILABLE,
+            ),
+            ["test_backtesting.py", "test_market_api.py"],
+        )
+        self.assertEqual(
+            select_test_files(
+                ["ROADMAP.md", "central/web/index.html"],
+                AVAILABLE,
+            ),
+            ["test_central_web.py"],
+        )
+
+    def test_documentation_only_does_not_select_a_partial_test_set(self):
+        self.assertIsNone(
+            select_test_files(["docs/BACKTESTING.md", "README.md"], AVAILABLE)
+        )
+
+    def test_unrecognized_documentation_asset_fails_safe_to_full_suite(self):
+        self.assertIsNone(
+            select_test_files(["docs/provider-layout.yaml", "central/backtesting.py"], AVAILABLE)
+        )
+
     def test_dispatch_override_requires_full_suite(self):
         self.assertIsNone(
             select_test_files(["central/backtesting.py"], AVAILABLE, force_full=True)
