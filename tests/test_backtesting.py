@@ -41,6 +41,9 @@ class BacktestTests(unittest.TestCase):
         result = run_sma_backtest(make_candles(closes), fee_bps=10, slippage_bps=5)
         self.assertGreater(result["trades"], 0)
         self.assertAlmostEqual(result["equity_curve"][-1]["equity"], result["final_equity"], places=7)
+        self.assertEqual(result["equity_curve"][-2]["time_ms"], result["equity_curve"][-1]["time_ms"])
+        self.assertGreater(result["equity_curve"][-2]["equity"], result["equity_curve"][-1]["equity"])
+        self.assertEqual(result["equity_curve"][-1]["phase"], "realized_after_final_liquidation")
         peak = result["initial_capital"]
         expected_drawdown = 0.0
         for point in result["equity_curve"]:
