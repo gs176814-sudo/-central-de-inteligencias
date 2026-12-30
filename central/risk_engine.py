@@ -40,6 +40,7 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
     target = _number(data, "target_price", minimum=0.00000001)
     fee_bps = _number(data, "fee_bps", minimum=0, maximum=1000)
     slippage_bps = _number(data, "slippage_bps", minimum=0, maximum=1000)
+    spread_bps = _number(data, "spread_bps", minimum=0, maximum=1000)
     current_exposure = _number(data, "current_exposure", minimum=0)
     max_exposure_pct = _number(data, "max_exposure_pct", minimum=0, maximum=100)
     daily_loss_used = _number(data, "daily_loss_used", minimum=0)
@@ -50,9 +51,10 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
 
     fee = fee_bps / 10_000
     slip = slippage_bps / 10_000
-    effective_entry = entry * (1 + slip)
-    effective_stop = stop * (1 - slip)
-    effective_target = target * (1 - slip)
+    half_spread = spread_bps / 20_000
+    effective_entry = entry * (1 + slip + half_spread)
+    effective_stop = stop * (1 - slip - half_spread)
+    effective_target = target * (1 - slip - half_spread)
 
     # Include entry and stop-exit fees in the loss per unit.
     entry_cost = effective_entry * (1 + fee)
@@ -100,6 +102,7 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
         "effective_entry_price": round(effective_entry, 10),
         "effective_stop_price": round(effective_stop, 10),
         "effective_target_price": round(effective_target, 10),
+        "quoted_spread_bps": spread_bps,
         "estimated_notional": round(estimated_notional, 8),
         "risk_budget_requested": round(risk_budget_requested, 8),
         "daily_loss_limit": round(daily_loss_limit, 8),
@@ -120,7 +123,8 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
         "order_execution": "disabled",
         "limitations": [
             "Cálculo hipotético long Spot; não consulta saldo nem posições reais.",
-            "Taxas e slippage são premissas informadas, não custos garantidos.",
+            "Taxas, slippage e spread são premissas informadas, não custos garantidos.",
+            "Spread informado representa a largura total bid-ask; o modelo aplica metade na entrada e metade na saída.",
             "Quantidade é truncada a 8 casas; regras de lote, notional mínimo e filtros da corretora ainda precisam ser validados.",
             "Não contempla gaps, liquidez, impacto de mercado, funding, margem ou liquidação.",
             "Não envia, prepara nem aprova ordens.",
