@@ -33,8 +33,8 @@ def validate_request(symbol: str, interval: str, limit: int) -> tuple[str, str, 
         raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
     if interval not in SUPPORTED_INTERVALS:
         raise ValueError("Intervalo não suportado.")
-    if not 60 <= limit <= 500:
-        raise ValueError("A quantidade de candles deve ficar entre 60 e 500.")
+    if not 60 <= limit <= 999:
+        raise ValueError("A quantidade de candles deve ficar entre 60 e 999.")
     return symbol, interval, limit
 
 
