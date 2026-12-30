@@ -7,6 +7,17 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 
 ## Estado real do MVP
 
+## Estado da interface — 30/12/2026
+
+- PR #153 integrada e publicada: navegação principal agrupada em sete áreas visuais, mantendo os 12 destinos existentes.
+- PR #154 integrada: Visão Geral reorganizada como centro de comando orientado ao mercado, com atalhos funcionais para Mercado, Plataformas, Equipe de IA e Operações. Métricas internas permanecem identificadas separadamente.
+- PR #155 integrada: navegação por âncoras para nove módulos da Inteligência de Mercado (Spot, Futures, Options, Margin, MT5, CSV, backtest, calendário e notícias).
+- PR #156 integrada: navegação para propostas, paper trading/risco e auditoria, além de atalho para aprovações internas.
+- PR #157 integrada: navegação para últimas execuções e orquestração da Equipe de IA, com atalhos para agentes, tarefas e projetos.
+- Render usa publicação manual (AutoDeploy desligado). Deploy da PR #154 ficou live, mas o deploy que inclui PRs #155–#157 foi iniciado separadamente e deve ser verificado antes de declarar a interface completa publicada.
+- Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. Não houve alteração de lógica de mercado, credenciais, Neon, permissões ou execução financeira.
+- Validação visual/E2E manual do CEO permanece adiada.
+
 A aplicação está publicada no Render (plano gratuito) e o backend FastAPI suporta PostgreSQL/Neon e SQLite para desenvolvimento local.
 
 Funcionalidades já implementadas no código:
