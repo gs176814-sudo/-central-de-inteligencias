@@ -168,8 +168,22 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["indicators"]["volume_vs_avg20"], 3.0)
         self.assertEqual(result["indicators"]["average_volume20"], 10.0)
         self.assertEqual(result["indicators"]["taker_buy_ratio_20"], 0.6)
+        self.assertEqual(result["indicators"]["taker_buy_quote_ratio_20"], 0.6)
+        self.assertEqual(result["indicators"]["quote_volume_20_sum"], 2200.0)
+        self.assertEqual(result["indicators"]["trade_count_20_sum"], 220)
         self.assertEqual(result["volume_evidence"]["status"], "available")
         self.assertEqual(result["technical_evidence"]["status"], "validated")
+
+
+    def test_does_not_infer_taker_flow_when_source_has_no_trade_count(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles:
+            row[8] = "0"
+            row[9] = "0"
+            row[10] = "0"
+        result = analyze_klines("EURUSD", "1h", candles)
+        self.assertIsNone(result["indicators"]["taker_buy_ratio_20"])
+        self.assertIsNone(result["indicators"]["taker_buy_quote_ratio_20"])
 
     def test_wilder_rsi_handles_flat_and_one_directional_series(self):
         from central.market_intelligence import _rsi
