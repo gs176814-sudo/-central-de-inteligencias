@@ -300,7 +300,7 @@ class PaperRiskSizingInput(BaseModel):
     target_price: float = Field(gt=0)
     fee_bps: float = Field(ge=0, le=1000)
     slippage_bps: float = Field(ge=0, le=1000)
-    spread_bps: float = Field(default=0.0, ge=0, le=1000)
+    spread_bps: float = Field(ge=0, le=1000)
     current_exposure: float = Field(ge=0)
     max_exposure_pct: float = Field(ge=0, le=100)
     daily_loss_used: float = Field(ge=0)
