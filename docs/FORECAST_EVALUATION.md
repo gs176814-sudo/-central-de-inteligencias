@@ -70,11 +70,12 @@ O endpoint do histórico agrega os últimos 500 registros disponíveis e separa 
 - símbolo/ativo;
 - timeframe;
 - fonte original dos dados;
+- provedor de IA que gerou a previsão;
 - regime registrado no contexto de mercado;
 - direção (LONG/SHORT);
 - horizonte (1h/4h/12h/24h).
 
-Não mistura grupos de fontes, ativos, timeframes, regimes, direções ou horizontes diferentes.
+Não mistura grupos de fontes, provedores de IA, ativos, timeframes, regimes, direções ou horizontes diferentes. Registros sem provedor identificado permanecem no grupo explícito `unknown`.
 
 ### Regras de exibição
 
@@ -103,7 +104,8 @@ Cada nova previsão persiste três dimensões distintas:
 - `market`: rótulo do mercado/plataforma (por exemplo, Binance Spot, MetaTrader 5 ou feed manual).
 - `market_data_source`: tipo/origem estruturada usado para selecionar o avaliador (por exemplo, `Binance Spot`, `MetaTrader5` ou `Manual CSV: Quotex`).
 - `source`: rótulo humano mais descritivo da fonte de candles.
+- `provider`: provedor/modelo de IA associado à revisão que gerou a previsão; é uma dimensão distinta da fonte de dados de mercado.
 
-A avaliação histórica usa `market_data_source` para selecionar o caminho de MT5 ou CSV; para registros anteriores à introdução desse campo, mantém fallback pelo rótulo legado `source`. O resumo estatístico continua agrupando pelo rótulo de fonte, impedindo mistura entre origens diferentes. Testes regressivos verificam persistência da fonte, separação estatística e bloqueio de avaliação cruzada de MT5/CSV com candles Binance.
+A avaliação histórica usa `market_data_source` para selecionar o caminho de MT5 ou CSV; para registros anteriores à introdução desse campo, mantém fallback pelo rótulo legado `source`. O resumo estatístico agrupa por fonte de mercado e provedor de IA, além de ativo, timeframe, regime, direção e horizonte. Provedores ausentes ficam em `unknown`, sem mistura com grupos identificados. Testes regressivos verificam persistência da fonte, separação por provedor e bloqueio de avaliação cruzada de MT5/CSV com candles Binance.
 
 **Limite:** registros históricos antigos não são retroativamente preenchidos com `market_data_source`; permanecem legíveis e avaliáveis conforme os rótulos que já armazenavam.
