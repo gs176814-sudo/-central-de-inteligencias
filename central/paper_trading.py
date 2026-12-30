@@ -262,9 +262,14 @@ def close_paper_trade(
     try:
         exit_spread_lag = float(exit_spread_lag_seconds) if exit_spread_lag_seconds is not None else None
         if exit_spread_lag is not None and (
-            not isfinite(exit_spread_lag) or not -5 <= exit_spread_lag <= 31 * 24 * 60 * 60
+            not isfinite(exit_spread_lag) or abs(exit_spread_lag) > 10 * 365 * 24 * 60 * 60
         ):
             raise ValueError("Defasagem do snapshot fora dos limites.")
+        if (
+            exit_spread_bps is not None and exit_spread_lag is not None
+            and not -5 <= exit_spread_lag <= 30
+        ):
+            raise ValueError("Não é permitido aplicar spread de snapshot fora da janela do candle gatilho.")
         exit_spread_time_source = (
             str(exit_spread_observed_at_source).strip()
             if exit_spread_observed_at_source is not None else None
