@@ -3,7 +3,7 @@
 > A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
 
 ---
-> **Atualização de continuidade — 30/12/2026, após PR #185 e deploy Render live:**
+> **Atualização de continuidade — 30/12/2026, após PR #186; deploy pendente:**
 > - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
 > - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
 > - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
@@ -12,8 +12,8 @@
 
 ---
 
-> **Auditoria de continuidade do mapa — 30/12/2026, após PR #185 e publicação Render:**
-> - Estado de referência confirmado: PRs #145 e #149–#185 integradas. PRs #179 e #182 alteram somente CI/testes e não exigem deploy; PR #183 foi encerrada sem merge como duplicata. PR #180 e PR #184 estão publicadas no Render `dep-dcqgimnb9u1s73cnd250` (`live`), commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`; build/deploy succeeded, `Application startup complete`, `GET /health` 200, `GET /` 200, `GET /api/session/status` 200 e `POST /api/paper/trades/monitor` 200. AutoDeploy permanece desligado.
+> **Auditoria de continuidade do mapa — 30/12/2026, após PR #186; deploy pendente:**
+> - Estado de referência confirmado: PRs #145 e #149–#186 integradas. PRs #179 e #182 alteram somente CI/testes e não exigem deploy; PR #183 foi encerrada sem merge como duplicata. PR #180 e PR #184 estão publicadas no Render `dep-dcqgimnb9u1s73cnd250` (`live`), commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`; build/deploy succeeded, `Application startup complete`, `GET /health` 200, `GET /` 200, `GET /api/session/status` 200 e `POST /api/paper/trades/monitor` 200. AutoDeploy permanece desligado.
 > - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual `dep-dcqg51jl550s73bmv7ag` concluído como `live`; startup e HTTP básico verificados nos logs.
 > - **Revisão final da PR #173:** os limites encontrados na revisão inicial foram corrigidos antes do merge: cursor agora fica persistido em `runtime_state`, a interface não mantém offset local, retomada sobrevive a reload/restart, atualização condicional protege contra sobrescrita concorrente e `pending_scope=current_scan_window` explicita que a contagem é da janela. Não tratar essa contagem como global.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
@@ -722,7 +722,7 @@ Links de evidência:
 
 ## 13. Catálogo único de testes e regra de execução — 30/12/2026
 
-**Inventário da branch main após PR #184:** 36 módulos de teste e 440 métodos `test_*`. Inclui os 12 testes de `tests/test_ci_test_selection.py` (PRs #179 e #182), o teste de estabilidade walk-forward (PR #180) e cinco novos testes de provenance de spread (PR #184).
+**Inventário da branch main após PR #186:** 36 módulos de teste e 441 métodos `test_*`. Inclui os 12 testes de `tests/test_ci_test_selection.py` (PRs #179 e #182), o teste de estabilidade walk-forward (PR #180) e cinco novos testes de provenance de spread (PR #184).
 
 ### Protocolo obrigatório: trabalha → registra → trabalha → registra
 
@@ -810,8 +810,8 @@ test_healthy_portfolio_proceeds · test_new_peak_updates_baseline · test_daily_
 ### `tests/test_economic_calendar.py` — 8 testes
 test_parses_ics_with_timezone_and_folded_lines · test_parses_all_day_event · test_rejects_oversized_or_invalid_payload · test_impact_heuristic_is_explicit · test_policy_meetings_and_strategy_events_match_official_schedule · test_policy_events_have_sources_and_ids · test_calendar_filters_horizon_and_keeps_partial_sources · test_rejects_naive_now
 
-### `tests/test_forecast_evaluation.py` — 14 testes
-test_only_matured_horizons_are_selected · test_long_forecast_records_raw_and_directional_return · test_short_forecast_uses_inverse_directional_return · test_flat_price_is_neutral_not_a_directional_miss · test_no_entry_records_market_return_without_directional_hit · test_missing_candle_is_marked_unavailable_not_guessed · test_mixed_evaluated_and_unavailable_horizons_are_partial · test_missing_horizon_state_is_treated_as_pending · test_evaluator_does_not_fetch_before_any_horizon_matures · test_performance_summary_hides_accuracy_below_minimum_sample · test_performance_summary_groups_by_asset_timeframe_source_regime_direction_and_horizon · test_performance_summary_does_not_count_unavailable_or_no_entry_as_directional · test_performance_summary_keeps_sources_separate_for_same_market_group · test_non_binance_forecasts_are_not_evaluated_using_binance_proxy
+### `tests/test_forecast_evaluation.py` — 15 testes
+test_only_matured_horizons_are_selected · test_long_forecast_records_raw_and_directional_return · test_short_forecast_uses_inverse_directional_return · test_flat_price_is_neutral_not_a_directional_miss · test_no_entry_records_market_return_without_directional_hit · test_missing_candle_is_marked_unavailable_not_guessed · test_mixed_evaluated_and_unavailable_horizons_are_partial · test_missing_horizon_state_is_treated_as_pending · test_evaluator_does_not_fetch_before_any_horizon_matures · test_performance_summary_hides_accuracy_below_minimum_sample · test_performance_summary_groups_by_asset_timeframe_source_provider_regime_direction_and_horizon · test_performance_summary_does_not_count_unavailable_or_no_entry_as_directional · test_performance_summary_keeps_ai_providers_separate_for_same_market_group · test_performance_summary_keeps_sources_separate_for_same_market_group · test_non_binance_forecasts_are_not_evaluated_using_binance_proxy
 
 ### `tests/test_forecast_journal.py` — 10 testes
 test_persists_provider_fallback_and_independent_gate_metadata · test_persists_exact_market_source_and_market_label · test_builds_complete_proposal_with_market_and_agent_audit · test_blocks_proposal_when_independent_validation_or_review_gates_are_missing · test_blocks_proposal_when_any_specialist_is_unavailable · test_blocks_proposal_when_manager_is_unavailable · test_records_sem_entrada_without_inventing_direction_or_levels · test_blocks_proposal_when_reference_price_or_timestamps_are_missing · test_still_records_sem_entrada_when_market_reference_data_is_missing · test_persists_manual_only_signal_without_upgrading_it_to_a_proposal
