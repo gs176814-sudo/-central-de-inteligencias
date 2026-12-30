@@ -1,3 +1,13 @@
+> **Atualização de continuidade — 30/12/2026, PRs #199 e #200 integradas; deploy Render live:**
+> - **PR #199 — gateway simulado e máquina de estados:** merge 4a33a295fdcc8ac25939c7d5ca11dbfa0cca5a02. Implementa fluxo simulado fail-closed, timeout pré/pós-submissão, fills parciais, cancelamento, reconciliação simulada e idempotência por ordem/evento. CI run 52841547322 aprovado no HEAD 749cfe95e46503feca8e2d9816f5dadecdc6c64c; 24 métodos de teste. Estado/auditoria continuam in-memory; sem adaptador de corretora, persistência durável, testnet ou ordem real.
+> - **PR #200 — acessibilidade, responsividade, E2E e workflow de previsões:** merge 3671a2e68a9ec9543d435a992c91ebab8831421d. CI run 52842701981 aprovado: 490 testes unitários + 4 testes Chromium E2E. Cobertura inclui navegação por teclado/link de salto, navegação entre páginas e viewports desktop/mobile. Screenshots central-desktop.png e central-mobile.png no artefato central-web-visual-checks (ID 18279395442).
+> - **Deploy Render:** dep-dcqnd7flot8c738sf81g, commit 3671a2e68a9ec9543d435a992c91ebab8831421d, status live. Logs confirmam startup, GET /health 200 e GET / 200. AutoDeploy permanece desligado.
+> - **Workflow de avaliação automática:** agendado a cada 15 minutos e também manual (workflow_dispatch); no máximo 3 previsões por chamada, com cursor persistente, relatório JSON/Markdown e validação explícita de execution=disabled. Testes unitários verificam a configuração e o comportamento seguro.
+> - **Secret ainda pendente:** o run agendado 52840883718 terminou sem erro, mas a etapa de avaliação foi ignorada porque CENTRAL_CEO_TOKEN não estava configurado no GitHub Actions. Render tem a variável CENTRAL_API_TOKEN cadastrada (valores não são exibidos). O CEO deve cadastrar em GitHub → Settings → Secrets and variables → Actions o secret CENTRAL_CEO_TOKEN com o mesmo valor do Render CENTRAL_API_TOKEN (mínimo 32 caracteres). Não compartilhar o valor no chat. Até isso ocorrer, a agenda não chama o endpoint.
+> - **Limite da validação visual:** testes automatizados Chromium e capturas foram executados e inspecionados; aceite manual do CEO em dispositivo real continua distinto e não foi presumido. Nenhuma ação financeira real foi habilitada.
+>
+> ---
+>
 > **Espelho público para consulta — 30/12/2026.**
 > Este arquivo é uma cópia de consulta do mapa mantido no repositório privado `gs176814-sudo/central-obsidian`.
 > A fonte oficial permanece privada. Atualizações futuras do mapa devem ser refletidas neste espelho.
