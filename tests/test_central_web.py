@@ -55,6 +55,7 @@ class WebMvpTests(unittest.TestCase):
 
     def test_walk_forward_ui_calls_oos_endpoint_and_shows_folds(self):
         self.assertIn('id="runWalkForward"', self.html)
+        self.assertIn("Backtest histórico • Binance Spot • simulação", self.html)
         self.assertIn("/api/market/backtest/walk-forward", self.html)
         self.assertIn("data.out_of_sample_compounded_return_pct", self.html)
         self.assertIn("data.folds_count", self.html)
