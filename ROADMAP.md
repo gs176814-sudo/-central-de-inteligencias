@@ -53,7 +53,7 @@
 ## Trabalho em andamento
 
 - [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
-- [ ] P1: concluir auditoria de seleção de fonte em radar, análise, agentes, histórico e relatórios. PR #137 corrige o painel multiagente; backtest e walk-forward são explicitamente Binance Spot-only; radar multiactivo permanece Binance Spot-only por escopo.
+- [ ] P1: concluir auditoria de seleção de fonte em radar, análise, agentes, histórico e relatórios. PR #146 aberta: muda o default dos endpoints para Binance Spot e preserva `source=auto` somente como opt-in legado; CI `52725467452` queued. O radar continua explicitamente Binance Spot-only por escopo.
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes). Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas última previsão registrada, sem afirmar conexão ativa. Deploy Render pendente.
 - [ ] P1: revisar navegação, tema e layout em mobile/desktop quando o CEO liberar validação visual/E2E.
 - [ ] P2: refinar o spread de saída em paper trading; hoje a premissa observada na entrada é mantida até o fechamento simulado porque não há spread histórico de saída.
