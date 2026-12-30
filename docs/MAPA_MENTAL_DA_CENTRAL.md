@@ -605,7 +605,7 @@ Uma integração de corretora só pode ser marcada concluída após documentaç�
 python -m unittest discover -s tests -p "test_*.py" -v
 ~~~
 
-Workflow: .github/workflows/central-tests.yml — Python 3.12. Após PR #177, os gatilhos usam filtros de caminho: mudanças em código, testes, dependências, arquivos de build ou no próprio workflow executam a suíte; alterações exclusivamente documentais não. workflow_dispatch permanece disponível para uma execução completa deliberada.
+Workflow: .github/workflows/central-tests.yml — Python 3.12. Após PR #177, os gatilhos usam filtros de caminho: mudanças em código, testes, dependências, arquivos de build ou no próprio workflow executam a suíte; alterações exclusivamente documentais não. workflow_dispatch permanece disponível para uma execução completa deliberada. Verificação: a cópia pública do mapa no commit `0fbf8f27c918c5db2a1361155ef940f234543eb8` alterou somente documentação e não gerou execução Python após o filtro.
 
 ### Catálogo de todos os módulos de teste
 
@@ -701,6 +701,7 @@ python -m unittest tests.test_central_store tests.test_market_api -v
 | CI docs-only antes dos filtros — run 52751619537 | 6784f17ab6c63bd1bc17e9f96e6b202e0950d57b | 421 testes aprovados | Execução redundante disparada por espelho documental; exemplo da execução evitada após PR #177 |
 | CI PR #177 — run 52751883636 | 1a449148d89f6be191b1c3bf86d2b34576f11b69 | 421 testes aprovados | Validação do filtro por caminhos e execução manual via workflow_dispatch |
 | PR #177 | Merge 1dcf383c0127220f52497b67ca05313493663f67 | Integrada | Python CI não executa em mudanças exclusivamente documentais |
+| CI pós-merge PR #177 — run 52752193379 | 1dcf383c0127220f52497b67ca05313493663f67 | 421 testes aprovados | Workflow com filtros de caminho validado na main |
 
 Links de evidência:
 - https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749070033
