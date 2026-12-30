@@ -24,7 +24,7 @@ class MarketIntelligenceTests(unittest.TestCase):
         snapshot = {
             "freshness_status": "fresh",
             "freshness_reason": None,
-            "technical_evidence": {"status": "validated", "sample_size": 100},
+            "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
             "volume_evidence": {"status": "available"},
             "indicators": {"average_volume20": 10.0},
             "liquidity_status": "available",
@@ -52,9 +52,9 @@ class MarketIntelligenceTests(unittest.TestCase):
         }
         cases = [
             ("stale", {"freshness_status": "stale", "freshness_reason": "stale_candle",
-                       "technical_evidence": {"status": "validated"}, "volume_evidence": {"status": "available"},
+                       "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"}, "volume_evidence": {"status": "available"},
                        "indicators": {"average_volume20": 10}, "liquidity_status": "available", "liquidity": valid_liquidity}),
-            ("missing_book", {"freshness_status": "fresh", "technical_evidence": {"status": "validated"},
+            ("missing_book", {"freshness_status": "fresh", "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
                               "volume_evidence": {"status": "available"}, "indicators": {"average_volume20": 10},
                               "liquidity_status": "unavailable", "liquidity": None}),
             ("reference_gap", {"freshness_status": "fresh", "technical_evidence": {"status": "validated"},
