@@ -1,4 +1,4 @@
-> ## Estado confirmado — 30/12/2026 (após PR #157)
+> ## Estado confirmado — 30/12/2026 (após PR #160)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -6,13 +6,14 @@
 > - PR #151 integrada: reconciliação do roadmap e matriz de plataformas.
 > - PR #152 integrada: inventário estático das 12 páginas e rotas FastAPI em docs/CURRENT_SCREEN_ROUTE_INVENTORY.md.
 > - PR #153 integrada e publicada: navegação agrupada em sete áreas, preservando 12 destinos.
-> - PR #154 integrada: Visão Geral orientada ao mercado com quatro atalhos operacionais; deploy dessa PR ficou live.
+> - PR #154 integrada: Visão Geral orientada ao mercado com quatro atalhos operacionais.
 > - PR #155 integrada: navegação por âncoras em nove áreas da Inteligência de Mercado.
 > - PR #156 integrada: navegação por propostas, paper trading/risco e auditoria; atalho para aprovações.
 > - PR #157 integrada: navegação por execução/orquestração da Equipe de IA; atalhos para agentes, tarefas e projetos.
-> - Deploy Render mais recente inclui PR #155–#157 e está em andamento; confirmar status live e logs antes de marcar publicado.
-> - AutoDeploy Render desligado; publicações são manuais. Validação visual/E2E manual do CEO permanece adiada.
-> - Nenhuma credencial, permissão, dado Neon ou execução financeira real foi alterada.
+> - PR #159 integrada: navegação por âncoras para oito cartões de plataforma.
+> - Render deploy `dep-dcqdkhp42hec73bctpf0`, commit `b4e226827e6c3bf7074f4cf669f27041bacafc43`, status `live`; logs confirmam `GET /` HTTP 200. AutoDeploy desligado.
+> - PR #160 integrada: reconciliação documental. Auditoria de linhagem de fonte em históricos/relatórios e refinamento de spread de saída automático continuam pendentes conforme escopo abaixo.
+> - Validação visual/E2E manual do CEO permanece adiada; não houve alteração de credenciais, permissões, dados Neon ou execução financeira real.
 
 # ROADMAP — Central de Inteligências
 
