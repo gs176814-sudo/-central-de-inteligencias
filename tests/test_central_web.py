@@ -60,6 +60,8 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Último uso registrado", self.html)
         self.assertIn("Consulta pontual • somente leitura", self.html)
         self.assertIn("Verificação concluída", self.html)
+        self.assertIn("Feed observado", self.html)
+        self.assertIn("freshness_age_seconds", self.html)
 
     def test_forecast_history_shows_sample_gated_performance_summary(self):
         self.assertIn('id="forecastPerformanceSummary"', self.html)

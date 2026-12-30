@@ -556,7 +556,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(walk_forward.call_args.kwargs["test_window"], 100)
         fetch.assert_called_once()
 
-    @patch("central.server.fetch_klines", return_value=[["candle-1"], ["candle-2"]])
+    @patch("central.server.fetch_klines", return_value=[["open", "high", "low", "close", "volume", "close_time", str(int(__import__("time").time() * 1000))], ["open", "high", "low", "close", "volume", "close_time", str(int(__import__("time").time() * 1000))]])
     @patch("central.server.fetch_futures_context", return_value={
         "status": "partial", "mark_price": 100.0, "open_interest_contracts": None,
     })
@@ -570,6 +570,8 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         platforms = {item["id"]: item for item in response.json()["platforms"]}
         self.assertEqual(platforms["binance_spot"]["status"], "available")
+        self.assertEqual(platforms["binance_spot"]["freshness_status"], "fresh")
+        self.assertIsNotNone(platforms["binance_spot"]["feed_observed_at"])
         self.assertEqual(platforms["binance_futures"]["status"], "partial")
         self.assertTrue(platforms["binance_futures"]["mark_price_available"])
         self.assertEqual(platforms["binance_options"]["status"], "available")
@@ -582,6 +584,22 @@ class MarketApiRouteTests(unittest.TestCase):
         spot.assert_called_once_with("BTCUSDT", "1h", 60)
         futures.assert_called_once_with("BTCUSDT")
         options.assert_called_once_with("BTCUSDT", 1)
+
+    @patch("central.server.fetch_klines", return_value=[
+        ["open", "high", "low", "close", "volume", "close_time",
+         str(int((__import__("time").time() - 3 * 3600) * 1000))],
+        ["open", "high", "low", "close", "volume", "close_time",
+         str(int((__import__("time").time() - 3 * 3600) * 1000))],
+    ])
+    @patch("central.server.fetch_futures_context", return_value={"status": "available"})
+    @patch("central.server.fetch_options_context", return_value={"status": "available"})
+    def test_connector_status_marks_old_spot_candle_stale(self, options, futures, spot):
+        response = self.client.get("/api/connectors/status?symbol=BTCUSDT", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        spot_status = next(x for x in response.json()["platforms"] if x["id"] == "binance_spot")
+        self.assertEqual(spot_status["status"], "stale")
+        self.assertEqual(spot_status["freshness_status"], "stale")
+        self.assertGreater(spot_status["freshness_age_seconds"], 7200)
 
     def test_connector_status_rejects_invalid_symbol_before_network_checks(self):
         response = self.client.get("/api/connectors/status?symbol=BTC/USDT", headers=self.headers)

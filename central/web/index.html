@@ -1304,7 +1304,7 @@ const button=document.getElementById('refreshConnectorStatus');
 const output=document.getElementById('connectorStatusSummary');
 if(!button||!output)return;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const labels={available:'Disponível agora',partial:'Parcial',unavailable:'Indisponível',not_checked:'Não verificado',last_seen_only:'Último uso registrado',not_seen:'Sem uso registrado',manual_csv_only:'CSV manual'};
+const labels={available:'Disponível agora',partial:'Parcial',unavailable:'Indisponível',stale:'Feed desatualizado',not_checked:'Não verificado',last_seen_only:'Último uso registrado',not_seen:'Sem uso registrado',manual_csv_only:'CSV manual'};
 button.addEventListener('click',async()=>{
  const token=window.centralGetApiToken?.();
  if(!token){output.textContent='Conecte a sessão da Central para verificar os feeds.';return;}
@@ -1314,10 +1314,11 @@ button.addEventListener('click',async()=>{
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Falha ao verificar conectores.');
   const rows=(data.platforms||[]).map(p=>{
    const last=p.last_used?esc(p.last_used.observed_at)+' • '+esc(p.last_used.symbol)+' / '+esc(p.last_used.interval):'Sem uso recente registrado';
-   const extras=[p.mark_price_available?'Mark price disponível':null,p.open_interest_available?'Open interest disponível':null,p.active_contract_count!=null?'Contratos ativos: '+p.active_contract_count:null,p.error_type?'Erro: '+p.error_type:null].filter(Boolean).join(' • ');
-   return '<tr><td>'+esc(p.name)+'</td><td>'+esc(labels[p.status]||p.status)+'</td><td>'+last+'</td><td>'+esc(p.detail)+(extras?' • '+esc(extras):'')+'</td></tr>';
+   const feed=[p.feed_observed_at,p.mark_data_at,p.open_interest_data_at,p.underlying_index_time].filter(Boolean).map(esc).join(' • ')||'Sem timestamp de feed';
+   const extras=[p.freshness_status?'Frescor: '+(p.freshness_status==='fresh'?'recente':p.freshness_status==='stale'?'desatualizado':'desconhecido'):null,p.freshness_age_seconds!=null?'Idade da última vela: '+p.freshness_age_seconds+'s':null,p.mark_price_available?'Mark price disponível':null,p.open_interest_available?'Open interest disponível':null,p.active_contract_count!=null?'Contratos ativos: '+p.active_contract_count:null,p.error_type?'Erro: '+p.error_type:null].filter(Boolean).join(' • ');
+   return '<tr><td>'+esc(p.name)+'</td><td>'+esc(labels[p.status]||p.status)+'</td><td>'+feed+'</td><td>'+last+'</td><td>'+esc(p.detail)+(extras?' • '+esc(extras):'')+'</td></tr>';
   }).join('');
-  output.innerHTML='<strong>Verificação concluída</strong><p class="small muted">Ativo de teste: '+esc(data.symbol)+' • '+esc(data.checked_at)+'. A checagem pública é pontual, não monitoramento contínuo.</p><div class="table-wrap"><table><thead><tr><th>Plataforma</th><th>Estado</th><th>Último uso registrado</th><th>Escopo / limite</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small muted">'+(data.notes||[]).map(esc).join(' ')+'</p>';
+  output.innerHTML='<strong>Verificação concluída</strong><p class="small muted">Ativo de teste: '+esc(data.symbol)+' • '+esc(data.checked_at)+'. A checagem pública é pontual, não monitoramento contínuo.</p><div class="table-wrap"><table><thead><tr><th>Plataforma</th><th>Estado</th><th>Feed observado</th><th>Última previsão no diário</th><th>Escopo / limite</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small muted">'+(data.notes||[]).map(esc).join(' ')+'</p>';
  }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
 });
 })();
