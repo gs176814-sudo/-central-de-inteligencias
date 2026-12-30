@@ -1,4 +1,4 @@
- > ## Estado confirmado — 30/12/2026 (após PR #167)
+> ## Estado confirmado — 30/12/2026 (após PR #167)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -10,7 +10,7 @@
 > - PR #155 integrada: navegação por âncoras em nove áreas da Inteligência de Mercado.
 > - PR #156 integrada: navegação por propostas, paper trading/risco e auditoria; atalho para aprovações.
 > - PR #157 integrada: navegação por execução/orquestração da Equipe de IA; atalhos para agentes, tarefas e projetos.
- > - PR #159 integrada: navegação por âncoras para oito cartões de plataforma.
+> - PR #159 integrada: navegação por âncoras para oito cartões de plataforma.
 > - PR #160 integrada: reconciliação documental; PR #161 confirma o deploy #159 como live.
 > - PR #162 integrada: testes de regressão de persistência e separação por fonte; CI run `52729804991` aprovado (406 testes).
 > - PR #163 integrada: Visão Geral é a página inicial e contém atalho destacado para o Gerente-Geral; CI run `52730027175` aprovado.
@@ -21,7 +21,7 @@
 
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #145–#159 integradas; UI em publicação manual no Render  
+**Revisão:** 30/12/2026 — PRs #145–#168 integradas; Render live no commit publicado da PR #167  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -32,8 +32,8 @@
 
 - Main contém PRs #127–#167 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
-- Render: deploy mais recente `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
-- AutoDeploy Render desligado; publicação é manual. PRs #145, #149 e #153–#156 já tiveram deploy live; deploy que inclui PRs #157–#159 está em andamento.
+- Render: deploy mais recente `dep-dcqdq3flk1mc73auq8b0`, status `live`, commit `11d09ab37349653dd9dbeda7c43ef1342765ae84`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
+- AutoDeploy Render desligado; publicação é manual. PRs #145, #149, #153–#156 e #167 estão publicadas; PRs #162–#166 são testes/documentação e não exigem runtime adicional.
 - Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
 - Testes manuais visuais/E2E do CEO permanecem adiados; CI e health checks comprovam apenas qualidade automatizada e saúde básica.
 
