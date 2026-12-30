@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from central.forecast_evaluation import (
     apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons,
+    summarize_forecast_performance,
 )
 
 
@@ -111,6 +112,75 @@ class ForecastEvaluationTests(unittest.TestCase):
         fetch.assert_not_called()
         self.assertEqual(result, record)
 
+
+    def test_performance_summary_hides_accuracy_below_minimum_sample(self):
+        records = []
+        for index in range(29):
+            record = forecast("long")
+            record["source"] = "Binance Spot public OHLCV"
+            record["market_context"] = {"bias": "bullish"}
+            record["evaluation"]["1h"] = {
+                "status": "evaluated",
+                "direction_correct": index < 20,
+                "directional_return_pct": 1.0 if index < 20 else -1.0,
+            }
+            records.append(record)
+        summary = summarize_forecast_performance(records)
+        self.assertEqual(summary["groups_count"], 1)
+        group = summary["groups"][0]
+        self.assertEqual(group["n"], 29)
+        self.assertEqual(group["sample_status"], "insufficient_sample")
+        self.assertIsNone(group["accuracy_pct"])
+        self.assertIsNone(group["wilson_95_pct"])
+
+    def test_performance_summary_groups_by_asset_timeframe_source_regime_direction_and_horizon(self):
+        records = []
+        for index in range(30):
+            record = forecast("long")
+            record["source"] = "Binance Spot public OHLCV"
+            record["market_context"] = {"bias": "bullish"}
+            record["evaluation"]["1h"] = {
+                "status": "evaluated",
+                "direction_correct": index < 20,
+                "directional_return_pct": 1.5 if index < 20 else -0.5,
+            }
+            records.append(record)
+        for index in range(30):
+            record = forecast("short")
+            record.update({"symbol": "ETHUSDT", "interval": "4h", "source": "Manual CSV: Quotex"})
+            record["market_context"] = {"bias": "bearish"}
+            record["evaluation"]["4h"] = {
+                "status": "evaluated",
+                "direction_correct": index < 18,
+                "directional_return_pct": 2.0 if index < 18 else -1.0,
+            }
+            records.append(record)
+        summary = summarize_forecast_performance(records)
+        self.assertEqual(summary["groups_count"], 2)
+        self.assertEqual(summary["directional_outcomes"], 60)
+        first = next(x for x in summary["groups"] if x["symbol"] == "BTCUSDT")
+        second = next(x for x in summary["groups"] if x["symbol"] == "ETHUSDT")
+        self.assertEqual(first["accuracy_pct"], 66.6667)
+        self.assertEqual(first["sample_status"], "provisional_sample")
+        self.assertIsNotNone(first["wilson_95_pct"])
+        self.assertEqual(second["source"], "Manual CSV: Quotex")
+        self.assertEqual(second["regime"], "bearish")
+        self.assertEqual(second["direction"], "short")
+        self.assertEqual(second["horizon"], "4h")
+        self.assertEqual(second["sample_status"], "provisional_sample")
+
+    def test_performance_summary_does_not_count_unavailable_or_no_entry_as_directional(self):
+        record = forecast(None)
+        record["evaluation"]["1h"] = {
+            "status": "evaluated", "direction_correct": None,
+            "directional_return_pct": None,
+        }
+        record["evaluation"]["4h"] = {"status": "unavailable"}
+        summary = summarize_forecast_performance([record])
+        self.assertEqual(summary["evaluated_horizons"], 1)
+        self.assertEqual(summary["non_directional_outcomes"], 1)
+        self.assertEqual(summary["unavailable_horizons"], 1)
+        self.assertEqual(summary["groups_count"], 0)
 
     def test_non_binance_forecasts_are_not_evaluated_using_binance_proxy(self):
         for source in ("MetaTrader5 local bridge", "Manual CSV: Quotex"):
