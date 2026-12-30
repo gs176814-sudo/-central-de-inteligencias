@@ -574,14 +574,14 @@ class MarketApiRouteTests(unittest.TestCase):
             "/api/market/backtest",
             headers=self.headers,
             json={
-                "symbol": "BTCUSDT", "interval": "1h", "limit": 100,
+                "symbol": "BTCUSDT", "interval": "1h", "limit": 999,
                 "initial_capital": 1000, "fee_bps": 10, "slippage_bps": 5, "spread_bps": 20,
             },
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["market"], "Binance Spot")
         self.assertEqual(response.json()["trades"], 0)
-        fetch.assert_called_once()
+        fetch.assert_called_once_with("BTCUSDT", "1h", 999)
         backtest.assert_called_once()
         self.assertEqual(backtest.call_args.kwargs["spread_bps"], 20)
 
@@ -596,7 +596,7 @@ class MarketApiRouteTests(unittest.TestCase):
             "/api/market/backtest/walk-forward",
             headers=self.headers,
             json={
-                "symbol": "BTCUSDT", "interval": "1h", "limit": 300,
+                "symbol": "BTCUSDT", "interval": "1h", "limit": 999,
                 "initial_capital": 1000, "fee_bps": 10,
                 "slippage_bps": 5, "spread_bps": 20,
                 "train_window": 200, "test_window": 100,
@@ -608,7 +608,18 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(walk_forward.call_args.kwargs["spread_bps"], 20)
         self.assertEqual(walk_forward.call_args.kwargs["train_window"], 200)
         self.assertEqual(walk_forward.call_args.kwargs["test_window"], 100)
-        fetch.assert_called_once()
+        fetch.assert_called_once_with("BTCUSDT", "1h", 999)
+
+    def test_backtest_routes_reject_1000_closed_candles(self):
+        payload = {
+            "symbol": "BTCUSDT", "interval": "1h", "limit": 1000,
+            "initial_capital": 1000, "fee_bps": 10, "slippage_bps": 5, "spread_bps": 20,
+        }
+        response = self.client.post("/api/market/backtest", headers=self.headers, json=payload)
+        self.assertEqual(response.status_code, 422)
+        payload.update({"train_window": 200, "test_window": 100})
+        response = self.client.post("/api/market/backtest/walk-forward", headers=self.headers, json=payload)
+        self.assertEqual(response.status_code, 422)
 
     @patch("central.server.fetch_klines", return_value=[["open", "high", "low", "close", "volume", "close_time", str(int(__import__("time").time() * 1000))], ["open", "high", "low", "close", "volume", "close_time", str(int(__import__("time").time() * 1000))]])
     @patch("central.server.fetch_futures_context", return_value={
