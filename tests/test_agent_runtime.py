@@ -281,6 +281,15 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertGreaterEqual(sleep_mock.call_count, 2)
         self.assertEqual([x["group"] for x in result["roles"][:3]], ["Grupo 1 • Inteligência de mercado"] * 3)
         self.assertEqual([x["group"] for x in result["roles"][3:6]], ["Grupo 2 • Validação e controle"] * 3)
+        prompts = {call.args[0]: call.args[1] for call in mocked.call_args_list}
+        volume_prompt = prompts["Volume e Liquidez"]
+        self.assertIn("tick_volume do MT5", volume_prompt)
+        self.assertIn("Trade Tape", volume_prompt)
+        self.assertIn("lado/aggressor e timestamp verificáveis", volume_prompt)
+        self.assertIn("liquidez passiva, não fluxo executado", volume_prompt)
+        technical_prompt = prompts["Analista Técnico"]
+        self.assertIn("pivôs confirmados", technical_prompt)
+        self.assertIn("rompimentos somente no fechamento", technical_prompt)
 
     def test_extracts_text_from_openai_compatible_content_parts(self):
         self.assertEqual(
