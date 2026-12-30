@@ -5,10 +5,10 @@
 
 ## Estado atual — evidência técnica
 
-- Main contém PRs #127–#142 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141.
+- Main contém PRs #127–#143 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141.
 - PR #142 integrada por squash em `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
-- Render: deploy mais recente `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- PRs #137–#142 estão publicadas. AutoDeploy desligado; deploy manual.
+- Render: deploy mais recente `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
+- PRs #137–#143 estão publicadas. AutoDeploy desligado; deploy manual.
 - Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
 - CI e health checks não substituem validação funcional visual/E2E pelo CEO.
 
@@ -65,7 +65,7 @@
 ## Pendências atuais de engenharia
 
 - [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
-- [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes). Checks públicos read-only Spot/Futures/Options; Margin não consultado; MT5/IQ Option/Quotex exibem somente última previsão registrada. Deploy Render pendente.
+- [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes). Checks públicos read-only Spot/Futures/Options; Margin não consultado; MT5/IQ Option/Quotex exibem somente última previsão registrada. Publicada no Render no deploy `dep-dcq6o4p42hec73amvqm0`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200.
 - [ ] P1: validação visual/mobile/desktop e E2E permanece adiada a pedido do CEO.
 - [ ] P2: paper trade mantém o spread observado na entrada como premissa de saída; spread histórico de saída e impacto de mercado não são observados.
 - [ ] P2: walk-forward usa grade SMA pequena e até 500 candles; resultados podem sobreajustar e não demonstram robustez estatística.
