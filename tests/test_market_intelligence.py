@@ -207,6 +207,18 @@ class MarketIntelligenceTests(unittest.TestCase):
                 candles[-1][5] = str(invalid)
                 with self.assertRaises(ValueError):
                     analyze_klines("BTCUSDT", "1h", candles)
+                candles = make_candles([100.0] * 60)
+                candles[-1][7] = str(invalid)
+                with self.assertRaises(ValueError):
+                    analyze_klines("BTCUSDT", "1h", candles)
+                candles = make_candles([100.0] * 60)
+                candles[-1][10] = str(invalid)
+                with self.assertRaises(ValueError):
+                    analyze_klines("BTCUSDT", "1h", candles)
+        candles = make_candles([100.0] * 60)
+        candles[-1][10] = "101"
+        with self.assertRaisesRegex(ValueError, "excede o volume financeiro total"):
+            analyze_klines("BTCUSDT", "1h", candles)
 
 
     def test_rejects_inconsistent_ohlc_ranges(self):
