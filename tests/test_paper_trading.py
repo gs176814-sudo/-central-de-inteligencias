@@ -54,6 +54,22 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(trade["source"], "Binance Spot klines")
         self.assertEqual(trade["interval"], "1h")
 
+    def test_quoted_spread_is_applied_on_both_sides(self):
+        baseline = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0,
+        })
+        spread_trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        self.assertAlmostEqual(spread_trade["entry_price"], 100.1)
+        self.assertEqual(spread_trade["spread_bps"], 20)
+        baseline_closed = close_paper_trade(baseline, 110)
+        spread_closed = close_paper_trade(spread_trade, 110)
+        self.assertAlmostEqual(spread_closed["exit_price"], 109.89)
+        self.assertLess(spread_closed["net_pnl"], baseline_closed["net_pnl"])
+
     def test_stop_and_target_must_match_long_direction(self):
         with self.assertRaises(ValueError):
             open_paper_trade({
