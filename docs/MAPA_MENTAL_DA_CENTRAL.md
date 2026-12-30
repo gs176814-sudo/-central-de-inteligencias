@@ -939,8 +939,10 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 
 - Serviço: srv-dco4dr4ipgvc73e945r0; AutoDeploy permanece desligado.
 - Deploy manual solicitado após o merge: dep-dcqh5jivcj2c739l8tcg, commit 72a090fcf450f66199c1d11cc1dbf9aaf41890f2.
-- Último estado observado: build_in_progress. **Não marcar como live até Render confirmar live e health checks após a troca de instância.**
-- Próximo passo: acompanhar o mesmo deploy; não disparar publicação duplicada. Depois de live, validar /health, rota principal e logs de inicialização.
+- **Deploy concluído e live:** dep-dcqh5jivcj2c739l8tcg, commit 72a090fcf450f66199c1d11cc1dbf9aaf41890f2.
+- Build bld-dcqh5jivcj2c739l8td0 terminou com sucesso; evento deploy_ended registrou succeeded em 2026-12-30 14:19:30 UTC.
+- Logs da nova instância confirmam Application startup complete, HEAD / 200, GET / 200 e verificações repetidas GET /health 200 após a troca.
+- Não há deploy pendente conhecido para esse commit. AutoDeploy segue desligado; futuras mudanças de runtime exigem publicação manual.
 
 ### Limites explícitos que permanecem
 
