@@ -1728,7 +1728,7 @@ def market_analysis(
     symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
-    source: str = Query(default="auto"),
+    source: str = Query(default="binance_spot"),
     venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
@@ -2358,7 +2358,7 @@ def run_multi_agent_market_review(
     symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
-    source: str = Query(default="auto"),
+    source: str = Query(default="binance_spot"),
     venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
@@ -2372,7 +2372,7 @@ def create_market_agent_forecast(
     symbol: str = Query(default="BTCUSDT", min_length=1, max_length=32),
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=60, le=500),
-    source: str = Query(default="auto"),
+    source: str = Query(default="binance_spot"),
     venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
@@ -2774,7 +2774,7 @@ def _load_market_candles(
     symbol: str, interval: str, limit: int,
     source: str = "auto", venue: str | None = None,
 ) -> tuple[str, str, int, list[list], str, dict[str, Any] | None]:
-    """Load candles from an explicitly selected source or the legacy safe fallback."""
+    """Load candles from an explicit source; legacy auto fallback is opt-in only."""
     candidate = str(symbol or "").strip().upper()
     if not MT5_SYMBOL_PATTERN.fullmatch(candidate):
         raise ValueError("Símbolo inválido.")
@@ -2815,7 +2815,7 @@ def _load_market_candles(
             raise MarketDataError("O CSV selecionado não contém candles fechados suficientes.")
         return candidate, interval, limit, candles, manual_data["source"], manual_data
 
-    # Legacy automatic mode is retained for existing clients and historical routes.
+    # Legacy automatic mode is retained only when a caller explicitly requests source=auto.
     if re.fullmatch(r"[A-Z0-9]{5,20}", candidate):
         candidate, interval, limit = validate_request(candidate, interval, limit)
         try:
