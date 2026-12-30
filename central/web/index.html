@@ -668,10 +668,12 @@ function liquidityEvidence(data){
  const b=data.liquidity;
  if(!b)return '<h4>Liquidez e livro de ofertas</h4><p class="small muted">Dados indisponíveis ou não solicitados • Estado: '+esc(data.liquidity_status||'não consultado')+'.</p>';
  const status=data.liquidity_status||b.status||'disponível';
- const gap=b.reference_time_gap_seconds==null?'—':fmt(b.reference_time_gap_seconds,1)+'s';
- const deviation=b.reference_price_deviation_pct==null?'—':fmt(b.reference_price_deviation_pct,4)+'%';
- const imbalance=b.depth_imbalance==null?'—':fmt(b.depth_imbalance*100,2)+'%';
- return '<h4>Liquidez e livro de ofertas</h4><p class="small muted">Estado: '+esc(status)+' • Snapshot recebido em '+esc(b.observed_at||'horário indisponível')+'</p><div class="market-levels"><div><span>Spread</span><strong>'+fmt(b.spread_bps,2)+' bps</strong></div><div><span>Bid / ask</span><strong>'+fmt(b.best_bid,8)+' / '+fmt(b.best_ask,8)+'</strong></div><div><span>Profundidade bid / ask (1%)</span><strong>'+fmt(b.bid_depth_quote_1pct,2)+' / '+fmt(b.ask_depth_quote_1pct,2)+'</strong></div><div><span>Desequilíbrio bid/ask</span><strong>'+imbalance+'</strong></div><div><span>Desvio do preço de referência</span><strong>'+deviation+'</strong></div><div><span>Tempo candle → livro</span><strong>'+gap+'</strong></div><div><span>Microprice vs mid</span><strong>'+fmt(b.microprice_deviation_bps,2)+' bps</strong></div></div><ul>'+(b.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(b.reference_consistency_warnings?.length?'<p class="small">'+b.reference_consistency_warnings.map(esc).join(' • ')+'</p>':'');
+ const show=(v,d=2,suffix='')=>v==null||!Number.isFinite(Number(v))?'—':fmt(v,d)+suffix;
+ const gap=show(b.reference_time_gap_seconds,1,'s');
+ const deviation=show(b.reference_price_deviation_pct,4,'%');
+ const imbalance=show(b.depth_imbalance==null?null:b.depth_imbalance*100,2,'%');
+ const spread=b.spread_bps!=null?show(b.spread_bps,2,' bps'):b.spread_pct!=null?show(b.spread_pct,4,'%'):show(b.spread,8);
+ return '<h4>Liquidez e livro de ofertas</h4><p class="small muted">Estado: '+esc(status)+' • Snapshot recebido em '+esc(b.observed_at||'horário não fornecido pela fonte')+'</p><div class="market-levels"><div><span>Spread</span><strong>'+spread+'</strong></div><div><span>Bid / ask</span><strong>'+show(b.best_bid,8)+' / '+show(b.best_ask,8)+'</strong></div><div><span>Profundidade bid / ask (1%)</span><strong>'+show(b.bid_depth_quote_1pct,2)+' / '+show(b.ask_depth_quote_1pct,2)+'</strong></div><div><span>Desequilíbrio bid/ask</span><strong>'+imbalance+'</strong></div><div><span>Desvio do preço de referência</span><strong>'+deviation+'</strong></div><div><span>Tempo candle → livro</span><strong>'+gap+'</strong></div><div><span>Microprice vs mid</span><strong>'+show(b.microprice_deviation_bps,2,' bps')+'</strong></div></div><ul>'+(b.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(b.reference_consistency_warnings?.length?'<p class="small">'+b.reference_consistency_warnings.map(esc).join(' • ')+'</p>':'');
 }
 function render(data){
  const i=data.indicators||{}, l=data.levels||{}, pa=data.price_action||{};
