@@ -54,6 +54,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     taker_buy_ratio = indicators.get("taker_buy_ratio_20")
     if taker_buy_ratio is not None:
         volume_note += f"; taker-buy reportado = {taker_buy_ratio:.1%} do volume-base nos últimos 20 candles"
+    quote_volume = indicators.get("quote_volume_20_sum")
+    trade_count = indicators.get("trade_count_20_sum")
 
     macro_evidence = []
     for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda"), ("ibc_br", "IBC-Br")):
@@ -142,6 +144,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "evidence": [
                 f"Qualidade do volume: {volume_evidence.get('status', 'não informada')}; tipo: {snapshot.get('volume_source', volume_evidence.get('volume_type', 'origem não especificada'))}.",
                 "Volume do último candle comparado à média dos 20 candles anteriores; média dos últimos 5 comparada à mesma referência.",
+                *([f"Volume cotado acumulado nos últimos 20 candles: {quote_volume:.8g}."] if quote_volume is not None else ["Volume cotado não disponibilizado pela fonte selecionada."]),
+                *([f"Quantidade de negócios reportada nos últimos 20 candles: {trade_count}."] if trade_count is not None else ["Contagem de negócios não disponibilizada pela fonte selecionada."]),
                 *([f"Proporção taker-buy reportada: {taker_buy_ratio:.4f}; não é inferência de fluxo institucional."] if taker_buy_ratio is not None else ["Fluxo agressor taker-buy não disponibilizado ou não validável pela fonte."]),
                 *(
                     [
