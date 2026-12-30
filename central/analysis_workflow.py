@@ -150,6 +150,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
                 *(
                     [
                         f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
+                        f"Profundidade nocional até 0,1%: compra {liquidity.get('bid_depth_quote_0_1pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_0_1pct', 'n/d')}.",
+                        f"Profundidade nocional até 0,5%: compra {liquidity.get('bid_depth_quote_0_5pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_0_5pct', 'n/d')}.",
                         f"Profundidade nocional até 1%: compra {liquidity['bid_depth_quote_1pct']:.8g}; venda {liquidity['ask_depth_quote_1pct']:.8g}.",
                         f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
                         liquidity.get("spread_calculation", "Fórmula do spread não fornecida pela fonte."),
