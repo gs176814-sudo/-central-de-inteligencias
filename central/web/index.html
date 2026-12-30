@@ -768,7 +768,7 @@ async function refreshForecasts(){
   forecastHistoryHasMore=Boolean(data.has_more);
   renderForecastHistoryList();
   const s=data.summary||{};
-  fh('#forecastHistorySummary').innerHTML='<strong>Registros totais:</strong> '+(s.total??0)+' • <strong>Janela estatística:</strong> '+(s.window_records??0)+' • <strong>Propostas na janela:</strong> '+(s.proposals??0)+' • <strong>Sem entrada:</strong> '+(s.no_entry??0)+' • <strong>Concluídas:</strong> '+(s.completed_evaluation??0)+' • <strong>Parciais:</strong> '+(s.partial_evaluation??0)+' • <strong>Pendentes:</strong> '+(s.pending_evaluation??0)+' • <strong>Atualizados agora:</strong> '+(evaluationRun.updated??0)+(evaluationRun.errors?.length?' • <strong>Avisos:</strong> '+evaluationRun.errors.length:'');
+  fh('#forecastHistorySummary').innerHTML='<strong>Registros totais:</strong> '+(data.total_count??s.total??0)+' • <strong>Janela estatística:</strong> '+(s.window_records??0)+' • <strong>Propostas na janela:</strong> '+(s.proposals??0)+' • <strong>Sem entrada:</strong> '+(s.no_entry??0)+' • <strong>Concluídas:</strong> '+(s.completed_evaluation??0)+' • <strong>Parciais:</strong> '+(s.partial_evaluation??0)+' • <strong>Pendentes:</strong> '+(s.pending_evaluation??0)+' • <strong>Atualizados agora:</strong> '+(evaluationRun.updated??0)+(evaluationRun.errors?.length?' • <strong>Avisos:</strong> '+evaluationRun.errors.length:'');
   const perf=data.performance_summary||{};
   const groups=(perf.groups||[]).slice(0,10);
   const performanceRows=groups.map(g=>{
