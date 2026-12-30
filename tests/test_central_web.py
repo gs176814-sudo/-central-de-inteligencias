@@ -71,7 +71,11 @@ class WebMvpTests(unittest.TestCase):
 
     def test_forecast_history_shows_sample_gated_performance_summary(self):
         self.assertIn('id="forecastPerformanceSummary"', self.html)
-        self.assertIn("/api/market/forecasts?limit=500", self.html)
+        self.assertIn("/api/market/forecasts?limit=50&offset=0", self.html)
+        self.assertIn('id="loadMoreForecastHistory"', self.html)
+        self.assertIn("total_count", self.html)
+        self.assertIn("has_more", self.html)
+        self.assertIn("Carregar mais 50 registros", self.html)
         self.assertIn("performance_summary", self.html)
         self.assertIn("accuracy_pct", self.html)
         self.assertIn("wilson_95_pct", self.html)
