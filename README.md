@@ -31,7 +31,8 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #179 integrada: CI seleciona módulos afetados por diff com fallback fail-safe para suíte completa; run `52758523782` aprovado (432 testes em 4,371s). O catálogo atualizado tem 36 módulos.
 - PR #180 integrada: walk-forward seleciona parâmetros pela mediana e estabilidade dos blocos internos anteriores ao OOS; CI run `52758998383` aprovou 433 testes em 6,809s. Publicada no Render: deploy `dep-dcqgdd3l550s73bnr41g` `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`; logs confirmam startup e HTTP 200 em `/` e `/health`.
 - PR #182 integrada: seletor ignora Markdown/RST/AsciiDoc conhecido em diffs mistos e executa a suíte dedicada ao próprio seletor; CI run `52759765320` aprovou 12 testes direcionados. PR #182 não altera runtime e não exige deploy. PR #183 foi encerrada como duplicata da #182.
-- PR #184 integrada: monitor automático de paper trades usa spread do livro Spot somente quando o snapshot local chega entre -5s e +30s do candle gatilho; fora da janela registra fallback para spread de entrada. CI run `52761015620` aprovou 440 testes em 7,429s. Deploy Render manual pendente.
+- PR #185 em andamento: workflow GitHub Actions agenda avaliação de previsões a cada 15 minutos, com limite de três por chamada e sem ordens. Para ativar, adicionar o secret Actions `CENTRAL_CEO_TOKEN` com o mesmo valor do `CEO_TOKEN` do Render; sem o secret, o workflow não chama a API.
+- PR #184 integrada: monitor automático de paper trades usa spread do livro Spot somente quando o snapshot local chega entre -5s e +30s do candle gatilho; fora da janela registra fallback para spread de entrada. CI run `52761015620` aprovou 440 testes em 7,429s. Publicada no Render `dep-dcqgimnb9u1s73cnd250` `live`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`; logs confirmam startup e HTTP 200.
 - Catálogo atual: 36 módulos e 435 métodos de teste. Última suíte completa: #180 com 433 testes; validação posterior do seletor: #182 com 12 testes específicos. Não repetir suíte completa sem novo impacto técnico.
 
 - Deploy Render mais recente `dep-dcqgdd3l550s73bnr41g` está `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`, inclui a PR #180. Build/deploy succeeded; logs confirmam startup e HTTP 200 em `/` e `/health`. AutoDeploy desligado; o head atual `7760189...` só acrescenta documentação.
@@ -93,7 +94,9 @@ Funcionalidades já implementadas no código:
 - PR #145: fechamento manual do paper trade consulta spread atual do livro Spot e registra proveniência; fallback explícito para spread de entrada se indisponível.
 - PR #140 foi encerrada sem merge e substituída pela PR #141.
 
-**Última publicação Render atualmente live:** deploy `dep-dcqgdd3l550s73bnr41g`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`, inclui PR #180. PR #184 já está integrada, mas aguarda deploy manual; AutoDeploy desligado.
+**Ativação da avaliação agendada:** após merge da PR #185, adicionar `CENTRAL_CEO_TOKEN` em GitHub → Settings → Secrets and variables → Actions. Não envie o token pelo chat.
+
+**Última publicação Render:** deploy `dep-dcqgimnb9u1s73cnd250`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`, inclui PR #184. Build/deploy succeeded; logs confirmam `Application startup complete`, `/health` 200, `/` 200, `/api/session/status` 200 e `POST /api/paper/trades/monitor` 200. AutoDeploy desligado.
 
 PR #144 integrada por squash em `0a415e2c362be7ec34d66fd6441c0b732e8fcc2c`; CI `52663297732` aprovado (398 testes); Publicada no Render no deploy `dep-dcq6qbd9el5s7381sd80`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200. A Central de Corretoras agora mostra timestamps de feed e marca a última vela Spot como desatualizada quando passa de duas horas; Futures/Options exibem timestamps de suas fontes públicas.
 
