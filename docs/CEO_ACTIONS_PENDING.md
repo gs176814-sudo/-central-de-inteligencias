@@ -5,13 +5,13 @@
 
 ## Estado publicado — evidência técnica
 
-- Main: `8536d7b1b7d850e90aa9423ce6927afa4d92264b` (PR #127). Render ainda executa `323991f20ca6928b5694ceb88b86e3b434a96e1a`; AutoDeploy desligado e publicação manual do novo commit pendente de confirmação do workspace.
+- Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy desligado.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
 - PR #120 integrada: atalhos IQ Option/Quotex abrem importação CSV com origem pré-selecionada.
 - CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
-- Render: versão anterior continua live; novo commit do main aguarda deploy manual e verificação `/` + `/health`.
+- Render: deploy `dep-dcq4v8o473hc739s2b80` live; logs pós-deploy confirmaram inicialização, `GET /health` HTTP 200 e `GET /` HTTP 200.
 - A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
 ## Entregas concluídas — Macro e Notícias (PR #127 integrada no main)
@@ -25,7 +25,7 @@
 ## Engenharia em andamento
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main `8536d7b1b7d850e90aa9423ce6927afa4d92264b`; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
-- [ ] Publicar o novo main no Render após confirmação do workspace; AutoDeploy continua desligado.
+- [x] Publicar o novo main no Render; deploy `dep-dcq4v8o473hc739s2b80` live e endpoints básicos respondendo HTTP 200. AutoDeploy continua desligado.
 - [x] **PR #122 — seleção explícita de fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. CI PR `52637263281` e pós-merge `52637496215` aprovados. Render deploy `dep-dcq4683rjlhs73f2kmhg` live; `/` e `/health` responderam HTTP 200. PRs #117 e #121 encerradas como branches obsoletas.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
 - [x] Corrigir o aviso de configuração da conta privada Binance: UI/backend orientam confirmar elegibilidade com suporte oficial antes de qualquer credencial e não contornar HTTP 451. Correção publicada no Render no commit `323991f`.
