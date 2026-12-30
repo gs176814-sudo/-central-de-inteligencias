@@ -785,7 +785,8 @@ fh('#loadMoreForecastHistory').addEventListener('click',async()=>{
  const button=fh('#loadMoreForecastHistory');button.disabled=true;
  try{
   const page=await api('/api/market/forecasts?limit=50&offset='+forecastHistoryOffset);
-  forecastHistoryItems=forecastHistoryItems.concat(page.items||[]);
+  const seen=new Set(forecastHistoryItems.map(item=>item.id));
+  forecastHistoryItems=forecastHistoryItems.concat((page.items||[]).filter(item=>!seen.has(item.id)));
   forecastHistoryOffset=Number(page.offset||0)+(page.items||[]).length;
   forecastHistoryHasMore=Boolean(page.has_more);
   renderForecastHistoryList();
