@@ -43,9 +43,9 @@
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
 - [x] Corrigir o aviso de configuração da conta privada Binance: UI/backend orientam confirmar elegibilidade com suporte oficial antes de qualquer credencial e não contornar HTTP 451. Correção publicada no Render no commit `323991f`.
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
-- [ ] **PR #135 — curva completa do backtest:** aberta; elimina truncamento da equity curve para que o drawdown possa ser auditado com todos os pontos (máximo 500 candles). CI run `52655433681` queued na última consulta. [PR #135](https://github.com/gs176814-sudo/-central-de-inteligencias/pull/135).
+- [x] **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` aprovado (`unit-tests`). Remove truncamento de 200 observações; mantém limite de 500 candles e inclui teste de reconstrução independente do drawdown. Deploy Render pendente.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
-- [ ] Confirmar deploy Render `dep-dcq5ub59el5s73futs10` como `live` e verificar `/` + `/health` HTTP 200; AutoDeploy desligado.
+- [ ] Publicar o main atualizado com PR #135 no Render (AutoDeploy desligado) e confirmar `/` + `/health` HTTP 200.
 
 ## Validação manual do CEO — adiada a pedido do CEO
 
