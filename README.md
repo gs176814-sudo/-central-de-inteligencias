@@ -58,7 +58,7 @@ Funcionalidades já implementadas no código:
 - PR #142: resumo de desempenho de previsões com gate de amostra.
 - PR #140 foi encerrada sem merge e substituída pela PR #141.
 
-**Última publicação Render:** deploy `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
+**Última publicação Render:** deploy `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
 
 ## Documentação de operação
 
