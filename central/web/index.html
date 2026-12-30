@@ -412,7 +412,7 @@ function render(){
  $('#projectList').innerHTML=state.projects.map(p=>'<article class="item"><strong>'+safe(p.name)+'</strong><p>'+safe(p.goal)+'</p><p class="small">'+state.tasks.filter(t=>t.project===p.id).length+' tarefa(s) associada(s)</p></article>').join('')||empty('Nenhum projeto.');
  selectOptions($('#taskForm [name=project]'),state.projects,'Sem projeto');selectOptions($('#taskForm [name=agent]'),state.agents,'CEO / sem agente');
 }
-$('[data-page]').forEach(b=>b.addEventListener('click',()=>{$('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===b.dataset.page));$('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page))}));
+$$('[data-page]').forEach(b=>b.addEventListener('click',()=>{$$('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===b.dataset.page));$$('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page))}));
 $$('[data-open]').forEach(b=>b.addEventListener('click',()=>modal(b.dataset.open,true)));
 $$('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('.modal').classList.remove('open')));
 $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)modal(m.id,false)}));
