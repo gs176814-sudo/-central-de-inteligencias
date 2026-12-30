@@ -26,6 +26,8 @@
 
 ## Engenharia em andamento
 
+- [ ] **PR #131 — gate de recompensa líquida no sizing:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/131. Bloqueia quantidade quando a recompensa líquida estimada no alvo é zero ou negativa após taxas/slippage; adiciona métricas auditáveis e teste de regressão. CI ainda sem resultado confirmado; não integrada nem publicada.
+
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
 - [x] Publicar PR #128 e PR #130 no Render; deploy `dep-dcq5iq3l550s73ak38d0` live, com inicialização e `/` + `/health` HTTP 200 confirmados nos logs.
