@@ -14,6 +14,11 @@ class OrderBookTests(unittest.TestCase):
         self.assertEqual(result["depth_side_bias"], "maior profundidade compradora")
         self.assertIn("observed_at", result)
         self.assertEqual(result["observed_at_source"], "local_receipt_time")
+        self.assertIn("spread_pct", result)
+        self.assertLessEqual(result["bid_depth_quote_0_1pct"], result["bid_depth_quote_0_5pct"])
+        self.assertLessEqual(result["bid_depth_quote_0_5pct"], result["bid_depth_quote_1pct"])
+        self.assertLessEqual(result["ask_depth_quote_0_1pct"], result["ask_depth_quote_0_5pct"])
+        self.assertLessEqual(result["ask_depth_quote_0_5pct"], result["ask_depth_quote_1pct"])
         self.assertIn("best_ask - best_bid", result["spread_calculation"])
         self.assertIn("imbalance =", result["depth_calculation"])
 

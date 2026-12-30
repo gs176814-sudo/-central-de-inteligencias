@@ -676,33 +676,44 @@ function liquidityEvidence(data){
  return '<h4>Liquidez e livro de ofertas</h4><p class="small muted">Estado: '+esc(status)+' • Snapshot recebido em '+esc(b.observed_at||'horário não fornecido pela fonte')+'</p><div class="market-levels"><div><span>Spread</span><strong>'+spread+'</strong></div><div><span>Bid / ask</span><strong>'+show(b.best_bid,8)+' / '+show(b.best_ask,8)+'</strong></div><div><span>Profundidade bid / ask (1%)</span><strong>'+show(b.bid_depth_quote_1pct,2)+' / '+show(b.ask_depth_quote_1pct,2)+'</strong></div><div><span>Desequilíbrio bid/ask</span><strong>'+imbalance+'</strong></div><div><span>Desvio do preço de referência</span><strong>'+deviation+'</strong></div><div><span>Tempo candle → livro</span><strong>'+gap+'</strong></div><div><span>Microprice vs mid</span><strong>'+show(b.microprice_deviation_bps,2,' bps')+'</strong></div></div><ul>'+(b.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(b.reference_consistency_warnings?.length?'<p class="small">'+b.reference_consistency_warnings.map(esc).join(' • ')+'</p>':'');
 }
 function render(data){
- const i=data.indicators||{}, l=data.levels||{}, pa=data.price_action||{};
- $('#marketResult').innerHTML=`<div class="market-head"><div><h3>${esc(data.symbol)} <span class="tag">${esc(data.market)} • ${esc(data.interval)}</span></h3><p class="muted small">Fonte: ${esc(data.source)} • Observado em ${esc(new Date(data.observed_at).toLocaleString('pt-BR'))} • Último candle fechado: ${esc(data.last_candle_close_time||'indisponível')} • Frescor: ${esc(data.freshness_status||'não informado')}</p></div><span class="tag ${data.bias==='altista'?'green':data.bias==='baixista'?'red':'yellow'}">Viés ${esc(data.bias)}</span></div><div class="market-grid"><div class="market-value"><span>Último preço</span><strong>${fmt(data.price,8)}</strong></div><div class="market-value"><span>RSI 14</span><strong>${fmt(i.rsi14)}</strong></div><div class="market-value"><span>SMA 20</span><strong>${fmt(i.sma20,8)}</strong></div><div class="market-value"><span>SMA 50</span><strong>${fmt(i.sma50,8)}</strong></div><div class="market-value"><span>Volume / média 20</span><strong>${i.volume_vs_avg20==null?'—':fmt(i.volume_vs_avg20)+'x'}</strong></div><div class="market-value"><span>Volume do candle</span><strong>${fmt(data.volume,4)}</strong></div><div class="market-value"><span>Volume financeiro (moeda de cotação)</span><strong>${data.quote_volume==null?'—':fmt(data.quote_volume,4)}</strong></div><div class="market-value"><span>Negócios no candle</span><strong>${data.trade_count==null?'—':fmt(data.trade_count,0)}</strong></div><div class="market-value"><span>Compras agressoras (agregado do candle)</span><strong>${data.taker_buy_quote_ratio_pct==null?'—':fmt(data.taker_buy_quote_ratio_pct,2)+'%'}</strong></div></div><p class="small muted">Origem do volume: ${esc(data.volume_source||data.volume_source_semantics||'volume informado pela fonte')} • Volume relativo compara o último candle fechado com os 20 candles anteriores.</p><div class="market-levels"><div><span>Resistência observada (20)</span><strong>${fmt(l.resistance_20,8)}</strong></div><div><span>Suporte observado (20)</span><strong>${fmt(l.support_20,8)}</strong></div></div><h4>Gráfico de candles • leitura visual</h4>${candleChart(data.chart_candles)}<h4>Estrutura de preço (OHLCV)</h4><div class="market-levels"><div><span>Estrutura</span><strong>${esc(pa.structure||"indisponível")}</strong></div><div><span>Rompimento no fechamento</span><strong>${esc(pa.breakout||"indisponível")}</strong></div><div><span>Leitura do candle</span><strong>${esc(pa.last_candle_read||"indisponível")}</strong></div><div><span>Volatilidade</span><strong>${esc(pa.volatility_state||"indisponível")}</strong></div></div><p class="market-rationale">${esc(pa.structure_reason||"Estrutura não calculada.")}</p><p class="small muted">${esc(pa.classification_warning||"")}</p><p class="small muted">Rompimento com expansão de volume (heurística 1,5x): ${pa.breakout_volume_expansion_1_5x==null?'não aplicável':pa.breakout_volume_expansion_1_5x?'sim':'não'} • Volume no rompimento: ${pa.breakout_volume_ratio_vs_prior20==null?'—':fmt(pa.breakout_volume_ratio_vs_prior20,2)+'x'}.</p><p class="market-rationale">${esc(data.rationale)}</p><h4>Rastreabilidade dos cálculos</h4><p class="small muted">${esc(data.calculation_audit?.method||'Método de cálculo não informado pela fonte.')}</p><p class="small muted">${esc(data.calculation_audit?.volume_method||'Referência de volume não informada.')}</p>${liquidityEvidence(data)}<h4>Limitações desta leitura</h4><ul>${(data.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`;
-}
-$('#marketSource').addEventListener('change',()=>{
- const source=$('#marketSource').value;
- $('#marketVenueWrap').classList.toggle('hidden',source!=='manual_csv');
- const weekly=$('#marketInterval').querySelector('option[value="1w"]');
- if(weekly)weekly.disabled=source!=='binance_spot';
- if(source!=='binance_spot'&&$('#marketInterval').value==='1w')$('#marketInterval').value='1h';
-});
-$('#marketVenue').addEventListener('change',()=>$('#manualCsvVenue').value=$('#marketVenue').value);
-$('#manualCsvVenue').addEventListener('change',()=>$('#marketVenue').value=$('#manualCsvVenue').value);
-form.addEventListener('submit',async e=>{
- e.preventDefault();
- const token=window.centralGetApiToken?.();
- if(!token){$('#marketStatus').textContent='Conecte o banco primeiro usando o botão no topo.';return;}
- const symbol=$('#marketSymbol').value.trim().toUpperCase(), interval=$('#marketInterval').value;
- const source=$('#marketSource').value,venue=source==='manual_csv'?$('#marketVenue').value:null;
- const params={symbol,interval,limit:'100',source};if(venue)params.venue=venue;if(source==='binance_spot')params.include_liquidity='true';
- const button=$('#marketSubmit');button.disabled=true;button.textContent='Consultando...';$('#marketStatus').textContent='Buscando candles da fonte selecionada...';
- try{
-  const url='/api/market/analysis?'+new URLSearchParams(params);
-  const response=await fetch(url,{headers:{Authorization:'Bearer '+token}});
-  const body=await response.json();
-  if(!response.ok)throw Error(body.detail||'Falha ao consultar mercado ('+response.status+').');
-  render(body);$('#marketStatus').textContent='Consulta concluída. Dados somente leitura.';
- }catch(err){$('#marketResult').innerHTML='<div class="notice">'+esc(err.message)+'</div>';$('#marketStatus').textContent='Consulta não concluída.';}
+  const i=data.indicators||{}, l=data.levels||{}, pa=data.price_action||{};
+  const ve=data.volume_evidence||{}, te=data.technical_evidence||{}, book=data.liquidity||{};
+  const show=(value,d=4)=>value==null?'—':fmt(value,d);
+  const gate=data.radar_gate||{};
+  const gateLabel=gate.status==='approved'?'Gates aprovados':gate.status==='rejected'?'Gates rejeitados':'Gates não executados';
+  const volumeHtml='<h4>Volume negociado e fluxo reportado</h4><div class="market-grid">'+
+   '<div class="market-value"><span>Último candle / média anterior 20</span><strong>'+show(i.volume_vs_avg20,2)+(i.volume_vs_avg20==null?'':'x')+'</strong></div>'+
+   '<div class="market-value"><span>Média dos últimos 5 / média anterior 20</span><strong>'+show(i.volume_sma5_vs_avg20,2)+(i.volume_sma5_vs_avg20==null?'':'x')+'</strong></div>'+
+   '<div class="market-value"><span>Média de volume 20</span><strong>'+show(i.average_volume20,8)+'</strong></div>'+
+   '<div class="market-value"><span>Volume cotado (20 candles)</span><strong>'+show(i.quote_volume_20_sum,4)+'</strong></div>'+
+   '<div class="market-value"><span>Negócios (20 candles)</span><strong>'+show(i.trade_count_20_sum,0)+'</strong></div>'+
+   '<div class="market-value"><span>Taker-buy em volume-base</span><strong>'+(i.taker_buy_ratio_20==null?'—':show(i.taker_buy_ratio_20*100,2)+'%')+'</strong></div>'+
+   '<div class="market-value"><span>Taker-buy em volume cotado</span><strong>'+(i.taker_buy_quote_ratio_20==null?'—':show(i.taker_buy_quote_ratio_20*100,2)+'%')+'</strong></div>'+
+  '</div><p class="small muted">Fonte/tipo: '+esc(data.volume_source||ve.volume_type||'não especificado')+' • Qualidade: '+esc(ve.status||'não informada')+(ve.reason?' • '+esc(ve.reason):'')+'</p>';
+  const liquidityHtml=Object.keys(book).length
+   ? '<h4>Liquidez passiva • livro de ofertas</h4><div class="market-grid">'+
+     '<div class="market-value"><span>Spread</span><strong>'+show(book.spread_bps,4)+' bps</strong></div>'+
+     '<div class="market-value"><span>Spread percentual</span><strong>'+show(book.spread_pct,6)+'%</strong></div>'+
+     '<div class="market-value"><span>Profundidade bid / ask até 0,1%</span><strong>'+show(book.bid_depth_quote_0_1pct,4)+' / '+show(book.ask_depth_quote_0_1pct,4)+'</strong></div>'+
+     '<div class="market-value"><span>Profundidade bid / ask até 0,5%</span><strong>'+show(book.bid_depth_quote_0_5pct,4)+' / '+show(book.ask_depth_quote_0_5pct,4)+'</strong></div>'+
+     '<div class="market-value"><span>Profundidade bid / ask até 1%</span><strong>'+show(book.bid_depth_quote_1pct,4)+' / '+show(book.ask_depth_quote_1pct,4)+'</strong></div>'+
+     '<div class="market-value"><span>Desequilíbrio bid/ask</span><strong>'+show(book.depth_imbalance,4)+'</strong></div>'+
+     '<div class="market-value"><span>Microprice / desvio</span><strong>'+show(book.microprice,8)+' / '+show(book.microprice_deviation_bps,4)+' bps</strong></div>'+
+    '</div><p class="small muted">Recebido em '+esc(book.observed_at||'horário indisponível')+' • '+esc(book.depth_side_bias||'')+' • '+(book.limitations||[]).map(esc).join(' ')+'</p>'
+   : '<h4>Liquidez passiva • livro de ofertas</h4><p class="small muted">Livro não consultado ou indisponível para a fonte selecionada. Profundidade passiva não equivale a volume executado.</p>';
+  const technicalHtml='<h4>Qualidade e evidências técnicas</h4><div class="market-levels">'+
+   '<div><span>Validação OHLC</span><strong>'+esc(te.ohlc_validation||'não informada')+'</strong></div>'+
+   '<div><span>Ordem cronológica</span><strong>'+esc(te.chronological_order||'não informada')+'</strong></div>'+
+   '<div><span>Timestamps</span><strong>'+esc(te.timestamp_validation||'não informados')+'</strong></div>'+
+   '<div><span>Continuidade</span><strong>'+esc(te.continuity_status||'não avaliada')+'</strong></div>'+
+   '<div><span>Amostra</span><strong>'+show(te.sample_size,0)+' candles</strong></div>'+
+   '<div><span>Lacunas detectadas</span><strong>'+show(te.gap_count,0)+'</strong></div>'+
+  '</div><p class="small muted">Status: '+esc(te.status||'não informado')+' • '+(te.limitations||[]).map(esc).join(' ')+'</p>'+
+  (Array.isArray(te.gaps)&&te.gaps.length?'<ul>'+te.gaps.map(g=>'<li>Lacuna após candle '+esc(g.after_candle_index)+': estimativa de '+esc(g.missing_interval_estimate)+' candle(s) ausentes.</li>').join('')+'</ul>':'');
+  const gateHtml=gate.status?'<div class="notice"><strong>'+esc(gateLabel)+'</strong>'+(gate.reasons&&gate.reasons.length?'<ul>'+gate.reasons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</div>':'';
+  $('#marketResult').innerHTML=`<div class="market-head"><div><h3>${esc(data.symbol)} <span class="tag">${esc(data.market)} • ${esc(data.interval)}</span></h3><p class="muted small">Fonte: ${esc(data.source)} • Observado em ${esc(new Date(data.observed_at).toLocaleString('pt-BR'))} • Último candle fechado: ${esc(data.last_candle_close_time||'indisponível')} • Frescor: ${esc(data.freshness_status||'não informado')}</p></div><span class="tag ${data.bias==='altista'?'green':data.bias==='baixista'?'red':'yellow'}">Viés ${esc(data.bias)}</span></div><div class="market-grid"><div class="market-value"><span>Último preço</span><strong>${fmt(data.price,8)}</strong></div><div class="market-value"><span>RSI 14</span><strong>${fmt(i.rsi14)}</strong></div><div class="market-value"><span>SMA 20</span><strong>${fmt(i.sma20,8)}</strong></div><div class="market-value"><span>SMA 50</span><strong>${fmt(i.sma50,8)}</strong></div><div class="market-value"><span>Volume / média anterior 20</span><strong>${i.volume_vs_avg20==null?'—':fmt(i.volume_vs_avg20)+'x'}</strong></div><div class="market-value"><span>Volume do candle</span><strong>${fmt(data.volume,8)}</strong></div></div><div class="market-levels"><div><span>Resistência observada (20)</span><strong>${fmt(l.resistance_20,8)}</strong></div><div><span>Suporte observado (20)</span><strong>${fmt(l.support_20,8)}</strong></div></div><h4>Gráfico de candles • leitura visual</h4>${candleChart(data.chart_candles)}<h4>Estrutura de preço (OHLCV)</h4><div class="market-levels"><div><span>Estrutura</span><strong>${esc(pa.structure||"indisponível")}</strong></div><div><span>Rompimento no fechamento</span><strong>${esc(pa.breakout||"indisponível")}</strong></div><div><span>Leitura do candle</span><strong>${esc(pa.last_candle_read||"indisponível")}</strong></div><div><span>Volatilidade</span><strong>${esc(pa.volatility_state||"indisponível")}</strong></div></div><p class="market-rationale">${esc(pa.structure_reason||"Estrutura não calculada.")}</p><p class="small muted">${esc(pa.classification_warning||"")}</p>${volumeHtml}${liquidityHtml}${technicalHtml}${gateHtml}<p class="market-rationale">${esc(data.rationale)}</p><h4>Limitações desta leitura</h4><ul>${(data.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`;
+ }
+catch(err){$('#marketResult').innerHTML='<div class="notice">'+esc(err.message)+'</div>';$('#marketStatus').textContent='Consulta não concluída.';}
  finally{button.disabled=false;button.textContent='Analisar ativo';}
 });
 })();
@@ -1137,7 +1148,8 @@ function renderCandidates(items){
  items.forEach(x=>{
   const el=document.createElement('article');el.className='guided-result guided-candidate';
   const info=document.createElement('div');const h=document.createElement('strong');h.textContent=x.symbol+' • '+x.bias+' • GATES APROVADOS';
-  const p=document.createElement('p');p.textContent='Preço '+Number(x.price).toLocaleString('pt-BR',{maximumFractionDigits:8})+' • RSI '+(x.rsi==null?'—':x.rsi.toFixed(1))+' • Volume/média '+(x.volume==null?'—':x.volume.toFixed(2)+'x')+' • Spread '+x.spreadBps.toFixed(2)+' bps • Profundidade 1% bid/ask '+x.bidDepth.toLocaleString('pt-BR',{maximumFractionDigits:0})+'/'+x.askDepth.toLocaleString('pt-BR',{maximumFractionDigits:0})+' • Idade do candle '+Math.round(x.freshnessAge)+'s';
+  const n=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('pt-BR',{maximumFractionDigits:d}):'—';
+  const p=document.createElement('p');p.textContent='Preço '+n(x.price,8)+' • RSI '+n(x.rsi,1)+' • Volume/média anterior 20 '+(x.volume==null?'—':n(x.volume)+'x')+' • Média 5/20 '+(x.volumeSma5==null?'—':n(x.volumeSma5)+'x')+' • Taker-buy '+(x.takerBuy==null?'—':n(x.takerBuy*100,1)+'%')+' • Spread '+n(x.spreadBps)+' bps • Profundidade bid/ask 0,1% '+n(x.bidDepth01,0)+'/'+n(x.askDepth01,0)+'; 0,5% '+n(x.bidDepth05,0)+'/'+n(x.askDepth05,0)+'; 1% '+n(x.bidDepth,0)+'/'+n(x.askDepth,0)+' • Lacunas '+n(x.gapCount,0)+' • Idade do candle '+n(x.freshnessAge,0)+'s';
   info.append(h,p);const b=document.createElement('button');b.type='button';b.textContent='Selecionar ativo';
   b.addEventListener('click',()=>{$('guidedSymbol').value=x.symbol;$('guidedAssetMode').value='single';$('guidedSymbolWrap').classList.remove('hidden');guidedCandidateSelected=true;guidedStep=3;renderGuidedStep();status.textContent=x.symbol+' selecionado. Escolha o timeframe e avance para a análise.';});
   el.append(info,b);results.append(el);
@@ -1164,8 +1176,13 @@ async function scan(){
      symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',
      rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,
      volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,
-     spreadBps:Number(book.spread_bps),bidDepth:Number(book.bid_depth_quote_1pct),
-     askDepth:Number(book.ask_depth_quote_1pct),freshnessAge:Number(d.freshness_age_seconds)
+     volumeSma5:Number.isFinite(Number(d.indicators?.volume_sma5_vs_avg20))?Number(d.indicators.volume_sma5_vs_avg20):null,
+     takerBuy:Number.isFinite(Number(d.indicators?.taker_buy_ratio_20))?Number(d.indicators.taker_buy_ratio_20):null,
+     spreadBps:Number(book.spread_bps),
+     bidDepth01:Number(book.bid_depth_quote_0_1pct),askDepth01:Number(book.ask_depth_quote_0_1pct),
+     bidDepth05:Number(book.bid_depth_quote_0_5pct),askDepth05:Number(book.ask_depth_quote_0_5pct),
+     bidDepth:Number(book.bid_depth_quote_1pct),askDepth:Number(book.ask_depth_quote_1pct),
+     gapCount:Number(d.technical_evidence?.gap_count),freshnessAge:Number(d.freshness_age_seconds)
     };
    }));
    settled.push(...batch);

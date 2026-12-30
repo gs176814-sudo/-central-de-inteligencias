@@ -19,6 +19,13 @@ SUPPORTED_INTERVALS = frozenset({
     "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h",
     "8h", "12h", "1d", "3d", "1w", "1M",
 })
+FIXED_INTERVAL_MILLISECONDS = {
+    "1m": 60_000, "3m": 180_000, "5m": 300_000, "15m": 900_000,
+    "30m": 1_800_000, "1h": 3_600_000, "2h": 7_200_000,
+    "4h": 14_400_000, "6h": 21_600_000, "8h": 28_800_000,
+    "12h": 43_200_000, "1d": 86_400_000, "3d": 259_200_000,
+    "1w": 604_800_000,
+}
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
 BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
@@ -44,6 +51,44 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
     if snapshot.get("freshness_status") != "fresh":
         freshness_reason = str(snapshot.get("freshness_reason") or "motivo de frescor indisponível")
         reasons.append(f"Candles não frescos: {freshness_reason}.")
+
+    technical = snapshot.get("technical_evidence") or {}
+    try:
+        technical_sample_size = int(technical.get("sample_size", 0))
+    except (TypeError, ValueError, OverflowError):
+        technical_sample_size = 0
+    technical_valid = (
+        technical.get("status") == "validated"
+        and technical_sample_size >= 50
+        and technical.get("ohlc_validation") == "passed"
+        and technical.get("chronological_order") == "strictly_increasing"
+        and technical.get("timestamp_validation") == "passed"
+    )
+    if not technical_valid:
+        reasons.append("Evidência técnica ausente, incompleta ou não validada (amostra/OHLC/ordem temporal/timestamps).")
+    volume = snapshot.get("volume_evidence") or {}
+    volume_status = str(volume.get("status") or "unavailable")
+    if volume_status != "available":
+        detail = str(volume.get("reason") or "volume comparável indisponível")
+        reasons.append(f"Evidência de volume insuficiente: {detail}.")
+    indicators = snapshot.get("indicators") or {}
+    try:
+        average_volume = float(indicators.get("average_volume20"))
+    except (TypeError, ValueError):
+        average_volume = math.nan
+    try:
+        latest_volume = float(volume.get("latest_closed_candle_volume"))
+    except (TypeError, ValueError):
+        latest_volume = math.nan
+    volume_valid = (
+        volume_status == "available"
+        and math.isfinite(average_volume) and average_volume > 0
+        and math.isfinite(latest_volume) and latest_volume >= 0
+    )
+    if not math.isfinite(average_volume) or average_volume <= 0:
+        reasons.append("Média dos 20 candles anteriores ausente, inválida ou igual a zero.")
+    if not math.isfinite(latest_volume) or latest_volume < 0:
+        reasons.append("Volume do último candle fechado ausente, inválido ou negativo.")
 
     liquidity_status = str(snapshot.get("liquidity_status") or "unavailable")
     liquidity = snapshot.get("liquidity")
@@ -122,6 +167,8 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
         "reasons": reasons,
         "checks": {
             "freshness": snapshot.get("freshness_status") == "fresh",
+            "technical_evidence": technical_valid,
+            "volume_evidence": volume_valid,
             "liquidity_status": liquidity_status,
             "book_timestamp_verified": isinstance(liquidity, dict)
             and liquidity.get("observed_at_source") == "local_receipt_time",
@@ -244,6 +291,8 @@ def _analyze_price_action(opens: list[float], highs: list[float], lows: list[flo
         "volatility_state": volatility, "classification_warning": "Leitura algorítmica descritiva; pivôs dependem de candles posteriores e padrões não são sinais autônomos."}
 
 def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
+    if interval not in SUPPORTED_INTERVALS:
+        raise ValueError("Intervalo não suportado para análise técnica.")
     if len(candles) < 50:
         raise ValueError("São necessários pelo menos 50 candles.")
     try:
@@ -281,6 +330,31 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         raise ValueError("Candles devem estar em ordem cronológica estrita.")
     if any(close_time <= open_time for open_time, close_time in zip(open_times, close_times)):
         raise ValueError("Candles contêm horários de abertura/fechamento inválidos.")
+    if any(close_times[i] >= open_times[i + 1] for i in range(len(open_times) - 1)):
+        raise ValueError("Janelas de candles sobrepostas ou horários de fechamento inconsistentes.")
+    if any(close_times[i] >= close_times[i + 1] for i in range(len(close_times) - 1)):
+        raise ValueError("Horários de fechamento dos candles não são crescentes.")
+
+    expected_interval_ms = FIXED_INTERVAL_MILLISECONDS.get(interval)
+    if expected_interval_ms and any(
+        close_time - open_time != expected_interval_ms - 1
+        for open_time, close_time in zip(open_times, close_times)
+    ):
+        raise ValueError("Duração de candle não corresponde ao intervalo solicitado.")
+    candle_gaps = []
+    if expected_interval_ms:
+        for index in range(1, len(open_times)):
+            actual_delta = open_times[index] - open_times[index - 1]
+            if actual_delta > expected_interval_ms:
+                candle_gaps.append({
+                    "after_candle_index": index - 1,
+                    "missing_interval_estimate": max(0, actual_delta // expected_interval_ms - 1),
+                    "gap_milliseconds": actual_delta - expected_interval_ms,
+                })
+    continuity_status = (
+        "not_assessed_calendar_interval" if interval == "1M"
+        else "gaps_detected" if candle_gaps else "continuous"
+    )
 
     price = closes[-1]
     sma20 = _sma(closes, 20)
@@ -289,21 +363,50 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     rsi14 = rsi_audit["rsi"]
     recent_high = max(highs[-20:])
     recent_low = min(lows[-20:])
+    # Compare the latest closed candle with the 20 preceding candles; exclude
+    # the current candle from its own baseline to avoid diluting volume spikes.
+    # Preserve raw precision for small-volume instruments; round only display ratios.
     average_volume20 = _sma(volumes[:-1], 20)
+    average_volume5 = _sma(volumes[-5:], 5)
     volume_ratio = volumes[-1] / average_volume20 if average_volume20 > 0 else None
-    latest_trade_count = trade_counts[-1]
-    latest_quote_volume = quote_volumes[-1]
-    latest_taker_buy_quote = taker_buy_quote_volumes[-1]
-    has_exchange_trade_evidence = (
-        latest_trade_count is not None and latest_trade_count > 0
-        and latest_quote_volume is not None and latest_quote_volume > 0
-        and latest_taker_buy_quote is not None
-    )
+    volume_sma5_vs_avg20 = average_volume5 / average_volume20 if average_volume20 > 0 else None
+    volume_evidence_status = "available" if average_volume20 > 0 else "unavailable"
+    volume_evidence_reason = None if volume_evidence_status == "available" else "Média de volume dos 20 candles anteriores é zero; não há base comparável."
+
+    # Binance kline optional fields: quote volume, trade count and taker-buy
+    # base/quote volume. MT5/manual adapters may not provide meaningful values.
+    quote_volumes = []
+    trade_counts = []
+    taker_buy_base = []
+    taker_buy_quote = []
+    optional_volume_fields_valid = len(candles) > 0 and all(len(row) > 10 for row in candles)
+    if optional_volume_fields_valid:
+        try:
+            quote_volumes = [float(row[7]) for row in candles]
+            trade_counts = [float(row[8]) for row in candles]
+            taker_buy_base = [float(row[9]) for row in candles]
+            taker_buy_quote = [float(row[10]) for row in candles]
+            optional_values = quote_volumes + trade_counts + taker_buy_base + taker_buy_quote
+            if any(not math.isfinite(value) or value < 0 for value in optional_values):
+                raise ValueError("Campos auxiliares de volume inválidos.")
+        except (TypeError, ValueError, IndexError) as exc:
+            raise ValueError("A fonte retornou campos auxiliares de volume inválidos.") from exc
+    has_quote_volume = bool(quote_volumes) and sum(quote_volumes[-20:]) > 0
+    has_trade_count = bool(trade_counts) and sum(trade_counts[-20:]) > 0
+    taker_total = sum(taker_buy_base[-20:]) if taker_buy_base else 0.0
+    base_total = sum(volumes[-20:])
     taker_buy_ratio = (
-        latest_taker_buy_quote / latest_quote_volume
-        if has_exchange_trade_evidence else None
+        taker_total / base_total
+        if has_trade_count and base_total > 0 and 0 <= taker_total <= base_total * 1.000001
+        else None
     )
-    price_action = _analyze_price_action(opens, highs, lows, closes, volumes, open_times, volume_ratio)
+    quote_taker_total = sum(taker_buy_quote[-20:]) if taker_buy_quote else 0.0
+    quote_total = sum(quote_volumes[-20:]) if quote_volumes else 0.0
+    taker_buy_quote_ratio = (
+        quote_taker_total / quote_total
+        if has_quote_volume and has_trade_count and quote_total > 0 and 0 <= quote_taker_total <= quote_total * 1.000001
+        else None
+    )
 
     if price > sma20 > sma50 and 50 <= rsi14 < 70:
         bias = "altista"
@@ -320,6 +423,12 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         "market": "Binance Spot",
         "interval": interval,
         "source": "Binance public market-data API",
+        "volume_source": "Binance Spot base-asset volume",
+        "volume_source_semantics": "exchange_trade_volume" if has_exchange_trade_evidence else "source_reported_volume",
+        "quote_volume": latest_quote_volume if has_exchange_trade_evidence else None,
+        "trade_count": latest_trade_count if has_exchange_trade_evidence else None,
+        "taker_buy_quote_volume": latest_taker_buy_quote if has_exchange_trade_evidence else None,
+        "taker_buy_quote_ratio_pct": round(latest_taker_buy_ratio * 100, 2) if latest_taker_buy_ratio is not None else None,
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "last_candle_open_time": datetime.fromtimestamp(opened_at / 1000, timezone.utc).isoformat(),
         "last_candle_close_time": datetime.fromtimestamp(closed_at / 1000, timezone.utc).isoformat(),
@@ -352,10 +461,17 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "volume_reference_average_previous_20": round(average_volume20, 12),
             "volume_latest_closed_candle": volumes[-1],
             "volume_20_values": volumes[-20:],
-            "volume_method": "Volume relativo = volume do último candle fechado dividido pela média dos 20 candles fechados imediatamente anteriores; o candle avaliado não participa da própria referência.",
-            "quote_volume_available": has_exchange_trade_evidence,
-            "taker_buy_ratio_method": "Volume financeiro de compras agressoras / volume financeiro total agregado do candle Binance; não é Trade Tape individual nem contém timestamp de cada execução.",
-            "method": "SMA: média aritmética dos fechamentos; RSI14: suavização de Wilder, inicializada pela média simples dos primeiros 14 retornos e atualizada recursivamente; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último candle fechado dividido pela média dos 20 candles anteriores.",
+            "latest_trade_count": latest_trade_count,
+            "latest_quote_volume": latest_quote_volume if has_exchange_trade_evidence else None,
+            "latest_taker_buy_quote_volume": latest_taker_buy_quote if has_exchange_trade_evidence else None,
+            "latest_taker_buy_ratio": round(latest_taker_buy_ratio, 12) if latest_taker_buy_ratio is not None else None,
+            "latest_taker_buy_ratio_pct": round(latest_taker_buy_ratio * 100, 2) if latest_taker_buy_ratio is not None else None,
+            "has_exchange_trade_evidence": has_exchange_trade_evidence,
+            "average_previous_20_volume": round(average_volume20, 12),
+            "quote_volume_20_values": quote_volumes[-20:] if has_quote_volume else None,
+            "trade_count_20_values": trade_counts[-20:] if has_trade_count else None,
+            "taker_buy_base_20_values": taker_buy_base[-20:] if taker_buy_ratio is not None else None,
+            "method": "SMA: média aritmética dos fechamentos; RSI14: suavização de Wilder, inicializada pela média simples dos primeiros 14 retornos e atualizada recursivamente; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último candle dividido pela média dos 20 candles anteriores (exclui o candle atual).",
             "rsi14_formula": "Seed: média dos ganhos/perdas dos primeiros 14 retornos. Depois, média_Wilder_t = (média_Wilder_(t-1) * 13 + valor_t) / 14. RSI = 100 - 100/(1 + RS), RS = média_Wilder_ganhos / média_Wilder_perdas. Os vetores completos e as médias iniciais/finais permitem reproduzir o cálculo."
         },
         "indicators": {
@@ -363,6 +479,53 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "sma50": round(sma50, 8),
             "rsi14": round(rsi14, 2),
             "volume_vs_avg20": round(volume_ratio, 2) if volume_ratio is not None else None,
+            "volume_sma5_vs_avg20": round(volume_sma5_vs_avg20, 2) if volume_sma5_vs_avg20 is not None else None,
+            "average_volume20": average_volume20,
+            "average_volume5": average_volume5,
+            "quote_volume_20_sum": round(sum(quote_volumes[-20:]), 8) if has_quote_volume else None,
+            "trade_count_20_sum": int(sum(trade_counts[-20:])) if has_trade_count else None,
+            "taker_buy_ratio_20": round(taker_buy_ratio, 4) if taker_buy_ratio is not None else None,
+            "taker_buy_quote_ratio_20": round(taker_buy_quote_ratio, 4) if taker_buy_quote_ratio is not None else None,
+        },
+        "volume_evidence": {
+            "status": volume_evidence_status,
+            "reason": volume_evidence_reason,
+            "volume_type": "source_reported",
+            "latest_closed_candle_volume": volumes[-1],
+            "average_previous_20_candles": average_volume20,
+            "latest_vs_previous_20_ratio": round(volume_ratio, 4) if volume_ratio is not None else None,
+            "recent_5_vs_previous_20_ratio": round(volume_sma5_vs_avg20, 4) if volume_sma5_vs_avg20 is not None else None,
+            "quote_volume_available": has_quote_volume,
+            "trade_count_available": has_trade_count,
+            "taker_buy_ratio_available": taker_buy_ratio is not None,
+            "taker_buy_quote_ratio_available": taker_buy_quote_ratio is not None,
+            "taker_buy_ratio_method": "Soma taker-buy base volume / soma base volume dos últimos 20 candles; indisponível quando a fonte não fornece campos válidos.",
+            "taker_buy_quote_ratio_method": "Soma taker-buy quote volume / soma quote volume dos últimos 20 candles; indisponível quando a fonte não fornece campos válidos.",
+            "limitations": [
+                "Volume reportado não é, por si só, prova de fluxo institucional ou direção futura.",
+                "Tick volume de corretoras não equivale necessariamente a volume negociado em bolsa.",
+                "Desequilíbrio de profundidade do livro é liquidez passiva e não substitui volume executado.",
+            ],
+        },
+        "technical_evidence": {
+            "status": "validated",
+            "sample_size": len(candles),
+            "ohlc_validation": "passed",
+            "chronological_order": "strictly_increasing",
+            "timestamp_validation": "passed",
+            "continuity_status": continuity_status,
+            "gap_count": len(candle_gaps),
+            "gaps": candle_gaps[:20],
+            "indicator_methods": {
+                "sma20_sma50": "Média aritmética dos fechamentos dos respectivos períodos.",
+                "rsi14": "Suavização de Wilder com seed de média simples dos primeiros 14 retornos.",
+                "support_resistance": "Máxima e mínima observadas nos últimos 20 candles.",
+                "price_action": "Pivôs locais confirmados por dois candles de cada lado; rompimento exige fechamento.",
+            },
+            "limitations": [
+                "A validação OHLC não comprova integridade independente da fonte.",
+                "Lacunas temporais são reportadas, mas podem refletir sessões/pausas do mercado e exigem interpretação conforme o instrumento.",
+            ],
         },
         "levels": {
             "resistance_20": recent_high,
@@ -436,8 +599,16 @@ def analyze_order_book(order_book: dict) -> dict:
         raise ValueError("Livro de ofertas cruzado ou inconsistente.")
     mid = (best_bid + best_ask) / 2
     spread = best_ask - best_bid
+    bid_depth_levels_01 = [(price, qty) for price, qty in bids if price >= mid * 0.999]
+    ask_depth_levels_01 = [(price, qty) for price, qty in asks if price <= mid * 1.001]
+    bid_depth_levels_05 = [(price, qty) for price, qty in bids if price >= mid * 0.995]
+    ask_depth_levels_05 = [(price, qty) for price, qty in asks if price <= mid * 1.005]
     bid_depth_levels = [(price, qty) for price, qty in bids if price >= mid * 0.99]
     ask_depth_levels = [(price, qty) for price, qty in asks if price <= mid * 1.01]
+    bid_depth_01 = sum(price * qty for price, qty in bid_depth_levels_01)
+    ask_depth_01 = sum(price * qty for price, qty in ask_depth_levels_01)
+    bid_depth_05 = sum(price * qty for price, qty in bid_depth_levels_05)
+    ask_depth_05 = sum(price * qty for price, qty in ask_depth_levels_05)
     bid_depth = sum(price * qty for price, qty in bid_depth_levels)
     ask_depth = sum(price * qty for price, qty in ask_depth_levels)
     total_depth = bid_depth + ask_depth
@@ -469,8 +640,17 @@ def analyze_order_book(order_book: dict) -> dict:
         "bid_levels_within_1pct": len(bid_depth_levels),
         "ask_levels_within_1pct": len(ask_depth_levels),
         "spread_absolute": spread,
+        "spread_pct": round(spread / mid * 100.0, 6),
         "spread_bps": round(spread / mid * 10000, 4),
-        "spread_calculation": "(best_ask - best_bid) / mid_price * 10000; unidade: basis points (bps).",
+        "bid_depth_quote_0_1pct": round(bid_depth_01, 8),
+        "ask_depth_quote_0_1pct": round(ask_depth_01, 8),
+        "bid_depth_quote_0_5pct": round(bid_depth_05, 8),
+        "ask_depth_quote_0_5pct": round(ask_depth_05, 8),
+        "bid_levels_within_0_1pct": len(bid_depth_levels_01),
+        "ask_levels_within_0_1pct": len(ask_depth_levels_01),
+        "bid_levels_within_0_5pct": len(bid_depth_levels_05),
+        "ask_levels_within_0_5pct": len(ask_depth_levels_05),
+        "spread_calculation": "(best_ask - best_bid) / mid_price; reportado em percentual e basis points (bps).",
         "bid_depth_quote_1pct": round(bid_depth, 8),
         "ask_depth_quote_1pct": round(ask_depth, 8),
         "depth_imbalance": round(imbalance, 4),

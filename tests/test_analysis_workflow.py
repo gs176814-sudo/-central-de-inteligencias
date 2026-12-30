@@ -10,7 +10,19 @@ class IntegratedWorkflowTests(unittest.TestCase):
             "source": "Binance public market-data API",
             "observed_at": "2026-12-27T12:00:00+00:00",
             "price": 100.0, "bias": "altista",
-            "indicators": {"sma20": 98.0, "sma50": 95.0, "rsi14": 62.0, "volume_vs_avg20": 1.7},
+            "indicators": {
+                "sma20": 98.0, "sma50": 95.0, "rsi14": 62.0,
+                "volume_vs_avg20": 1.7, "average_volume20": 100.0,
+                "volume_sma5_vs_avg20": 1.2, "taker_buy_ratio_20": 0.55,
+                "taker_buy_quote_ratio_20": 0.56,
+            },
+            "volume_evidence": {"status": "available", "volume_type": "exchange_reported"},
+            "technical_evidence": {
+                "status": "validated", "sample_size": 100,
+                "ohlc_validation": "passed", "chronological_order": "strictly_increasing",
+                "timestamp_validation": "passed",
+                "limitations": [],
+            },
             "levels": {"support_20": 90.0, "resistance_20": 105.0},
         }
 
@@ -29,7 +41,15 @@ class IntegratedWorkflowTests(unittest.TestCase):
     def test_marks_missing_macro_and_order_book_data(self):
         report = build_integrated_report(self.snapshot)
         self.assertEqual(report["roles"][1]["status"], "dados insuficientes")
-        self.assertEqual(report["roles"][3]["status"], "dados insuficientes")
+        self.assertEqual(report["roles"][3]["status"], "parcial")
+        self.assertIn("Livro de ofertas", report["roles"][3]["finding"])
+        no_volume_or_book = dict(self.snapshot)
+        no_volume_or_book["volume_evidence"] = {"status": "unavailable"}
+        no_volume_or_book["liquidity_status"] = "unavailable"
+        self.assertEqual(
+            build_integrated_report(no_volume_or_book)["roles"][3]["status"],
+            "dados insuficientes",
+        )
 
     def test_reports_official_macro_values_when_available(self):
         snapshot = dict(self.snapshot)
@@ -64,8 +84,32 @@ class IntegratedWorkflowTests(unittest.TestCase):
         role = build_integrated_report(snapshot)["roles"][1]
         self.assertEqual(role["status"], "concluído")
         self.assertIn("Calendário macro: 0 evento(s)", " ".join(role["evidence"]))
+    def test_invalid_technical_or_liquidity_evidence_is_not_marked_complete(self):
+        snapshot = dict(self.snapshot)
+        snapshot["technical_evidence"] = {"status": "validated", "sample_size": 10}
+        snapshot["liquidity_status"] = "available"
+        snapshot["liquidity"] = {
+            "spread_bps": float("nan"), "best_bid": 99.0, "best_ask": 101.0,
+            "bid_depth_quote_1pct": 1000.0, "ask_depth_quote_1pct": 1000.0,
+            "depth_imbalance": 0.0,
+        }
+        roles = build_integrated_report(snapshot)["roles"]
+        self.assertEqual(roles[2]["status"], "dados insuficientes")
+        self.assertEqual(roles[3]["status"], "parcial")
+
+    def test_partial_order_book_fields_do_not_crash_or_claim_completion(self):
+        snapshot = dict(self.snapshot)
+        snapshot["liquidity_status"] = "partial"
+        snapshot["liquidity"] = {"spread_bps": 2.5}
+        role = build_integrated_report(snapshot)["roles"][3]
+        self.assertEqual(role["status"], "parcial")
+        self.assertIn("2.5", role["finding"])
+        self.assertTrue(any("n/d" in item for item in role["evidence"]))
+
+
     def test_reports_order_book_spread_and_depth_when_available(self):
         snapshot = dict(self.snapshot)
+        snapshot["liquidity_status"] = "available"
         snapshot["liquidity"] = {
             "spread_bps": 2.5, "depth_side_bias": "maior profundidade compradora",
             "best_bid": 99.9, "best_ask": 100.1,
@@ -74,9 +118,11 @@ class IntegratedWorkflowTests(unittest.TestCase):
             "limitations": ["Fotografia momentânea do livro."],
         }
         role = build_integrated_report(snapshot)["roles"][3]
-        self.assertEqual(role["status"], "parcial")
+        self.assertEqual(role["status"], "concluído")
         self.assertIn("2.5000", role["finding"])
-        self.assertIn("Profundidade nocional", role["evidence"][2])
+        self.assertTrue(any("Profundidade nocional" in item for item in role["evidence"]))
+        self.assertTrue(any("taker-buy" in item.lower() for item in role["evidence"]))
+        self.assertTrue(any("volume cotado" in item.lower() for item in role["evidence"]))
 
 
 if __name__ == "__main__":
