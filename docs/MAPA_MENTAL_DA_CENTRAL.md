@@ -1129,3 +1129,9 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **Registro de testes PR #193:** catálogo já documentado nas seções anteriores. Nenhum módulo pode ser marcado como aprovado no HEAD `99d3e924...`; os 445 testes da PR #190 pertencem a outro SHA/escopo. Após reconciliação, registrar execução por SHA/run e executar apenas módulos afetados; FULL apenas quando o seletor indicar ou houver mudança transversal.
 - **Escopo e critério de conclusão atualizados:** concluir PR #193, publicar e validar o painel; completar a máquina de estados simulada e controles de risco; revisar integrações de dados/mercados previstas no mapa; validar fluxos principais e deployment Render. A extensão Chrome não faz parte do escopo. Não habilitar ordens reais sem aprovação específica e checklist independente do CEO.
 - **Render:** ainda não foi iniciado deploy para PR #197 (a mudança adiciona módulo/testes/documentação e não altera runtime web). PR #193, quando integrada, exigirá deploy manual pois AutoDeploy permanece desligado, seguido de health, página, endpoints e validação funcional/visual do painel.
+
+
+## Encerramento da frente Chrome — 30/12/2026
+
+- PR #195 fechada sem merge, conforme decisão explícita do CEO de excluir extensão Google/Chrome do escopo. URL: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/195. Estado `closed`, `merged=false`. Não reabrir nem executar testes dessa frente. PR #196 já havia sido encerrada como duplicata. Nenhuma atividade de navegador/extension é critério de conclusão da Central.
+- A atualização do mapa é documental; não altera runtime nem exige deploy. Nenhum teste de aplicação foi repetido.
