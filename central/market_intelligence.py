@@ -330,7 +330,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     quote_total = sum(quote_volumes[-20:]) if quote_volumes else 0.0
     taker_buy_quote_ratio = (
         quote_taker_total / quote_total
-        if has_quote_volume and quote_total > 0 and 0 <= quote_taker_total <= quote_total * 1.000001
+        if has_quote_volume and has_trade_count and quote_total > 0 and 0 <= quote_taker_total <= quote_total * 1.000001
         else None
     )
     price_action = _analyze_price_action(opens, highs, lows, closes, volumes, open_times)
