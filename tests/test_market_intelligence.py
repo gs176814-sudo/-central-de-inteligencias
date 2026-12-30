@@ -104,6 +104,9 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["source"], "Binance public market-data API")
         self.assertGreater(result["indicators"]["sma20"], result["indicators"]["sma50"])
         self.assertIn("limitations", result)
+        self.assertEqual(result["technical_evidence"]["status"], "validated")
+        self.assertEqual(result["technical_evidence"]["continuity_status"], "continuous")
+        self.assertEqual(result["technical_evidence"]["gap_count"], 0)
         audit = result["calculation_audit"]
         self.assertEqual(len(audit["rsi14_gains"]), len(closes) - 1)
         self.assertEqual(len(audit["rsi14_losses"]), len(closes) - 1)
@@ -265,6 +268,20 @@ class MarketIntelligenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze_klines("BTCUSDT", "1h", make_candles([100] * 20))
 
+
+
+    def test_technical_evidence_reports_candle_gaps_without_fabricating_missing_bars(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles[40:]:
+            row[0] += 3_600_000
+            row[6] += 3_600_000
+        result = analyze_klines("BTCUSDT", "1h", candles)
+        evidence = result["technical_evidence"]
+        self.assertEqual(evidence["status"], "validated")
+        self.assertEqual(evidence["continuity_status"], "gaps_detected")
+        self.assertEqual(evidence["gap_count"], 1)
+        self.assertEqual(evidence["gaps"][0]["missing_interval_estimate"], 1)
+        self.assertEqual(len(result["chart_candles"]), 60)
 
     def test_price_action_reports_structure_and_closed_candles_for_chart(self):
         closes = [100 + (index % 8) * 0.5 + index * 0.1 for index in range(80)]
