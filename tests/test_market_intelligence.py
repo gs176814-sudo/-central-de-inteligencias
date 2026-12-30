@@ -185,6 +185,17 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertIsNone(result["indicators"]["taker_buy_ratio_20"])
         self.assertIsNone(result["indicators"]["taker_buy_quote_ratio_20"])
 
+
+    def test_volume_gate_baseline_preserves_small_asset_precision(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles:
+            row[5] = "0.0000000001"
+        candles[-1][5] = "0.0000000002"
+        result = analyze_klines("SHIBUSDT", "1h", candles)
+        self.assertEqual(result["indicators"]["average_volume20"], 0.0000000001)
+        self.assertEqual(result["indicators"]["volume_vs_avg20"], 2.0)
+        self.assertEqual(result["volume_evidence"]["status"], "available")
+
     def test_wilder_rsi_handles_flat_and_one_directional_series(self):
         from central.market_intelligence import _rsi
         self.assertEqual(_rsi([100.0] * 50), 50.0)
