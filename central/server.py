@@ -2074,13 +2074,19 @@ def connector_status(
         "unknown" if spot_age_seconds is None else
         "fresh" if spot_age_seconds <= 7200 else "stale"
     )
-    spot_close_at = (
-        datetime.fromtimestamp(spot_close_time_ms / 1000.0, timezone.utc).isoformat()
-        if spot_close_time_ms is not None else None
-    )
+    try:
+        spot_close_at = (
+            datetime.fromtimestamp(spot_close_time_ms / 1000.0, timezone.utc).isoformat()
+            if spot_close_time_ms is not None else None
+        )
+    except (OverflowError, OSError, ValueError):
+        spot_close_at = None
+        spot_freshness = "unknown"
+        spot_age_seconds = None
     spot_status = (
         "unavailable" if not isinstance(spot_data, list) or len(spot_data) < 2 else
-        "stale" if spot_freshness == "stale" else "available"
+        "stale" if spot_freshness == "stale" else
+        "partial" if spot_freshness == "unknown" else "available"
     )
     futures_status = str(futures_data.get("status") or "unavailable") if isinstance(futures_data, dict) else "unavailable"
     options_status = str(options_data.get("status") or "unavailable") if isinstance(options_data, dict) else "unavailable"
