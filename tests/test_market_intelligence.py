@@ -66,6 +66,8 @@ class MarketIntelligenceTests(unittest.TestCase):
                                "liquidity": valid_liquidity}),
             ("invalid_depth", {"freshness_status": "fresh", "liquidity_status": "available",
                                "liquidity": {**valid_liquidity, "ask_depth_quote_1pct": 0}}),
+            ("zero_total_depth", {"freshness_status": "fresh", "liquidity_status": "available",
+                                  "liquidity": {**valid_liquidity, "bid_depth_quote_1pct": 0, "ask_depth_quote_1pct": 0, "depth_imbalance": 0}}),
             ("unverified_timestamp", {"freshness_status": "fresh", "liquidity_status": "available",
                                       "liquidity": {**valid_liquidity, "observed_at_source": "unknown"}}),
             ("inconsistent_spread", {"freshness_status": "fresh", "liquidity_status": "available",
