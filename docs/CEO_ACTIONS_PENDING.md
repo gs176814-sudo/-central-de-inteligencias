@@ -26,7 +26,7 @@
 
 ## Engenharia em andamento
 
-- [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicação manual no Render em andamento no deploy `dep-dcq5r53rjlhs73f83e0g`.
+- [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicada no Render no deploy `dep-dcq5r53rjlhs73f83e0g`, commit `70419dd1bfdc3c1c75d376d0502ad19f3a5c0626`; `live`, inicialização completa e endpoints `/`, `/health` HTTP 200.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
