@@ -1107,18 +1107,26 @@ class CentralStore:
             )
         return {**data, "id": record_id, "created_at": now, "updated_at": now}
 
-    def list_market_forecasts(self, limit: int = 100) -> list[dict[str, Any]]:
-        if not 1 <= limit <= 500:
-            raise ValueError("O limite de previsões deve ficar entre 1 e 500.")
+    def list_market_forecasts(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 1000:
+            raise ValueError("O limite de previsões deve ficar entre 1 e 1000.")
+        if not 0 <= offset <= 1000000:
+            raise ValueError("O deslocamento do histórico é inválido.")
         self.initialize()
         with self.session() as db:
             rows = db.execute(
                 "SELECT id, data, created_at, updated_at FROM market_forecasts "
-                "ORDER BY created_at DESC LIMIT ?", (limit,)
+                "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (limit, offset)
             ).fetchall()
         return [{**json.loads(row["data"]), "id": row["id"],
                  "created_at": row["created_at"], "updated_at": row["updated_at"]}
                 for row in rows]
+
+    def count_market_forecasts(self) -> int:
+        self.initialize()
+        with self.session() as db:
+            row = db.execute("SELECT COUNT(*) AS total FROM market_forecasts").fetchone()
+        return int(row["total"] or 0)
 
     def update_market_forecast(self, record_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
         if not isinstance(data, dict) or data.get("kind") != "market_forecast":
@@ -2617,22 +2625,31 @@ def decide_market_proposal(
 
 @app.get("/api/market/forecasts")
 def list_market_forecasts(
-    limit: int = Query(default=100, ge=1, le=500),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=1000000),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """List saved market decisions and a summary of the selected history."""
-    items = configured_store().list_market_forecasts(limit)
+    """Return a page of forecasts plus a bounded 1,000-record performance window."""
+    store = configured_store()
+    items = store.list_market_forecasts(limit, offset)
+    total = store.count_market_forecasts()
+    window = store.list_market_forecasts(1000)
     return {
         "items": items,
-        "performance_summary": summarize_forecast_performance(items),
+        "total_count": total,
+        "offset": offset,
+        "limit": limit,
+        "has_more": offset + len(items) < total,
+        "performance_summary": summarize_forecast_performance(window),
         "summary": {
-            "total": len(items),
-            "proposals": sum(x.get("decision_status") == "proposta" for x in items),
-            "no_entry": sum(x.get("decision_status") == "sem_entrada" for x in items),
-            "pending_evaluation": sum(x.get("evaluation_status") == "pending" for x in items),
-            "completed_evaluation": sum(x.get("evaluation_status") == "completed" for x in items),
-            "partial_evaluation": sum(x.get("evaluation_status") == "partial" for x in items),
-            "unavailable_evaluation": sum(x.get("evaluation_status") == "unavailable" for x in items),
+            "total": total,
+            "window_records": len(window),
+            "proposals": sum(x.get("decision_status") == "proposta" for x in window),
+            "no_entry": sum(x.get("decision_status") == "sem_entrada" for x in window),
+            "pending_evaluation": sum(x.get("evaluation_status") == "pending" for x in window),
+            "completed_evaluation": sum(x.get("evaluation_status") == "completed" for x in window),
+            "partial_evaluation": sum(x.get("evaluation_status") == "partial" for x in window),
+            "unavailable_evaluation": sum(x.get("evaluation_status") == "unavailable" for x in window),
         },
     }
 
