@@ -1,11 +1,11 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PR #130 integrada; CI aprovado; deploy Render live  
+**Revisão:** 30/12/2026 — PR #131 integrada; CI aprovado; publicação Render em andamento  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado publicado — evidência técnica
 
-- Render publicado no estado que inclui PR #127 e reconciliação documental (deploy `dep-dcq4v8o473hc739s2b80` live). Main agora inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; PR #128 ainda aguarda publicação manual no Render. AutoDeploy desligado.
+- Render publicado no estado que inclui PR #127 e reconciliação documental (deploy `dep-dcq4v8o473hc739s2b80` live). Main agora inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; PR #128 já publicada no deploy `dep-dcq5iq3l550s73ak38d0`. AutoDeploy desligado.
 - PR #115 integrada: tema claro/escuro e quatro cores de destaque, preferências persistidas.
 - PR #116 integrada: Central de Corretoras com status/capacidades por plataforma.
 - PR #118 integrada: painel dos sete papéis baseado na última execução persistida; não representa monitoramento em tempo real.
@@ -26,7 +26,7 @@
 
 ## Engenharia em andamento
 
-- [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicação manual no Render ainda pendente.
+- [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicação manual no Render em andamento no deploy `dep-dcq5r53rjlhs73f83e0g`.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
