@@ -65,7 +65,7 @@
 ## Pendências atuais de engenharia
 
 - [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
-- [ ] **PR #143 — status on-demand de conectores:** aberta; checks públicos read-only Spot/Futures/Options; Margin não consultado; MT5/IQ Option/Quotex exibem somente último uso registrado. CI `52662706521` queued. [PR #143](https://github.com/gs176814-sudo/-central-de-inteligencias/pull/143).
+- [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes). Checks públicos read-only Spot/Futures/Options; Margin não consultado; MT5/IQ Option/Quotex exibem somente última previsão registrada. Deploy Render pendente.
 - [ ] P1: validação visual/mobile/desktop e E2E permanece adiada a pedido do CEO.
 - [ ] P2: paper trade mantém o spread observado na entrada como premissa de saída; spread histórico de saída e impacto de mercado não são observados.
 - [ ] P2: walk-forward usa grade SMA pequena e até 500 candles; resultados podem sobreajustar e não demonstram robustez estatística.
