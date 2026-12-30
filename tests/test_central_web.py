@@ -58,7 +58,8 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn('id="connectorStatusSummary"', self.html)
         self.assertIn("/api/connectors/status?symbol=BTCUSDT", self.html)
         self.assertIn("Último uso registrado", self.html)
-        self.assertIn("não comprova que o terminal/bridge esteja conectado agora", self.html)
+        self.assertIn("Consulta pontual • somente leitura", self.html)
+        self.assertIn("Verificação concluída", self.html)
 
     def test_forecast_history_shows_sample_gated_performance_summary(self):
         self.assertIn('id="forecastPerformanceSummary"', self.html)
