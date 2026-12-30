@@ -28,8 +28,8 @@ def calculate_long_spot_size(data: dict[str, Any]) -> dict[str, Any]:
     """Calculate a long Spot simulation size under per-trade, exposure and daily caps.
 
     Required inputs are explicit: simulated equity, risk percentage, entry,
-    stop, target, fee/slippage assumptions, current exposure, max exposure
-    percentage, daily loss already used and max daily loss percentage.
+    stop, target, fee, slippage and full quoted-spread assumptions, current
+    exposure, max exposure percentage, daily loss used and daily loss cap.
     Quantity is rounded down to 8 decimal places so rounding cannot exceed the
     calculated risk budget. This is not an exchange lot-size validator.
     """
