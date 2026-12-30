@@ -230,7 +230,10 @@ def _analyze_price_action(opens: list[float], highs: list[float], lows: list[flo
         "structure": structure, "structure_reason": reason, "swing_highs": last_highs, "swing_lows": last_lows,
         "higher_highs": hh, "higher_lows": hl, "lower_highs": lh, "lower_lows": ll, "breakout": breakout,
         "breakout_volume_ratio_vs_prior20": round(volume_ratio, 4) if breakout != "sem_rompimento_confirmado_no_fechamento" and volume_ratio is not None else None,
-        "breakout_volume_expansion_1_5x": bool(breakout != "sem_rompimento_confirmado_no_fechamento" and volume_ratio is not None and volume_ratio >= 1.5),
+        "breakout_volume_expansion_1_5x": (
+            None if breakout == "sem_rompimento_confirmado_no_fechamento" or volume_ratio is None
+            else volume_ratio >= 1.5
+        ),
         "breakout_volume_threshold_note": "1,5x da média dos 20 candles anteriores é uma heurística descritiva, não uma regra universal nem confirmação autônoma.",
         "last_candle_read": candle_read, "last_candle_body_ratio": round(body/candle_range, 4),
         "last_candle_upper_wick_ratio": round(upper/candle_range, 4), "last_candle_lower_wick_ratio": round(lower/candle_range, 4),
