@@ -92,10 +92,13 @@ def run_sma_backtest(
         })
         cash = proceeds
         quantity = 0.0
-        # The last mark-to-market point was recorded before exit costs.
-        # Replace it with realized equity after the forced final liquidation.
-        if equity_curve and equity_curve[-1]["time_ms"] == times[-1]:
-            equity_curve[-1]["equity"] = round(cash, 8)
+        # Preserve the final mark-to-market point and append a separate
+        # realized-equity point so the curve exposes the liquidation cost.
+        equity_curve.append({
+            "time_ms": times[-1],
+            "equity": round(cash, 8),
+            "phase": "realized_after_final_liquidation",
+        })
         peak = max(peak, cash)
         if peak > 0:
             max_drawdown = max(max_drawdown, (peak - cash) / peak)
