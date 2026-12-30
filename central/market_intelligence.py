@@ -497,8 +497,16 @@ def analyze_order_book(order_book: dict) -> dict:
         raise ValueError("Livro de ofertas cruzado ou inconsistente.")
     mid = (best_bid + best_ask) / 2
     spread = best_ask - best_bid
+    bid_depth_levels_01 = [(price, qty) for price, qty in bids if price >= mid * 0.999]
+    ask_depth_levels_01 = [(price, qty) for price, qty in asks if price <= mid * 1.001]
+    bid_depth_levels_05 = [(price, qty) for price, qty in bids if price >= mid * 0.995]
+    ask_depth_levels_05 = [(price, qty) for price, qty in asks if price <= mid * 1.005]
     bid_depth_levels = [(price, qty) for price, qty in bids if price >= mid * 0.99]
     ask_depth_levels = [(price, qty) for price, qty in asks if price <= mid * 1.01]
+    bid_depth_01 = sum(price * qty for price, qty in bid_depth_levels_01)
+    ask_depth_01 = sum(price * qty for price, qty in ask_depth_levels_01)
+    bid_depth_05 = sum(price * qty for price, qty in bid_depth_levels_05)
+    ask_depth_05 = sum(price * qty for price, qty in ask_depth_levels_05)
     bid_depth = sum(price * qty for price, qty in bid_depth_levels)
     ask_depth = sum(price * qty for price, qty in ask_depth_levels)
     total_depth = bid_depth + ask_depth
@@ -530,8 +538,17 @@ def analyze_order_book(order_book: dict) -> dict:
         "bid_levels_within_1pct": len(bid_depth_levels),
         "ask_levels_within_1pct": len(ask_depth_levels),
         "spread_absolute": spread,
+        "spread_pct": round(spread / mid * 100.0, 6),
         "spread_bps": round(spread / mid * 10000, 4),
-        "spread_calculation": "(best_ask - best_bid) / mid_price * 10000; unidade: basis points (bps).",
+        "bid_depth_quote_0_1pct": round(bid_depth_01, 8),
+        "ask_depth_quote_0_1pct": round(ask_depth_01, 8),
+        "bid_depth_quote_0_5pct": round(bid_depth_05, 8),
+        "ask_depth_quote_0_5pct": round(ask_depth_05, 8),
+        "bid_levels_within_0_1pct": len(bid_depth_levels_01),
+        "ask_levels_within_0_1pct": len(ask_depth_levels_01),
+        "bid_levels_within_0_5pct": len(bid_depth_levels_05),
+        "ask_levels_within_0_5pct": len(ask_depth_levels_05),
+        "spread_calculation": "(best_ask - best_bid) / mid_price; reportado em percentual e basis points (bps).",
         "bid_depth_quote_1pct": round(bid_depth, 8),
         "ask_depth_quote_1pct": round(ask_depth, 8),
         "depth_imbalance": round(imbalance, 4),
