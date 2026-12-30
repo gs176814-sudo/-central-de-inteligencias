@@ -98,10 +98,20 @@ class AgentValidationTests(unittest.TestCase):
         self.assertFalse(result["can_propose"])
 
     def test_reviewer_gate_requires_explicit_clear_json(self):
-        self.assertEqual(parse_reviewer_gate('{"status":"clear","issues":[]}')["status"], "clear")
+        clear = parse_reviewer_gate('{"status":"clear","issues":[],"verified_facts":["spread recalculado"]}')
+        self.assertEqual(clear["status"], "clear")
+        self.assertEqual(clear["verified_facts"], ["spread recalculado"])
         self.assertEqual(parse_reviewer_gate("Sem problemas aparentes.")["status"], "blocked")
-        self.assertEqual(parse_reviewer_gate('{"status":"review_required","issues":["spread incorreto"]}')["status"], "blocked")
+        blocked = parse_reviewer_gate('{"status":"review_required","issues":["spread incorreto"]}')
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertEqual(blocked["issues"], ["spread incorreto"])
 
     def test_synthesis_gate_blocks_unresolved_divergence(self):
-        self.assertEqual(parse_synthesis_gate('{"status":"consistent","divergences":[],"unavailable_agents":[]}')["status"], "clear")
-        self.assertEqual(parse_synthesis_gate('{"status":"material_divergence","divergences":["RSI diverge"],"unavailable_agents":[]}')["status"], "blocked")
+        clear = parse_synthesis_gate('{"status":"consistent","divergences":[],"unavailable_agents":[],"convergences":["tendência alinhada"],"limitations":["spread momentâneo"]}')
+        self.assertEqual(clear["status"], "clear")
+        self.assertEqual(clear["convergences"], ["tendência alinhada"])
+        self.assertEqual(clear["limitations"], ["spread momentâneo"])
+        blocked = parse_synthesis_gate('{"status":"material_divergence","divergences":["RSI diverge"],"unavailable_agents":["Volume e Liquidez"]}')
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertEqual(blocked["divergences"], ["RSI diverge"])
+        self.assertEqual(blocked["unavailable_agents"], ["Volume e Liquidez"])
