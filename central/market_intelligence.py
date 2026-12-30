@@ -230,6 +230,8 @@ def _analyze_price_action(opens: list[float], highs: list[float], lows: list[flo
         "volatility_state": volatility, "classification_warning": "Leitura algorítmica descritiva; pivôs dependem de candles posteriores e padrões não são sinais autônomos."}
 
 def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
+    if interval not in SUPPORTED_INTERVALS:
+        raise ValueError("Intervalo não suportado para análise técnica.")
     if len(candles) < 50:
         raise ValueError("São necessários pelo menos 50 candles.")
     try:
