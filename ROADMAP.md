@@ -1,6 +1,6 @@
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PR #130 integrada; CI pós-merge pendente  
+**Revisão:** 30/12/2026 — PR #130 integrada; CI aprovado; deploy Render live  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -10,7 +10,7 @@
 ## Estado de referência
 
 - Main inclui PR #128 no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI PR #128 run `52646807121` concluído com sucesso. A correção remove o rótulo fixo Groq do painel dos agentes e usa o provedor efetivo informado pela verificação do backend. A PR está integrada, mas ainda aguarda publicação manual no Render; o deploy live continua no estado publicado após PR #127 até nova confirmação.
-- PR #130 foi integrada por squash em 30/12/2026, commit `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e` (atual `main`). PR #129 permanece encerrada sem merge como substituída, com branch/histórico preservados. O CI pós-merge `52650411321` foi disparado para o commit de merge e está queued na última consulta; o CI pré-merge `52649759415` havia passado (`unit-tests`). Nenhum deploy Render foi iniciado; AutoDeploy está desligado. Próximo gate: CI pós-merge verde, então deploy manual aprovado pelo CEO e validação /health e /.
+- PR #130 foi integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; CI pós-merge `52650411321` concluído com sucesso (`unit-tests`). PR #129 encerrada sem merge como substituída, com branch/histórico preservados. Deploy Render `dep-dcq5iq3l550s73ak38d0` está `live`, commit implantado `9fd58a6b289f4b89d44a6965e35b2e11f1b6fd27`; logs confirmam inicialização, `HEAD /` HTTP 200, `/health` HTTP 200 e `/` HTTP 200. PR #128 e PR #130 estão publicadas. AutoDeploy continua desligado; validação funcional visual/E2E do CEO permanece adiada.
 
 - Main e Render publicados no commit `58e835aa47becc76099d7fcb51dafad67ff938f1` (PR #127 + reconciliação documental). Deploy `dep-dcq4v8o473hc739s2b80` live; AutoDeploy continua desligado.
 - PRs #115, #116, #118, #120, #122, #127 e #128 integradas. PRs #117, #121, #123 e #124–#126 encerradas como branches/tentativas obsoletas. PR #111 fechada como redundante.
@@ -28,13 +28,13 @@
 - **PR #118:** painel dos sete papéis com dados da última execução persistida; não é monitoramento em tempo real e não expõe chain-of-thought.
 - **PR #120:** atalhos IQ Option e Quotex abrem a importação CSV com a plataforma correspondente pré-selecionada.
 - **PR #128:** rótulos do painel dos sete agentes agora refletem o provedor efetivo (ou múltiplos provedores) informado pelo backend; regressão coberta por teste automatizado. Integrada em `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`, CI run `52646807121` aprovado; deploy Render pendente.
-- **PR #129/#130:** PR #130 integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; PR #129 encerrada como substituída, branch original preservada. CI pós-merge `52650411321` queued; deploy Render ainda não iniciado.
-- PRs #115/#116/#118/#120/#122 estão integradas e publicadas no deploy anterior. PR #127 integrada e publicada no Render. PR #128 integrada e aguardando publicação manual no Render. A validação manual pelo CEO está deliberadamente adiada.
+- **PR #129/#130:** PR #130 integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; PR #129 encerrada como substituída, branch original preservada. CI pós-merge `52650411321` aprovado; deploy Render `dep-dcq5iq3l550s73ak38d0` live.
+- PRs #115/#116/#118/#120/#122 estão integradas e publicadas no deploy anterior. PR #127 integrada e publicada no Render. PR #128 integrada e publicada no Render. A validação manual pelo CEO está deliberadamente adiada.
 
 ## Trabalho em andamento
 
 - **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; deploy `dep-dcq4v8o473hc739s2b80` live, endpoints básicos HTTP 200.
-- **PR #128 — provedor efetivo no painel de agentes:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado. Aguardando deploy manual; não declarar publicada até confirmar Render.
+- **PR #128 — provedor efetivo no painel de agentes:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado e publicada no Render no deploy `dep-dcq5iq3l550s73ak38d0`.
 - **PR #122 — seleção explícita da fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. Binance Spot, MT5 e CSV selecionáveis sem fallback silencioso; propostas/paper trading seguem restritos à Binance Spot. MT5/CSV em modo informativo e avaliação histórica sem feed proxy. CI PR `52637263281` e pós-merge `52637496215` passaram. Essa versão permanece no Render até a próxima publicação.
 - **PR #111 — teste de ordenação da auditoria:** fechada sem merge como redundante; main já contém a expectativa newest-first.
 - Reconciliação da documentação e das mensagens da interface com as capacidades efetivamente disponíveis; manter PR #128 como integrada porém não publicada até confirmação Render.
