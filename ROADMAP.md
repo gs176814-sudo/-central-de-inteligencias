@@ -11,7 +11,7 @@
 
 - Main contém PRs #127–#142 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141, integrada por squash.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
-- Render: deploy mais recente `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
+- Render: deploy mais recente `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
 - AutoDeploy Render desligado; publicação é manual. PRs #137–#142 estão publicadas.
 - Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
 - Testes manuais visuais/E2E do CEO permanecem adiados; CI e health checks comprovam apenas qualidade automatizada e saúde básica.
@@ -43,7 +43,8 @@
 - PR #139 spread no backtest: integrada e publicada; spread total explícito, meia-spread por lado e OHLC documentado como proxy mid/indicativo.
 - PR #140: encerrada sem merge como substituída por divergência documental; implementação preservada na PR #141.
 - PR #141 walk-forward: integrada e publicada; seleção SMA apenas em treino anterior, teste OOS em blocos posteriores não sobrepostos, benchmark por fold e limitações explícitas.
-- PR #142 avaliação de previsões: integrada e publicada; grupos por ativo/timeframe/fonte/regime/direção/horizonte, métricas ocultas abaixo de n=30 e IC95% Wilson quando elegíveis; n≥100 continua descritivo, não calibrado.
+- PR #142 avaliação de previsões: integrada e publicada;
+- PR #143 status de conectores: integrada e publicada; verificações pontuais públicas Spot/Futures/Options, Margin não consultado, MT5/CSV apenas histórico. grupos por ativo/timeframe/fonte/regime/direção/horizonte, métricas ocultas abaixo de n=30 e IC95% Wilson quando elegíveis; n≥100 continua descritivo, não calibrado.
 - Render: deploy `dep-dcq6iv88v5cc7385lvdg` `live`; commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização e HTTP 200 em `/` e `/health`.
 - Nenhuma alteração em Neon, credenciais ou permissões de trading; nenhuma ordem real foi enviada.
 - Testes visuais/E2E do CEO continuam adiados.
