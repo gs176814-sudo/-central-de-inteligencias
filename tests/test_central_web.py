@@ -24,7 +24,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Nenhuma ordem ou operação é enviada", self.html)
         self.assertIn("não autentica o CEO", self.html)
         self.assertIn("provedores de IA independentes", self.html)
-        self.assertIn("Testar conexão Groq", self.html)
+        self.assertIn("Testar conexão dos provedores", self.html)
         self.assertIn("/api/agents/ai-status/check", self.html)
 
     def test_core_workflows_are_present(self):
@@ -62,6 +62,15 @@ class WebMvpTests(unittest.TestCase):
     def test_docker_entrypoint_forwards_termination_to_uvicorn(self):
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile.central").read_text(encoding="utf-8")
         self.assertIn('exec uvicorn central.server:app', dockerfile)
+
+    def test_agent_status_uses_effective_provider_instead_of_hardcoding_groq(self):
+        self.assertIn("function agentProviderLabel()", self.html)
+        self.assertIn("c.provider", self.html)
+        self.assertIn("(c.providers||[])", self.html)
+        self.assertIn("Conexão validada • '+provider", self.html)
+        self.assertIn("API compartilhada ('+agentProviderLabel()+')", self.html)
+        self.assertNotIn("Groq conectada • API compartilhada", self.html)
+        self.assertNotIn("API compartilhada (Groq)", self.html)
 
     def test_agent_execution_exposes_operational_status_not_internal_findings(self):
         self.assertIn("Detalhes operacionais dos 7 papéis", self.html)
