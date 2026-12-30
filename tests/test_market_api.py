@@ -293,6 +293,8 @@ class MarketApiRouteTests(unittest.TestCase):
         evaluation = listed.json()["items"][0]["evaluation"]["1h"]
         self.assertEqual(evaluation["status"], "evaluated")
         self.assertEqual(evaluation["source"], "Manual CSV closed candle (Quotex)")
+        self.assertIn("performance_summary", listed.json())
+        self.assertEqual(listed.json()["performance_summary"]["groups_count"], 0)
 
     def test_manual_csv_is_used_after_binance_and_mt5_are_unavailable(self):
         payload = manual_csv_payload(symbol="EURUSD")
