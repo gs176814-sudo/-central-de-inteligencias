@@ -25,7 +25,7 @@ class MarketIntelligenceTests(unittest.TestCase):
             "freshness_status": "fresh",
             "freshness_reason": None,
             "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
-            "volume_evidence": {"status": "available"},
+            "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0},
             "indicators": {"average_volume20": 10.0},
             "liquidity_status": "available",
             "liquidity": {
@@ -137,7 +137,7 @@ class MarketIntelligenceTests(unittest.TestCase):
                 "observed_at_source": "local_receipt_time",
             },
             "technical_evidence": {"status": "validated"},
-            "volume_evidence": {"status": "available"},
+            "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0},
             "indicators": {"average_volume20": 10.0},
         }
         for field, value in (
