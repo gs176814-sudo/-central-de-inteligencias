@@ -38,13 +38,13 @@
 - PR #135 curva completa: integrada e publicada; equity curve retorna todos os pontos da simulação (até 500 candles), permitindo auditar drawdown.
 - PR #136 integridade OHLCV: integrada e publicada; rejeita OHLC não finito/não positivo, high/low incompatível com open/close e volume inválido/negativo.
 - PR #137 síntese multiagente: integrada por squash em `35a7eb9d3feb12a7ec4fede0ee8171dafc71a449`; CI `52656849078` aprovado. Preserva convergências, divergências, limitações, fatos verificados e especialistas indisponíveis; mantém gates fail-closed; painel mostra resumo estruturado sem expor raciocínio interno completo; a chamada do painel respeita fonte/plataforma selecionada.
-- Render: deploy `dep-dcq643rrjlhs73f93a40` para PR #137 em andamento na última consulta. Deploy anterior `dep-dcq60pkipgvc73d6249g` está `live`, commit `a70d9d3497f44d349768fe0e94809e875f68b8fd`; logs confirmam inicialização e `/` + `/health` HTTP 200. AutoDeploy desligado.
+- Render: deploy `dep-dcq643rrjlhs73f93a40` para PR #137 concluído `live`, commit implantado `cb4f882e1f3e1ce9dc7167d94167bf6b8df76c10`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado.
 - Nenhuma alteração em Neon, credenciais ou permissões de trading; nenhuma ordem real foi enviada.
 - Testes visuais/E2E do CEO continuam adiados. CI verde e health check não substituem validação funcional.
 
 ## Trabalho em andamento
 
-- [ ] Confirmar o deploy Render `dep-dcq643rrjlhs73f93a40` como `live` e verificar inicialização, `/` e `/health` HTTP 200.
+- [ ] PR #137 publicada no Render no deploy `dep-dcq643rrjlhs73f93a40` (`live`); logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [ ] Continuar auditoria P0 das mensagens antigas de capacidade e consistência entre README, matriz, roadmap, pendências e issues.
 - [ ] Continuar revisão P1 da seleção de fonte entre radar, análise, agentes, histórico e relatórios. PR #137 corrige a chamada do painel multiagente; radar multiactivo continua deliberadamente Binance Spot-only e fluxos MT5/CSV são informativos.
 - [ ] Melhorar experiência de navegação e estados reais de conectores, frescor e cobertura por plataforma; validação visual/mobile/desktop fica reservada ao CEO.
