@@ -12,7 +12,7 @@ async function poll(){
   const local=await chrome.storage.local.get(["startedCommandIds"]);
   const started=Array.isArray(local.startedCommandIds)?local.startedCommandIds:[];
   if(started.includes(command.id)){
-   await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,status:"failed",result:{ok:false,error:"Repetição bloqueada localmente: este comando já foi iniciado neste dispositivo.",finished_at:new Date().toISOString()}})});
+   await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,lease_token:command.lease_token,status:"failed",result:{ok:false,error:"Repetição bloqueada localmente: este comando já foi iniciado neste dispositivo.",finished_at:new Date().toISOString()}})});
    return;
   }
   await chrome.storage.local.set({startedCommandIds:[...started.slice(-199),command.id]});
@@ -30,7 +30,7 @@ async function poll(){
     result=await chrome.tabs.sendMessage(tab.id,{target:"central-safe-content",action:command.action,selector:command.selector,value:command.value});
    }
   }catch(e){result={ok:false,error:e.message,finished_at:new Date().toISOString()};}
-  await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,status:result.ok?"completed":"failed",result})});
+  await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,lease_token:command.lease_token,status:result.ok?"completed":"failed",result})});
  }catch(e){/* transient network errors are retried by the next alarm */}finally{polling=false;}
 }
 chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create("central-browser-poll",{periodInMinutes:0.5}));
