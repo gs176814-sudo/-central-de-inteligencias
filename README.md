@@ -29,9 +29,9 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #177 integrada: CI por filtros de caminho; documentação isolada não executa automaticamente a suíte Python.
 - PR #178 integrada: navegação mobile/tablet preserva os grupos, rótulos e alvos de toque; CI completo run `52752587790` aprovado (422 testes).
 - PR #179 integrada: CI seleciona módulos afetados por diff com fallback fail-safe para suíte completa; run `52758523782` aprovado (432 testes em 4,371s). O catálogo atualizado tem 36 módulos.
-- PR #180 integrada: walk-forward seleciona parâmetros pela mediana e estabilidade dos blocos internos anteriores ao OOS; CI run `52758998383` aprovou 433 testes em 6,809s. Deploy Render manual pendente.
-- Deploy Render `dep-dcqg51jl550s73bmv7ag` está `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`, descendente do merge #178. Logs confirmam inicialização e respostas HTTP 200 em `/`, `/health` e `/api/session/status`.
-- AutoDeploy permanece desligado; publicação é manual. O deploy atual acima inclui as PRs de runtime #173–#178.
+- PR #180 integrada: walk-forward seleciona parâmetros pela mediana e estabilidade dos blocos internos anteriores ao OOS; CI run `52758998383` aprovou 433 testes em 6,809s. Publicada no Render: deploy `dep-dcqgdd3l550s73bnr41g` `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`; logs confirmam startup e HTTP 200 em `/` e `/health`.
+- Deploy Render mais recente `dep-dcqgdd3l550s73bnr41g` está `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`, inclui a PR #180. Build/deploy succeeded; logs confirmam startup e HTTP 200 em `/` e `/health`. AutoDeploy desligado; o head atual `7760189...` só acrescenta documentação.
+- AutoDeploy permanece desligado; publicação é manual. O deploy atual inclui as PRs de runtime #173–#180.
 - Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. A tabela operacional `runtime_state` é criada de modo idempotente pela inicialização da aplicação para persistir o cursor da PR #173; não houve alteração manual de snapshots, credenciais ou permissões financeiras.
 - Validação visual/E2E manual do CEO permanece adiada.
 
