@@ -22,14 +22,14 @@
 > - **PR #175:** cartões dos sete papéis agrupados pelos estágios reais do runtime.
 > - **PR #176:** Inteligência de Mercado organizada por função, preservando os painéis existentes.
 > - **PR #177:** CI acionado por caminhos relevantes; alterações somente documentais não disparam a suíte Python.
-> - **PR #178:** navegação mobile/tablet mantém rótulos dos grupos, rolagem com snap e alvos de toque 40–42 px.
+> - **PR #178:** navegação mobile/tablet mantém rótulos dos grupos, rolagem com snap e alvos de toque 40–42 px.\n- **PR #179:** CI seleciona testes pelo impacto do diff, preserva fallback fail-safe para suíte completa e mantém execução manual integral; merge `3984bc71be7e5694d244f694096d7217e2266141`.
 > - **CI completo mais recente:** run `52758523782`, 432 testes, `OK` (4,371s). PR #179 introduziu seleção incremental; suíte completa continua manualmente disponível.
 > - **Render:** deploy `dep-dcqg51jl550s73bmv7ag` `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`, descendente do merge #178. Startup, `/`, `/health` e `/api/session/status` responderam 200.
 > - Validação visual/E2E manual do CEO permanece adiada; nenhuma ordem real ou permissão de trading foi habilitada.
 
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #145 e #149–#178 integradas; Render live após PR #178  
+**Revisão:** 30/12/2026 — PRs #145 e #149–#179 integradas; Render live após PR #178 (PR #179 não altera runtime)  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -77,11 +77,11 @@
 - PR #144 frescor dos feeds: integrada e publicada; Spot informa timestamp da última vela e marca stale acima de 2h; Futures informa timestamps de mark price/open interest; Options informa timestamp do índice subjacente.
 - Render: deploy `dep-dcq6qbd9el5s7381sd80` `live`; commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam inicialização e HTTP 200 em `/` e `/health`.
 - Nenhuma ordem real foi enviada; nenhuma credencial ou permissão de trading foi alterada. O schema operacional de cursor é criado pela inicialização idempotente do store quando o endpoint de avaliação for acionado.
-- CI completo mais recente: 422 testes aprovados (run `52752587790`). Testes visuais/E2E do CEO continuam adiados.
+- CI completo mais recente: 432 testes aprovados (run `52758523782`, 4,371s). PR #179 introduz seleção incremental; testes visuais/E2E do CEO continuam adiados.
 
 ## Trabalho em andamento
 
-- [x] P0: reconciliação documental atualizada após PR #178 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 36 módulos/432 testes e protocolo incremental registrados.
+- [x] P0: reconciliação documental atualizada após PR #179 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 36 módulos/432 testes e protocolo incremental registrados.
 - [x] P1: fonte explícita e linhagem histórica concluídas para novas previsões. PR #149 define Binance Spot como padrão explícito nas rotas de análise/agentes; `source=auto` permanece opt-in legado; MT5/CSV não fazem fallback silencioso. PR #162 protege persistência do rótulo e agrupamento estatístico por fonte; PR #164 persiste `market_data_source` e usa o tipo estruturado no roteamento de avaliação. Registros antigos não são retroativamente preenchidos, mas mantêm fallback pelo campo `source`. Radar permanece Binance Spot-only por escopo.
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes) e publicação concluída em deploy posterior. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso registrado, sem afirmar conexão ativa.
 - [x] PR #174 integrou o chat do Gerente-Geral à Visão Geral; PR #175 agrupou os sete papéis; PR #176 organizou a Inteligência de Mercado; PR #178 melhorou a navegação mobile/tablet. [ ] Validar visualmente a experiência final em Android/desktop quando o CEO liberar; não confundir testes estáticos com aceite visual.
@@ -96,7 +96,7 @@
 ### P0 — integridade e documentação
 1. Manter CI, PRs, estado de produção e limitações documentados com evidência.
 2. Reconciliar mensagens antigas de capacidade com conectores efetivamente disponíveis; nunca induzir credenciais nem contornar HTTP 451.
-5. Manter o catálogo de 35 módulos/422 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
+5. Manter o catálogo de 36 módulos/432 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
 3. Manter README, matriz, pendências do CEO, mapa mental e issues alinhados ao main e ao Render.
 4. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
