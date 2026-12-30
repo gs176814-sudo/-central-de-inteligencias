@@ -105,6 +105,37 @@ class BacktestTests(unittest.TestCase):
             self.assertGreater(fold["test_start_time_ms"], fold["training_end_time_ms"])
         self.assertGreater(result["out_of_sample_compounded_return_pct"], 0)
 
+    def test_walk_forward_reports_training_candidate_return_dispersion(self):
+        closes = [100 + i for i in range(500)]
+        result = run_walk_forward_backtest(
+            make_candles(closes), fee_bps=0, slippage_bps=0, spread_bps=0
+        )
+        fold = result["folds"][0]
+        self.assertEqual(fold["training_candidate_count"], 9)
+        self.assertLessEqual(
+            fold["training_candidate_return_min_pct"],
+            fold["training_candidate_return_median_pct"],
+        )
+        self.assertLessEqual(
+            fold["training_candidate_return_median_pct"],
+            fold["training_candidate_return_max_pct"],
+        )
+        self.assertAlmostEqual(
+            fold["training_candidate_return_range_pct"],
+            fold["training_candidate_return_max_pct"]
+            - fold["training_candidate_return_min_pct"],
+            places=5,
+        )
+        self.assertAlmostEqual(
+            fold["selected_training_return_premium_vs_median_pct"],
+            fold["training_net_return_pct"]
+            - fold["training_candidate_return_median_pct"],
+            places=5,
+        )
+        self.assertGreaterEqual(
+            fold["selected_training_return_premium_vs_median_pct"], 0
+        )
+
     def test_walk_forward_parameter_selection_does_not_see_future_test_data(self):
         training = [100 + i for i in range(200)]
         first = run_walk_forward_backtest(
