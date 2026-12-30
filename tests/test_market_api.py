@@ -118,10 +118,6 @@ class MarketApiRouteTests(unittest.TestCase):
         response = self.client.get("/api/session/status")
         self.assertEqual(response.status_code, 401)
 
-    @patch("central.server.fetch_order_book", return_value={"snapshot_id": 123})
-    @patch("central.server.analyze_order_book", return_value={
-        "spread_bps": 40.0, "observed_at": "2026-12-30T02:00:00+00:00",
-    })
     def test_automatic_monitor_uses_near_trigger_order_book_spread(self):
         from datetime import timedelta
 
@@ -163,6 +159,11 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch_book.assert_called_once_with("BTCUSDT", limit=5)
         analyze.assert_called_once_with({"snapshot_id": 123})
 
+    @patch("central.server.fetch_order_book", return_value={"snapshot_id": 123})
+    @patch("central.server.analyze_order_book", return_value={
+        "spread_bps": 40.0, "observed_at": "2026-12-30T02:00:00+00:00",
+        "observed_at_source": "local_receipt_time",
+    })
     def test_manual_paper_close_uses_current_public_order_book_spread(self, analyze, fetch):
         store = configured_store()
         trade = open_paper_trade({
@@ -186,6 +187,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertAlmostEqual(result["exit_price"], 109.78)
         self.assertEqual(result["exit_spread_source"], "Binance Spot public order book at manual close")
         self.assertEqual(result["exit_spread_observed_at"], "2026-12-30T02:00:00+00:00")
+        self.assertEqual(result["exit_spread_observed_at_source"], "local_receipt_time")
         fetch.assert_called_once_with("BTCUSDT", limit=5)
         analyze.assert_called_once_with({"snapshot_id": 123})
 
