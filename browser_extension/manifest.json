@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Central de Inteligências — Controle do Navegador",
+  "version": "0.1.0",
+  "description": "Controle assistido do Chrome, iniciado explicitamente pelo usuário.",
+  "action": {
+    "default_title": "Controle do navegador — Central",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "permissions": ["activeTab", "scripting", "storage", "tabs"]
+}
