@@ -93,8 +93,8 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div class="layout">
 <nav class="nav" aria-label="Navegação principal">
 <div class="nav-group"><span class="nav-group-label">Visão geral</span>
-<button class="active" data-page="manager">◉ Gerente-Geral + Radar</button>
-<button data-page="overview">▦ Painel geral</button>
+<button data-page="manager">◉ Gerente-Geral + Radar</button>
+<button class="active" data-page="overview">▦ Visão geral</button>
 </div>
 <div class="nav-group"><span class="nav-group-label">Mercado</span>
 <button data-page="market">⌁ Inteligência de mercado</button>
@@ -130,7 +130,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div id="economicCalendarPanel" class="panel"><h3>Calendário econômico oficial</h3><p class="muted small">Agenda do Copom, FOMC e divulgações do BLS. Horários convertidos para Brasília; fontes e incertezas ficam visíveis. O impacto é uma classificação editorial da Central, não uma previsão.</p><div class="row"><label for="calendarDays" style="margin:0">Horizonte</label><select id="calendarDays" style="width:auto"><option value="30">30 dias</option><option value="90">90 dias</option><option value="180" selected>180 dias</option><option value="365">365 dias</option></select><button type="button" class="primary" id="loadEconomicCalendar">Atualizar calendário</button></div><div id="economicCalendarSources" class="small muted" style="margin-top:10px">Aguardando consulta.</div><div id="economicCalendarResult" class="list" style="margin-top:12px"><div class="empty">Conecte o backend e atualize para consultar os eventos.</div></div></div>
 <div id="globalNewsPanel" class="panel"><h3>Comunicados macroeconômicos globais</h3><p class="muted small">Fontes primárias oficiais: Federal Reserve e Banco Central Europeu. Comunicados não são sinais de compra ou venda.</p><button type="button" class="primary" id="loadGlobalNews">Consultar comunicados oficiais</button><div id="globalNewsResult" class="list" style="margin-top:12px"><div class="empty">Aguardando consulta.</div></div></div>
 <div id="binanceAccountPanel" class="panel"><h3>Binance Spot • conexão somente leitura</h3><p class="muted small">Consulta saldos da conta. A Central não possui função de enviar ordens por este conector.</p><button type="button" class="primary" id="checkBinanceAccount">Verificar disponibilidade da consulta de conta</button><div id="binanceAccountResult" class="notice" style="margin-top:12px">Aguardando configuração.</div></div></section>
-<section id="manager" class="page active">
+<section id="manager" class="page">
  <div class="heading"><div><h2>Gerente-Geral</h2><p>Canal de comando do CEO, fluxo guiado, radar e coordenação dos sete agentes.</p></div></div>
  <div class="panel manager-chat" id="managerChatPanel">
  <div class="manager-chat-head"><div><h3>Converse com o Gerente-Geral</h3><p class="muted small">Seu canal direto com a coordenação da Central.</p></div><div class="row"><span class="tag yellow" id="managerChatProvider">Aguardando conexão</span><button type="button" id="newManagerConversation">Nova conversa</button></div></div>
@@ -173,10 +173,11 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 </div>
 
 </section>
-<section id="overview" class="page">
+<section id="overview" class="page active">
 <div class="heading"><div><h2>Visão geral da Central</h2><p>Painel executivo de inteligência de mercado, equipe e operações simuladas.</p></div><button class="primary" data-open="taskModal">+ Nova tarefa interna</button></div>
 <div class="overview-hero"><div><span class="overview-eyebrow">CENTRAL DE INTELIGÊNCIAS</span><h3>Centro de comando</h3><p>Escolha uma frente de trabalho. Dados de mercado são consultados sob demanda e devem sempre exibir fonte, ativo, timeframe e horário; esta tela não presume cotações em tempo real.</p></div><span class="tag yellow">Mercado sob consulta</span></div>
 <div class="overview-actions" aria-label="Acessos operacionais">
+<button type="button" class="overview-action" data-page="manager"><span class="overview-action-icon">◉</span><span><strong>Gerente-Geral</strong><small>Chat persistente, análise guiada e coordenação da Central.</small></span><span class="overview-arrow">›</span></button>
 <button type="button" class="overview-action" data-page="market"><span class="overview-action-icon">⌁</span><span><strong>Inteligência de mercado</strong><small>Análise técnica, macro, notícias e contexto de derivativos.</small></span><span class="overview-arrow">›</span></button>
 <button type="button" class="overview-action" data-page="brokers"><span class="overview-action-icon">▤</span><span><strong>Plataformas e fontes</strong><small>Consultar capacidades, feeds e integrações disponíveis.</small></span><span class="overview-arrow">›</span></button>
 <button type="button" class="overview-action" data-page="intelligence"><span class="overview-action-icon">◇</span><span><strong>Equipe de IA</strong><small>Ver última execução persistida dos sete papéis.</small></span><span class="overview-arrow">›</span></button>
