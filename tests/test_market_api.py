@@ -567,6 +567,48 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch.assert_called_once_with("BTCUSDT", "1h", 100)
         analyze.assert_called_once()
 
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    @patch("central.server.analyze_klines")
+    @patch("central.server.fetch_order_book", return_value={"bids": [], "asks": []})
+    @patch("central.server.analyze_order_book")
+    @patch("central.server._snapshot_freshness_reason", return_value=None)
+    def test_market_analysis_optional_liquidity_gate_returns_approved_freshness(
+        self, freshness, analyze_book, fetch_book, analyze, fetch
+    ):
+        now = datetime.now(timezone.utc)
+        snapshot = market_snapshot()
+        snapshot["observed_at"] = now.isoformat()
+        snapshot["last_candle_close_time"] = datetime.fromtimestamp(
+            now.timestamp() - 10, timezone.utc
+        ).isoformat()
+        analyze.return_value = snapshot
+        analyze_book.return_value = {
+            "spread_bps": 2.5,
+            "depth_side_bias": "equilibrada",
+            "observed_at": now.isoformat(),
+            "observed_at_source": "local_receipt_time",
+            "mid_price": 100.05,
+            "best_bid": 100.0,
+            "best_ask": 100.1,
+            "bid_depth_quote_1pct": 1000.0,
+            "ask_depth_quote_1pct": 900.0,
+            "depth_imbalance": 0.05,
+            "limitations": [],
+        }
+        response = self.client.get(
+            "/api/market/analysis?symbol=BTCUSDT&interval=1h&limit=100&include_liquidity=true",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["freshness_status"], "fresh")
+        self.assertLess(payload["freshness_age_seconds"], 60)
+        self.assertEqual(payload["liquidity_status"], "available")
+        self.assertEqual(payload["radar_gate"]["status"], "approved")
+        self.assertEqual(payload["radar_gate"]["reasons"], [])
+        fetch_book.assert_called_once_with("BTCUSDT", limit=20)
+        analyze_book.assert_called_once()
+
     @patch("central.server.fetch_global_central_bank_news", return_value={
         "available_sources": 2, "items": [], "sources": [], "limitations": []
     })
