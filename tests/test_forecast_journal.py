@@ -71,6 +71,14 @@ class ForecastJournalTests(unittest.TestCase):
         self.assertEqual(record["reviewer_gate"]["status"], "clear")
         self.assertEqual(record["synthesis_gate"]["status"], "clear")
 
+    def test_persists_exact_market_source_and_market_label(self):
+        market_snapshot = snapshot()
+        market_snapshot["source"] = "Manual CSV: Quotex"
+        market_snapshot["market"] = "Quotex"
+        record = build_market_forecast(market_snapshot, review())
+        self.assertEqual(record["source"], "Manual CSV: Quotex")
+        self.assertEqual(record["market"], "Quotex")
+
     def test_builds_complete_proposal_with_market_and_agent_audit(self):
         record = build_market_forecast(snapshot(), review())
         self.assertEqual(record["kind"], "market_forecast")

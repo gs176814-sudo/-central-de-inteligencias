@@ -188,6 +188,25 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(summary["unavailable_horizons"], 1)
         self.assertEqual(summary["groups_count"], 0)
 
+    def test_performance_summary_keeps_sources_separate_for_same_market_group(self):
+        records = []
+        for source in ("Binance Spot public OHLCV", "Manual CSV: Quotex"):
+            for index in range(30):
+                record = forecast("long")
+                record["source"] = source
+                record["evaluation"]["1h"] = {
+                    "status": "evaluated",
+                    "direction_correct": index < 20,
+                    "directional_return_pct": 1.0 if index < 20 else -1.0,
+                }
+                records.append(record)
+        summary = summarize_forecast_performance(records)
+        self.assertEqual(summary["groups_count"], 2)
+        self.assertEqual({group["source"] for group in summary["groups"]}, {
+            "Binance Spot public OHLCV", "Manual CSV: Quotex",
+        })
+        self.assertEqual({group["n"] for group in summary["groups"]}, {30})
+
     def test_non_binance_forecasts_are_not_evaluated_using_binance_proxy(self):
         for source in ("MetaTrader5 local bridge", "Manual CSV: Quotex"):
             with self.subTest(source=source):
