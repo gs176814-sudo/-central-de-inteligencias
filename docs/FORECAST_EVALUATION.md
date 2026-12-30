@@ -1,6 +1,6 @@
 # Avaliação de resultados das previsões
 
-**Escopo atual:** Binance Spot, dados públicos, sem execução de ordens.
+**Escopo atual:** Binance Spot, dados públicos, sem execução de ordens. PR #142 adicionou agregação descritiva por amostra, publicada no Render em `dep-dcq6iv88v5cc7385lvdg`.
 
 ## Como a avaliação funciona
 
@@ -44,3 +44,36 @@ Um candle ausente nunca é transformado em acerto ou erro. O resultado permanece
 ## Interpretação estatística
 
 Uma taxa de acerto isolada não comprova vantagem. Antes de usar os resultados para alterar estratégias, acumular amostra suficiente, separar por ativo, timeframe, regime e provedor, medir intervalos de confiança e comparar o retorno direcional líquido de custos com benchmarks adequados. Não ajustar parâmetros em cima da mesma amostra usada para declarar desempenho.
+
+
+## Resumo agregado com gate de amostra (PR #142)
+
+O endpoint do histórico agrega os últimos 500 registros disponíveis e separa cada grupo por:
+
+- símbolo/ativo;
+- timeframe;
+- fonte original dos dados;
+- regime registrado no contexto de mercado;
+- direção (LONG/SHORT);
+- horizonte (1h/4h/12h/24h).
+
+Não mistura grupos de fontes, ativos, timeframes, regimes, direções ou horizontes diferentes.
+
+### Regras de exibição
+
+- **n < 30:** acurácia, média e mediana dos retornos ficam ocultas; o grupo é marcado como amostra insuficiente.
+- **30 ≤ n < 100:** métricas são exibidas como amostra provisória, com intervalo de confiança de 95% de Wilson para a acurácia.
+- **n ≥ 100:** métricas continuam classificadas como descritivas e não calibradas. O tamanho da amostra, isoladamente, não prova independência, estabilidade de regime ou capacidade preditiva.
+
+O intervalo Wilson comunica incerteza amostral; não corrige dependência temporal, viés de seleção, múltiplos testes ou mudanças de regime.
+
+### Contagens separadas
+
+- Horizontes avaliados com direção LONG/SHORT e retorno válido entram nos grupos.
+- Retornos praticamente nulos são contabilizados como neutros, não como acerto ou erro.
+- Registros SEM ENTRADA são contabilizados separadamente e não entram na acurácia direcional.
+- Horizontes pendentes, indisponíveis e resultados inválidos permanecem separados.
+
+### Limite de interpretação
+
+Acurácia é calculada a partir do sinal de retorno direcional bruto. Média e mediana também são retornos brutos. Nenhuma dessas métricas representa PnL líquido: taxas, spread, slippage, funding, latência, liquidez e diferenças de execução não são descontados. Não chamar os resultados de rentabilidade, calibração ou vantagem estatística.
