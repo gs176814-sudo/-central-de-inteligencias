@@ -1076,3 +1076,12 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **Próxima ação técnica:** reconciliar os 17 commits da main com a implementação da PR, remover duplicação do teste e reavaliar os diffs contra a main atual; então provocar/aguardar CI no novo HEAD. Só após CI aprovado e mergeability confirmada, integrar, publicar no Render e executar smoke checks HTTP/funcionais do relatório.
 - **Publicação:** não iniciada para PR #193. Não acionar deploy antes do merge aprovado.
 - **Aceite final:** CI aprovado no HEAD final; merge commit registrado; deploy Render live no SHA correspondente; health checks e endpoints do relatório respondendo; evidência visual/funcional do painel integrado registrada. Não declarar conclusão apenas por CI ou resposta HTTP.
+
+
+### Atualização de continuidade — estado confirmado da PR #193
+
+- Consulta mais recente ao GitHub em 30/12/2026: PR #193 permanece `open`, `merged=false`, `mergeable=false`, `draft=false`.
+- HEAD confirmado: `7bdeab43cacccc62f262f80d85db5731d8558bf9`. Base SHA confirmado pelo PR: `fc8a9c0177cb06c2130904a7eec0dbe98b084849` (o registro anterior de base estava desatualizado; usar este SHA como referência atual).
+- A PR reporta 41 commits e 8 arquivos alterados; nenhuma execução de CI válida para o HEAD foi localizada nas consultas anteriores. Não integrar nem publicar enquanto `mergeable=false` e CI não aprovado.
+- **Situação desta sessão:** não foi possível reconciliar a branch nem disparar CI por falta de operação de merge/rebase/cherry-pick no conjunto de ferramentas conectado. Nenhuma alteração de código ou deploy foi realizada nesta etapa. Não marcar PR #193 como concluída.
+- **Próximo passo bloqueante:** sincronizar a branch com a base atual preservando os oito arquivos de escopo; remover a definição duplicada de teste; obter um novo HEAD e aguardar CI verde nesse SHA; só então merge, deploy e smoke/E2E.
