@@ -155,6 +155,62 @@ def _complete_pairing_atomically(store, pairing_id: str, code_hash: str,
     return {**device, "id": device_id}
 
 
+def _claim_command_atomically(store, command_id: str, device_id: str) -> dict | None:
+    """Acquire a short lease with compare-and-swap; stale workers cannot post results."""
+    store.initialize()
+    now_dt = now_utc()
+    now = iso(now_dt)
+    lease_token = secrets.token_urlsafe(24)
+    with store.session() as db:
+        row = db.execute(
+            "SELECT data FROM records WHERE id = ? AND resource = ?",
+            (command_id, RESOURCE),
+        ).fetchone()
+        if not row:
+            return None
+        command = json.loads(row["data"])
+        if command.get("kind") != "browser_command" or command.get("device_id") != device_id:
+            return None
+        if command.get("status") not in {"queued", "leased"}:
+            return None
+        if datetime.fromisoformat(command["expires_at"]) <= now_dt:
+            updated = {**command, "status": "expired", "lease_token_hash": ""}
+            db.execute(
+                "UPDATE records SET data = ?, updated_at = ? WHERE id = ? AND resource = ? AND data = ?",
+                (json.dumps(updated, ensure_ascii=False, separators=(",", ":")),
+                 now, command_id, RESOURCE, row["data"]),
+            )
+            db.execute("UPDATE snapshot_meta SET revision = revision + 1 WHERE id = 1")
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) VALUES (?, ?, ?, ?, ?)",
+                ("browser_command_expired", RESOURCE, command_id, now, "{}"),
+            )
+            return None
+        lease_until = command.get("lease_expires_at")
+        if command.get("status") == "leased" and lease_until:
+            if datetime.fromisoformat(lease_until) > now_dt:
+                return None
+        updated = {
+            **command, "status": "leased",
+            "lease_expires_at": iso(now_dt + timedelta(seconds=LEASE_SECONDS)),
+            "lease_token_hash": digest(lease_token),
+        }
+        cursor = db.execute(
+            "UPDATE records SET data = ?, updated_at = ? WHERE id = ? AND resource = ? AND data = ?",
+            (json.dumps(updated, ensure_ascii=False, separators=(",", ":")),
+             now, command_id, RESOURCE, row["data"]),
+        )
+        if cursor.rowcount != 1:
+            return None
+        db.execute("UPDATE snapshot_meta SET revision = revision + 1 WHERE id = 1")
+        db.execute(
+            "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) VALUES (?, ?, ?, ?, ?)",
+            ("browser_command_leased", RESOURCE, command_id, now,
+             json.dumps({"device_id": device_id})),
+        )
+    return {**updated, "id": command_id, "lease_token": lease_token}
+
+
 class PairingStart(BaseModel):
     device_label: str = Field(default="Chrome do CEO", min_length=2, max_length=80)
     allowed_origins: list[str] = Field(min_length=1, max_length=20)
@@ -178,6 +234,7 @@ class CommandCreate(BaseModel):
 
 class CommandResult(BaseModel):
     command_id: str = Field(min_length=20, max_length=64)
+    lease_token: str = Field(min_length=24, max_length=100)
     status: str = Field(pattern=r"^(completed|failed)$")
     result: dict = Field(default_factory=dict)
 
@@ -308,17 +365,9 @@ def build_router(configured_store, require_ceo) -> APIRouter:
                     and x.get("status") in {"queued", "leased"}]
         commands.sort(key=lambda x: x.get("created_at_utc", ""))
         for command in commands:
-            expires = datetime.fromisoformat(command["expires_at"])
-            lease = datetime.fromisoformat(command["lease_expires_at"]) if command.get("lease_expires_at") else None
-            if expires <= now:
-                store.update_record(RESOURCE, command["id"], {**command, "status": "expired"})
-                continue
-            if command["status"] == "leased" and lease and lease > now:
-                return {"command": None, "retry_after_seconds": 3}
-            claimed = {**command, "status": "leased",
-                       "lease_expires_at": iso(now + timedelta(seconds=LEASE_SECONDS))}
-            store.update_record(RESOURCE, command["id"], claimed)
-            return {"command": claimed, "lease_seconds": LEASE_SECONDS}
+            claimed = _claim_command_atomically(store, command["id"], device["id"])
+            if claimed:
+                return {"command": claimed, "lease_seconds": LEASE_SECONDS}
         return {"command": None, "retry_after_seconds": 5}
 
     @router.post("/api/browser/device/result")
@@ -328,8 +377,9 @@ def build_router(configured_store, require_ceo) -> APIRouter:
         command = _find(store, "browser_command", record_id=body.command_id)
         if not command or command.get("device_id") != device["id"]:
             raise HTTPException(404, "Comando não encontrado para este dispositivo.")
-        if command.get("status") != "leased":
-            raise HTTPException(409, "Comando não está reservado ou já foi finalizado.")
+        if (command.get("status") != "leased"
+                or not hmac.compare_digest(command.get("lease_token_hash", ""), digest(body.lease_token))):
+            raise HTTPException(409, "Reserva inválida, expirada ou já finalizada.")
         if datetime.fromisoformat(command["expires_at"]) <= now_utc():
             store.update_record(RESOURCE, command["id"], {**command, "status": "expired"})
             raise HTTPException(410, "Comando expirado.")
@@ -339,7 +389,7 @@ def build_router(configured_store, require_ceo) -> APIRouter:
         if len(encoded) > MAX_RESULT_CHARS:
             raise HTTPException(413, "Resultado acima do limite permitido.")
         updated = {**command, "status": body.status, "result": safe_result,
-                   "finished_at": iso(now_utc()), "lease_expires_at": None}
+                   "finished_at": iso(now_utc()), "lease_expires_at": None, "lease_token_hash": ""}
         store.update_record(RESOURCE, command["id"], updated)
         return {"status": body.status, "command_id": command["id"]}
 
