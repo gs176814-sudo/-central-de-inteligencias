@@ -55,6 +55,9 @@ class MacroIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["indicators"]["usd_brl"]["status"], "unavailable")
         self.assertIn("usd_brl", result["errors"])
         self.assertEqual(result["indicators"]["ibc_br"]["status"], "available")
+        self.assertEqual(result["indicators"]["selic_meta"]["data_age_days"], 8)
+        self.assertEqual(result["indicators"]["selic_meta"]["freshness"], "stale")
+        self.assertEqual(result["indicators"]["ibc_br"]["freshness"], "fresh")
 
 
 if __name__ == "__main__":

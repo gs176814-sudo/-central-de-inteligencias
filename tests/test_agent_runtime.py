@@ -56,10 +56,23 @@ class AgentRuntimeTests(unittest.TestCase):
             },
             "reviewer_gate": {"status": "clear"},
             "synthesis_gate": {"status": "clear"},
-            "official_news": {"available_sources": 5, "items": [
+            "macro": {"indicators": {"selic_meta": {
+                "name": "Meta Selic", "unit": "% a.a.", "status": "available",
+                "freshness": "stale", "data_age_days": 8, "freshness_limit_days": 7,
+                "latest": {"date": "20/12/2026", "value": 15.0},
+            }}},
+            "official_news": {"available_sources": 5, "observed_at": "2026-12-29T18:00:00Z", "items": [
                 {"source": "Fed", "title": "N" * 500, "summary": "S" * 500}
                 for _ in range(4)
             ]},
+            "economic_calendar": {
+                "generated_at": "2026-12-29T18:00:00Z",
+                "timezone_display": "America/Sao_Paulo",
+                "sources": [{"name": "BLS", "status": "available", "url": "https://www.bls.gov/schedule/news_release/"}],
+                "events": [{"source": "BLS", "title": "Consumer Price Index", "starts_at": "2027-01-13T13:30:00+00:00",
+                            "source_timezone": "America/New_York", "impact": "high",
+                            "impact_basis": "heurística", "url": "https://www.bls.gov/test", "note": "horário previsto"}],
+            },
         }
         prior = [{"agent": f"Especialista {i}", "status": "concluído",
                   "finding": "Conclusão fundamentada. " * 60} for i in range(6)]
@@ -76,6 +89,10 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(compact["synthesis_gate"]["status"], "clear")
         self.assertNotIn("sma50_close_values", compact["calculation_audit"])
         self.assertNotIn("checks", compact["independent_validation"])
+        self.assertEqual(compact["macro"]["selic_meta"]["freshness"], "stale")
+        self.assertEqual(compact["macro"]["selic_meta"]["data_age_days"], 8)
+        self.assertEqual(compact["economic_calendar"]["events"][0]["title"], "Consumer Price Index")
+        self.assertEqual(compact["economic_calendar"]["sources"][0]["status"], "available")
         self.assertEqual(len(user["revisoes_anteriores"]), 6)
 
     @patch("central.agent_runtime.urlopen")

@@ -202,6 +202,9 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
                 "name": _short(item.get("name"), 100),
                 "unit": _short(item.get("unit"), 40),
                 "status": _short(item.get("status"), 30),
+                "freshness": _short(item.get("freshness"), 20),
+                "data_age_days": item.get("data_age_days"),
+                "freshness_limit_days": item.get("freshness_limit_days"),
                 "latest": {"date": _short(latest.get("date"), 30), "value": latest.get("value")},
                 "previous": {"date": _short(previous.get("date"), 30), "value": previous.get("value")},
                 "change": item.get("change"),
@@ -672,7 +675,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     snapshot["independent_validation"] = independent_validation
 
     group1_tasks = [
-        ("Macro e Notícias", "Analise exclusivamente séries macro e comunicados oficiais presentes. Informe valores, unidades, datas e fontes. Separe fatos de hipóteses e demonstre o canal causal para o ativo ou declare evidência insuficiente."),
+        ("Macro e Notícias", "Analise exclusivamente séries macro, comunicados oficiais e próximos eventos agendados presentes. Informe valores, unidades, datas, horários, fusos e fontes. Diferencie observações, publicações e eventos futuros. Sinalize dados macro atrasados conforme o campo freshness; separe fatos de hipóteses e demonstre o canal causal para o ativo ou declare evidência insuficiente."),
         ("Analista Técnico", "Combine obrigatoriamente leitura quantitativa e estrutura OHLCV: avalie topos/fundos, pivôs confirmados, sequência HH/HL ou LH/LL, rompimentos somente no fechamento, consolidação/compressão, corpo e pavios do candle. Confronte price_action com médias, RSI, níveis e candles disponíveis. Não descarte uma estrutura relevante só porque indicadores estão neutros; não transforme padrão isolado em sinal. Se chart_candles/imagem não estiverem disponíveis, declare que não houve inspeção visual literal do gráfico. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; referência convencional abaixo de 30. Use histórico simulado apenas para mesmo ativo/timeframe e sinalize amostra pequena."),
         ("Volume e Liquidez", "Confronte comportamento dos candles e possíveis rompimentos com volume relativo, spread e profundidade. Diferencie volume do candle, fluxo executado e livro exibido. Verifique se a expansão de preço tem confirmação de volume; trate absorção/rejeição como hipótese, não fato. Confira timestamps, spread em bps e profundidade bid/ask; não infira slippage sem tamanho de ordem e estimativa de impacto."),
     ]

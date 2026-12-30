@@ -13,7 +13,7 @@ Fonte: Banco Central do Brasil, Sistema Gerenciador de Séries Temporais (SGS).
 | USD/BRL — taxa de venda | 1 | Diária | Referência cambial oficial, não cotação intradiária |
 | IBC-Br | 24363 | Mensal | Indicador contemporâneo de atividade econômica |
 
-Cada série preserva data de observação, unidade, observações recentes, variação ante a observação anterior, status e erro individual. Falha de uma série não apaga as demais. Valores futuros, inválidos, fora de ordem ou respostas malformadas são rejeitados.
+Cada série preserva data de observação, unidade, observações recentes, variação ante a observação anterior, status, erro individual e idade do dado em dias. O limite de frescor é explícito: 7 dias para séries diárias e 90 dias para a série mensal do IBC-Br; dados fora do limite são marcados como stale, não ocultados. Falha de uma série não apaga as demais. Valores futuros, inválidos, fora de ordem ou respostas malformadas são rejeitados.
 
 ## Publicações institucionais
 
@@ -22,7 +22,7 @@ Feeds RSS/Atom somente leitura:
 - Federal Reserve — comunicados e publicações oficiais.
 - Banco Central Europeu — comunicados e publicações oficiais.
 
-Cada fonte informa status, itens publicados e horário de consulta. Cada item preserva instituição, título, data publicada fornecida pela origem, resumo, URL do item e URL do feed. Falha de uma fonte não invalida as outras.
+Cada fonte informa status, itens publicados e horário de consulta (observed_at e fetched_at). Cada item preserva instituição, título, data publicada fornecida pela origem, resumo, URL do item e URL do feed. Falha de uma fonte não invalida as outras.
 
 ## Calendário econômico
 

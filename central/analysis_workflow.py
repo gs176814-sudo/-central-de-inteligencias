@@ -62,7 +62,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     calendar = snapshot.get("economic_calendar") or {}
     calendar_events = calendar.get("events") or [] if isinstance(calendar, dict) else []
     calendar_sources = calendar.get("sources") or [] if isinstance(calendar, dict) else []
-    macro_context_available = bool(macro_available or news_sources or calendar_events)
+    calendar_available = any(x.get("status") == "available" for x in calendar_sources if isinstance(x, dict))
+    macro_context_available = bool(macro_available or news_sources or calendar_available)
 
     roles = [
         {
@@ -73,11 +74,12 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Macro e Notícias",
-            "status": "parcial" if macro_context_available else "dados insuficientes",
+            "status": "concluído" if macro_context_available else "dados insuficientes",
             "finding": (
                 ("Séries oficiais do Banco Central disponíveis. " if macro_available else "Séries do Banco Central indisponíveis. ")
                 + ("Publicações primárias do BCB, Fed e BCE consultadas; cobertura institucional delimitada, não imprensa global."
                    if news_sources else "Feeds oficiais do BCB, Fed e BCE indisponíveis nesta consulta.")
+                + (" Calendário oficial Copom/FOMC/BLS consultado." if calendar_available else " Calendário macro indisponível nesta consulta.")
                 if macro_context_available else
                 "Fontes macroeconômicas e feeds oficiais não retornaram dados válidos. Nenhuma conclusão macro deve ser presumida."
             ),

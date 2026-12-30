@@ -75,8 +75,15 @@ def fetch_brazil_macro_snapshot() -> dict:
             values = fetch_sgs_series(metadata["code"])
             latest = values[-1]
             previous = values[-2] if len(values) > 1 else None
+            latest_date = datetime.strptime(latest["date"], "%d/%m/%Y").date()
+            today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+            data_age_days = (today - latest_date).days
+            freshness_limit_days = 7 if metadata["frequency"] == "diária" else 90
             indicators[key] = {
                 **metadata,
+                "data_age_days": data_age_days,
+                "freshness_limit_days": freshness_limit_days,
+                "freshness": "fresh" if data_age_days <= freshness_limit_days else "stale",
                 "latest": latest,
                 "previous": previous,
                 "change": round(latest["value"] - previous["value"], 6) if previous else None,
@@ -94,7 +101,7 @@ def fetch_brazil_macro_snapshot() -> dict:
         "indicators": indicators,
         "errors": errors,
         "limitations": [
-            "Indicadores oficiais com periodicidade diária; não representam cotação intradiária.",
+            "As séries têm periodicidade diária ou mensal conforme o indicador; não representam cotações intradiárias.",
             "A meta Selic é decisão de política monetária, não previsão de direção de ativos.",
             "A cotação do dólar é referência oficial diária e pode diferir do preço negociado agora.",
             "Séries quantitativas cobrem o Brasil (Selic, câmbio e IBC-Br); Fed/BCE são acompanhados por comunicados e calendário, não por séries quantitativas nesta versão.",
