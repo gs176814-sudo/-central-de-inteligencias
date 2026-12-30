@@ -15,7 +15,7 @@
 > - PR #162 integrada: testes de regressão de persistência e separação por fonte; CI run `52729804991` aprovado (406 testes).
 > - PR #163 integrada: Visão Geral é a página inicial e contém atalho destacado para o Gerente-Geral; CI run `52730027175` aprovado.
 > - PR #164 integrada: previsões persistem `market_data_source`; avaliação usa esse tipo estruturado para MT5/CSV e mantém fallback pelo rótulo antigo; painel exibe tipo e rótulo; CI run `52730133917` aprovado.
-> - Render deploy `dep-dcqdq3flk1mc73auq8b0`, commit `11d09ab37349653dd9dbeda7c43ef1342765ae84`, status `live`; logs confirmam startup, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy desligado.
+> - Render deploy `dep-dcqduf7lot8c7381mva0`, commit `3abd5e667c6f8eccd758bda36c5a5c41069db652`, status `live`; logs confirmam startup, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy desligado.
 > - Linhagem de fonte de novas previsões e roteamento de avaliação estão cobertos; registros antigos não são retroativamente preenchidos e permanecem compatíveis pelo campo `source`.
 > - Validação visual/E2E manual do CEO permanece adiada; não houve alteração de credenciais, permissões, dados Neon ou execução financeira real.
 
