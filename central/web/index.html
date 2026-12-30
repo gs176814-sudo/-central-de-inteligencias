@@ -1137,7 +1137,8 @@ function renderCandidates(items){
  items.forEach(x=>{
   const el=document.createElement('article');el.className='guided-result guided-candidate';
   const info=document.createElement('div');const h=document.createElement('strong');h.textContent=x.symbol+' • '+x.bias+' • GATES APROVADOS';
-  const p=document.createElement('p');p.textContent='Preço '+Number(x.price).toLocaleString('pt-BR',{maximumFractionDigits:8})+' • RSI '+(x.rsi==null?'—':x.rsi.toFixed(1))+' • Volume/média '+(x.volume==null?'—':x.volume.toFixed(2)+'x')+' • Spread '+x.spreadBps.toFixed(2)+' bps • Profundidade 1% bid/ask '+x.bidDepth.toLocaleString('pt-BR',{maximumFractionDigits:0})+'/'+x.askDepth.toLocaleString('pt-BR',{maximumFractionDigits:0})+' • Idade do candle '+Math.round(x.freshnessAge)+'s';
+  const n=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('pt-BR',{maximumFractionDigits:d}):'—';
+  const p=document.createElement('p');p.textContent='Preço '+n(x.price,8)+' • RSI '+n(x.rsi,1)+' • Volume/média anterior 20 '+(x.volume==null?'—':n(x.volume)+'x')+' • Média 5/20 '+(x.volumeSma5==null?'—':n(x.volumeSma5)+'x')+' • Taker-buy '+(x.takerBuy==null?'—':n(x.takerBuy*100,1)+'%')+' • Spread '+n(x.spreadBps)+' bps • Profundidade bid/ask 0,1% '+n(x.bidDepth01,0)+'/'+n(x.askDepth01,0)+'; 0,5% '+n(x.bidDepth05,0)+'/'+n(x.askDepth05,0)+'; 1% '+n(x.bidDepth,0)+'/'+n(x.askDepth,0)+' • Lacunas '+n(x.gapCount,0)+' • Idade do candle '+n(x.freshnessAge,0)+'s';
   info.append(h,p);const b=document.createElement('button');b.type='button';b.textContent='Selecionar ativo';
   b.addEventListener('click',()=>{$('guidedSymbol').value=x.symbol;$('guidedAssetMode').value='single';$('guidedSymbolWrap').classList.remove('hidden');guidedCandidateSelected=true;guidedStep=3;renderGuidedStep();status.textContent=x.symbol+' selecionado. Escolha o timeframe e avance para a análise.';});
   el.append(info,b);results.append(el);
@@ -1164,8 +1165,13 @@ async function scan(){
      symbol:d.symbol||symbol,price,bias:d.bias||'indefinido',
      rsi:Number.isFinite(Number(d.indicators?.rsi14))?Number(d.indicators.rsi14):null,
      volume:Number.isFinite(Number(d.indicators?.volume_vs_avg20))?Number(d.indicators.volume_vs_avg20):null,
-     spreadBps:Number(book.spread_bps),bidDepth:Number(book.bid_depth_quote_1pct),
-     askDepth:Number(book.ask_depth_quote_1pct),freshnessAge:Number(d.freshness_age_seconds)
+     volumeSma5:Number.isFinite(Number(d.indicators?.volume_sma5_vs_avg20))?Number(d.indicators.volume_sma5_vs_avg20):null,
+     takerBuy:Number.isFinite(Number(d.indicators?.taker_buy_ratio_20))?Number(d.indicators.taker_buy_ratio_20):null,
+     spreadBps:Number(book.spread_bps),
+     bidDepth01:Number(book.bid_depth_quote_0_1pct),askDepth01:Number(book.ask_depth_quote_0_1pct),
+     bidDepth05:Number(book.bid_depth_quote_0_5pct),askDepth05:Number(book.ask_depth_quote_0_5pct),
+     bidDepth:Number(book.bid_depth_quote_1pct),askDepth:Number(book.ask_depth_quote_1pct),
+     gapCount:Number(d.technical_evidence?.gap_count),freshnessAge:Number(d.freshness_age_seconds)
     };
    }));
    settled.push(...batch);
