@@ -24,6 +24,11 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(validate_request(" btcusdt ", "1h", 100),
                          ("BTCUSDT", "1h", 100))
 
+    def test_accepts_maximum_closed_candle_limit_and_rejects_above_binance_api_limit(self):
+        self.assertEqual(validate_request("BTCUSDT", "1h", 999), ("BTCUSDT", "1h", 999))
+        with self.assertRaises(ValueError):
+            validate_request("BTCUSDT", "1h", 1000)
+
     def test_rejects_invalid_interval_and_limit(self):
         with self.assertRaises(ValueError):
             validate_request("BTCUSDT", "10m", 100)
@@ -85,6 +90,24 @@ class MarketIntelligenceTests(unittest.TestCase):
         request = mocked_urlopen.call_args.args[0]
         self.assertEqual(urlparse(request.full_url).hostname, "data-api.binance.vision")
         self.assertEqual(parse_qs(urlparse(request.full_url).query)["limit"], ["61"])
+
+    @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
+    @patch("central.market_intelligence.urlopen")
+    def test_fetch_uses_binance_1000_row_cap_for_999_closed_candles(self, mocked_urlopen, _):
+        now_ms = 1_700_000_000_000
+        rows = []
+        for index in range(1000):
+            close_time = now_ms - 1 if index < 999 else now_ms + 3_600_000
+            rows.append([index, "100", "101", "99", "100", "10", close_time])
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(rows).encode("utf-8")
+        mocked_urlopen.return_value = Response()
+        result = fetch_klines("BTCUSDT", "1h", 999)
+        self.assertEqual(len(result), 999)
+        request = mocked_urlopen.call_args.args[0]
+        self.assertEqual(parse_qs(urlparse(request.full_url).query)["limit"], ["1000"])
 
     @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
     @patch("central.market_intelligence.urlopen")
