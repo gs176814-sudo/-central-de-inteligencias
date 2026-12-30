@@ -15,7 +15,7 @@ class BrowserExtensionContractTests(unittest.TestCase):
 
     def test_service_worker_requires_explicitly_authorized_active_tab_and_origin(self):
         worker = (ROOT / "service_worker.js").read_text(encoding="utf-8")
-        for marker in ("authorizedTabId", "authorizedOrigin", "allowedOrigins", "command.origin",
+        for marker in ("authorizedTabId", "authorizedOrigin", "allowedOrigins", "command.origin", "startedCommandIds",
                        "chrome.tabs.query({active:true,lastFocusedWindow:true})",
                        "chrome.tabs.sendMessage", "chrome.tabs.update"):
             with self.subTest(marker=marker):
