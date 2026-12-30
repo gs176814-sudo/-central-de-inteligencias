@@ -50,7 +50,7 @@
 - [ ] Melhorar experiência de navegação e estados reais de conectores, frescor e cobertura por plataforma; validação visual/mobile/desktop fica reservada ao CEO.
 - [ ] **PR #138 — spread no sizing e paper trading:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/138. Inclui spread total bid-ask no sizing e PnL; proposta aprovada usa spread observado no livro Binance Spot; simulação mantém a premissa da entrada até o fechamento e documenta essa limitação. CI run `52658161674` queued.
 - [x] **PR #139 — spread no backtest histórico:** integrada por squash em `110e1220268edcf3182a3131c23ca6e0a2aa6207`; CI `52658631146` aprovado (`unit-tests`). Adiciona premissa explícita de spread total, aplica meia-spread por lado no SMA20/SMA50 e no benchmark, documenta OHLC como proxy mid/indicativo por falta de spread histórico. Publicada no Render no deploy `dep-dcq6ae59el5s73803c2g`, commit `e814fdcf80cc3db4dc6c2bd3b1af6cf176335c64`, `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- [ ] P2: avaliar previsões somente com amostras maduras por ativo, timeframe, regime e fonte; não alegar acurácia com amostras pequenas.
+- [ ] **PR #142 — métricas de previsões com gate de amostra:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/142. Agrupa resultados por ativo/timeframe/fonte/regime/direção/horizonte; oculta acurácia e retornos médios abaixo de n=30; mostra IC95% Wilson e mantém n≥100 como descritivo, não calibrado. CI aguardando.
 - [ ] P3: Futures, Options, Margin, MT5, IQ Option e Quotex permanecem com limites atuais; só ampliar após feed, risco, custos, payoff e paper trading específicos.
 
 ## Prioridades
