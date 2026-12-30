@@ -200,6 +200,8 @@ def close_paper_trade(
     if trade.get("kind") != "paper_trade" or trade.get("status") != "open":
         raise ValueError("Operação simulada inexistente ou já encerrada.")
     reference = _positive_number(exit_price, "Preço de encerramento")
+    if isinstance(exit_spread_bps, bool):
+        raise ValueError("Spread de saída inválido.")
     try:
         entry = _positive_number(trade["entry_price"], "Preço efetivo de entrada")
         quantity = _positive_number(trade["quantity"], "Quantidade")
