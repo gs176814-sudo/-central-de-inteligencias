@@ -1222,3 +1222,17 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 7. Nenhum teste deste catálogo autoriza integração com corretora, credenciais de negociação ou capital real. Fases sandbox e piloto real permanecem separadas e dependem de autorização específica do CEO.
 
 **Estado no momento do registro:** os 14 testes do simulador atual estão documentados com a evidência da PR #197; os testes A–G acima são critérios futuros e permanecem pendentes até a máquina de estados/gateway simulado ser implementada. Timeout, execução parcial, cancelamento e reconciliação ainda não foram validados como funcionalidades existentes.
+
+
+## PR #199 — gateway simulado e máquina de estados — 30/12/2026
+
+- PR: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/199
+- Branch: `feat/simulated-execution-state-machine`; HEAD atual: `b83ce6489b7c1931595a04a6293f858cfdaac0de`; base: `main` em `d88840e629199bb37a9a5628ffbe649a9755e1d0`.
+- Arquivos: `central/execution_state_machine.py`, `tests/test_execution_state_machine.py`, `docs/EXECUTION_STATE_MACHINE.md`.
+- Implementação: máquina de estados local/in-memory; gateway determinístico exclusivamente simulado; exige objeto de resultado dry-run com estado, hash e flags de não execução coerentes; bloqueia execução real; não usa rede, SDK, credenciais nem adaptador externo.
+- Fluxos implementados: caminho nominal; timeout antes da submissão (rejeitado); timeout após submissão (unknown); fills parciais e preço médio ponderado; fill total; excesso de quantidade bloqueado; cancelamento solicitado/confirmado/rejeitado; reconciliação simulada, não encontrado e quantidade divergente; idempotência de ID e evento; bloqueio de transições inválidas e estados terminais.
+- Testes adicionados: **22 métodos** em `tests/test_execution_state_machine.py`. Cobertura do gateway, transições, timeout, partial fills, cancelamento, reconciliação, duplicidade, idempotência e bloqueios fail-closed.
+- **CI:** run #52838420240, associado ao SHA `b83ce648...`, estava em andamento na última consulta. Não marcar testes como aprovados até conclusão `success`. Runs anteriores dos SHAs `c799082...` e `1e669604...` são obsoletos porque a branch recebeu correções depois.
+- **Revisão técnica pendente:** validar o resultado do CI e corrigir falhas específicas. A aprovação do CI não substitui revisão de comportamento nem comprova persistência durável.
+- Limites: estado e auditoria em memória; reconciliação recebe evidências simuladas; não há persistência após reinício, coordenação entre processos, sandbox/testnet ou operação real. O gateway não envia ordens e não está autorizado a fazê-lo.
+- Não repetir os 22 testes no mesmo SHA após sucesso. Se houver correção, repetir apenas os casos afetados e regressões diretamente relacionadas; suíte completa apenas quando necessário pelo seletor ou mudança transversal.
