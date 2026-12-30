@@ -1,4 +1,4 @@
- > ## Estado confirmado — 30/12/2026 (após PR #164)
+ > ## Estado confirmado — 30/12/2026 (após PR #167)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -30,7 +30,7 @@
 
 ## Estado de referência
 
-- Main contém PRs #127–#164 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
+- Main contém PRs #127–#167 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
 - AutoDeploy Render desligado; publicação é manual. PRs #145, #149 e #153–#156 já tiveram deploy live; deploy que inclui PRs #157–#159 está em andamento.
@@ -78,8 +78,8 @@
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes) e publicação concluída em deploy posterior. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso registrado, sem afirmar conexão ativa.
 - [ ] P1: revisar navegação, tema e layout em mobile/desktop quando o CEO liberar validação visual/E2E.
 - [ ] P2: refinar o spread de saída em paper trading. PR #145 passou a consultar o livro Spot no fechamento manual e registra fallback; o monitoramento automático ainda depende da premissa disponível e não há histórico completo de spread para reconstruir saídas.
-- [ ] P2: ampliar amostras de backtest e avaliação de previsões somente com fontes históricas verificáveis; o backtest atual usa até 500 candles e a avaliação de previsões usa até 500 registros.
-- [ ] P2: avaliar walk-forward com amostras maiores e objetivos de seleção alternativos somente após evidência; a grade atual é pequena e pode sobreajustar.
+- [ ] P2 parcial: PR #167 amplia o backtest Binance Spot para até 999 candles fechados. A avaliação de previsões continua limitada a 500 registros por consulta; qualquer expansão adicional exige paginação, controle de carga e evidência histórica por fonte. 999 candles ainda não demonstram robustez estatística.
+- [ ] P2: avaliar walk-forward com amostras maiores e objetivos de seleção alternativos somente após evidência. PR #167 permite até 999 candles e mais janelas OOS; a grade SMA10/20/30 × SMA40/50/60 e seleção por retorno in-sample ainda podem sobreajustar.
 - [ ] P3: Futures, Options, Margin, MT5, IQ Option e Quotex permanecem com limites atuais; só ampliar após feed, risco, custos, payoff e paper trading específicos.
 - [ ] Nenhuma PR de código aberta neste momento. Não iniciar teste manual do CEO até autorização.
 
