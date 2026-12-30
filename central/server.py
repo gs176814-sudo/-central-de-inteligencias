@@ -2019,12 +2019,12 @@ def connector_status(
 ) -> dict[str, Any]:
     """Check public feeds once and report last recorded use for local/manual sources."""
     try:
-        symbol, _, _ = validate_request(symbol.strip().upper(), "1h", 20)
+        symbol, _, _ = validate_request(symbol.strip().upper(), "1h", 60)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     checked_at = datetime.now(timezone.utc).isoformat()
     with ThreadPoolExecutor(max_workers=3) as executor:
-        spot_future = executor.submit(fetch_klines, symbol, "1h", 20)
+        spot_future = executor.submit(fetch_klines, symbol, "1h", 60)
         futures_future = executor.submit(fetch_futures_context, symbol)
         options_future = executor.submit(fetch_options_context, symbol, 1)
 
