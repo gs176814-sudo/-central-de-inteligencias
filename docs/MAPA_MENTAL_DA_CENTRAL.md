@@ -880,3 +880,17 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 - **Protocolo obrigatório de execução:** trabalhar → registrar no mapa → selecionar testes pela superfície de impacto → executar apenas testes novos/afetados → registrar resultado e SHA → voltar ao trabalho. A suíte completa só roda quando houver alteração ampla, falha/cancelamento, alteração transversal ou justificativa técnica documentada.
 - O catálogo de testes existente é a fonte de verdade. Antes de criar teste, procurar primeiro o comportamento no catálogo e no corpo dos testes existentes; ampliar caso existente quando adequado. Não criar duplicatas para o mesmo comportamento.
 - Pendências de engenharia preservadas: reduzir risco de sobreajuste do walk-forward; melhorar evidência de spread na saída automática sem fingir que existe histórico bid-ask sincronizado; avaliar necessidade real de processamento contínuo da avaliação de forecasts. Testes visuais/E2E de aceite continuam reservados ao CEO, conforme decisão anterior.
+
+---
+
+## Trabalho em andamento — PR #179 — seleção incremental de testes
+
+- PR #179 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/179
+- Branch: `ci/impact-based-test-selection`; head `594d74ed9cf26726cc6dd77071461d455e751c40`.
+- Objetivo: deixar de executar automaticamente a suíte completa em toda alteração localizada, sem perder regressões relevantes.
+- Implementação: seletor determinístico por diff; alterações em módulos `central/` selecionam o teste unitário correspondente e regressões de API; interface seleciona contrato de dashboard; ponte local seleciona bridge/API; alterações transversais, dependências, servidor principal, workflow, arquivos auxiliares e caminhos desconhecidos acionam a suíte completa (fail-safe).
+- Foram adicionados 10 testes unitários para o seletor. A execução integral nesta PR é intencional porque o próprio workflow foi alterado; CI run `52758523782` estava `queued` na última consulta. Não declarar aprovado até conclusão do run.
+- A suíte completa de referência do produto permanece 422 testes/35 módulos; com os 10 testes do seletor, a execução integral desta PR deverá cobrir 432 testes se todos forem descobertos. Registrar o número real do log do CI antes de atualizar a contagem oficial.
+- O workflow mantém `workflow_dispatch` para a suíte completa sob demanda. Push de squash-merge é ignorado quando o PR já validou o merge ref; commits diretos na main continuam executando CI.
+- Nenhum arquivo de runtime, banco, configuração de produção, credencial ou permissão financeira foi alterado nesta PR. Não requer deploy Render.
+- Próxima ação: aguardar o CI #179, corrigir qualquer falha, conferir a seleção por diff e só então solicitar/realizar merge conforme as regras do repositório. Depois do merge, atualizar mapa, espelho público e issue #29.
