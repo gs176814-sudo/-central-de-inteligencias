@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central Chrome</title>
+<style>
+body{width:340px;margin:0;padding:16px;background:#101827;color:#edf3fb;font:13px system-ui,sans-serif}h1{font-size:16px;margin:0 0 8px}p{color:#aebed1;line-height:1.45}label{display:block;margin:12px 0 5px}input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #40566d;border-radius:7px;background:#0b1421;color:#fff}button{width:100%;padding:9px;margin-top:8px;border:0;border-radius:7px;background:#245c91;color:#fff;cursor:pointer}button:disabled{opacity:.5}#status{white-space:pre-wrap;overflow-wrap:anywhere;background:#1a2a3d;border-radius:7px;padding:10px;margin-top:12px;min-height:28px}.warning{color:#f2cc78;font-size:11px}
+</style></head><body>
+<h1>Central — Controle seguro do Chrome</h1>
+<p>1. Pareie com um código gerado na Central. 2. Autorize explicitamente a aba atual. 3. A extensão executará somente comandos permitidos nessa origem.</p>
+<label for="code">Código temporário de pareamento</label><input id="code" autocomplete="off" maxlength="20" placeholder="Cole o código da Central">
+<button id="pair">Parear dispositivo</button>
+<button id="authorize">Autorizar esta aba para tarefas remotas</button>
+<button id="stop">Desconectar este navegador</button>
+<p class="warning">Não acessa senhas, não envia formulários e bloqueia sites financeiros, comandos sensíveis e navegação fora da origem autorizada.</p>
+<div id="status" role="status" aria-live="polite">Não pareado.</div>
+<script src="popup.js"></script></body></html>
