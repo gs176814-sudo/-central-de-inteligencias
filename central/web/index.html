@@ -165,7 +165,7 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div class="cols"><div class="panel"><h3>Atividade recente</h3><div id="recentList" class="list"></div></div><div class="panel"><h3>Agentes e conexão</h3><div id="agentSummary" class="list"></div></div></div></section>
 <section id="brokers" class="page">
 <div class="heading"><div><h2>Central de Corretoras</h2><p>Catálogo de plataformas, mercados e capacidades efetivamente disponíveis.</p></div></div>
-<div class="notice">A presença de uma plataforma neste catálogo não significa que a conta esteja conectada. Cada cartão separa dados de mercado, leitura de conta, análise guiada e simulação. Nenhuma plataforma envia ordens reais.</div>
+<div class="notice">A presença de uma plataforma neste catálogo não significa que a conta esteja conectada. Cada cartão separa dados de mercado, leitura de conta, análise guiada e simulação. Nenhuma plataforma envia ordens reais.</div><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
 <div class="broker-grid">
 <article class="broker-card">
 <div class="broker-head"><h3>Binance Spot</h3><span class="tag green">Dados públicos</span></div>
@@ -1295,6 +1295,30 @@ document.querySelectorAll('[data-broker-target]').forEach(button=>{
   if(button.dataset.brokerVenue&&venue)venue.value=button.dataset.brokerVenue;
   if(target)window.setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),40);
  });
+});
+})();
+</script>
+<script id="connector-status-check">
+(()=>{'use strict';
+const button=document.getElementById('refreshConnectorStatus');
+const output=document.getElementById('connectorStatusSummary');
+if(!button||!output)return;
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const labels={available:'Disponível agora',partial:'Parcial',unavailable:'Indisponível',not_checked:'Não verificado',last_seen_only:'Último uso registrado',not_seen:'Sem uso registrado',manual_csv_only:'CSV manual'};
+button.addEventListener('click',async()=>{
+ const token=window.centralGetApiToken?.();
+ if(!token){output.textContent='Conecte a sessão da Central para verificar os feeds.';return;}
+ button.disabled=true;output.textContent='Consultando fontes públicas e histórico de uso...';
+ try{
+  const response=await fetch('/api/connectors/status?symbol=BTCUSDT',{headers:{Authorization:'Bearer '+token}});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Falha ao verificar conectores.');
+  const rows=(data.platforms||[]).map(p=>{
+   const last=p.last_used?esc(p.last_used.observed_at)+' • '+esc(p.last_used.symbol)+' / '+esc(p.last_used.interval):'Sem uso recente registrado';
+   const extras=[p.mark_price_available?'Mark price disponível':null,p.open_interest_available?'Open interest disponível':null,p.active_contract_count!=null?'Contratos ativos: '+p.active_contract_count:null,p.error_type?'Erro: '+p.error_type:null].filter(Boolean).join(' • ');
+   return '<tr><td>'+esc(p.name)+'</td><td>'+esc(labels[p.status]||p.status)+'</td><td>'+last+'</td><td>'+esc(p.detail)+(extras?' • '+esc(extras):'')+'</td></tr>';
+  }).join('');
+  output.innerHTML='<strong>Verificação concluída</strong><p class="small muted">Ativo de teste: '+esc(data.symbol)+' • '+esc(data.checked_at)+'. A checagem pública é pontual, não monitoramento contínuo.</p><div class="table-wrap"><table><thead><tr><th>Plataforma</th><th>Estado</th><th>Último uso registrado</th><th>Escopo / limite</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small muted">'+(data.notes||[]).map(esc).join(' ')+'</p>';
+ }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
 });
 })();
 </script>
