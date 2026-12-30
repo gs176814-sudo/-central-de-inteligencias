@@ -314,6 +314,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
     recent_low = min(lows[-20:])
     # Compare the latest closed candle with the 20 preceding candles; exclude
     # the current candle from its own baseline to avoid diluting volume spikes.
+    # Preserve raw precision for small-volume instruments; round only display ratios.
     average_volume20 = _sma(volumes[:-1], 20)
     average_volume5 = _sma(volumes[-5:], 5)
     volume_ratio = volumes[-1] / average_volume20 if average_volume20 > 0 else None
