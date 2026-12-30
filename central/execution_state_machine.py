@@ -25,7 +25,7 @@ class ExecutionStateMachine:
         self.execution_enabled = False
         self._orders: dict[str, dict[str, Any]] = {}
         self._audit: list[dict[str, Any]] = []
-        self._event_ids: set[str] = set()
+        self._event_ids: set[tuple[str, str]] = set()
 
     @staticmethod
     def _positive_decimal(value: Any, label: str) -> Decimal:
@@ -73,7 +73,8 @@ class ExecutionStateMachine:
         if event_id is not None:
             if not isinstance(event_id, str) or not event_id.strip():
                 raise ValueError("event_id inválido.")
-            if event_id in self._event_ids:
+            event_key = (client_order_id, event_id)
+            if event_key in self._event_ids:
                 return deepcopy(order)
         state = order["state"]
         if state in self.TERMINAL_STATES:
@@ -114,7 +115,7 @@ class ExecutionStateMachine:
             raise StateTransitionError(f"Evento '{event}' não permitido no estado '{state}'.")
 
         if event_id is not None:
-            self._event_ids.add(event_id)
+            self._event_ids.add((client_order_id, event_id))
         self._record(client_order_id, event, {"state": order["state"], "event_id": event_id})
         return deepcopy(order)
 
