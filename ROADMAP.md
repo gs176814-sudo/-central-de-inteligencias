@@ -49,7 +49,7 @@
 - [ ] Continuar revisão P1 da seleção de fonte entre radar, análise, agentes, histórico e relatórios. PR #137 corrige a chamada do painel multiagente; radar multiactivo continua deliberadamente Binance Spot-only e fluxos MT5/CSV são informativos.
 - [ ] Melhorar experiência de navegação e estados reais de conectores, frescor e cobertura por plataforma; validação visual/mobile/desktop fica reservada ao CEO.
 - [ ] **PR #138 — spread no sizing e paper trading:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/138. Inclui spread total bid-ask no sizing e PnL; proposta aprovada usa spread observado no livro Binance Spot; simulação mantém a premissa da entrada até o fechamento e documenta essa limitação. CI run `52658161674` queued.
-- [ ] **PR #139 — spread no backtest histórico:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/139. Adiciona premissa explícita de spread total, aplica meia-spread por lado no SMA20/SMA50 e no benchmark, documenta OHLC como proxy mid/indicativo por falta de spread histórico. CI aguardando resultado.
+- [ ] **PR #139 — spread no backtest histórico:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/139. Adiciona premissa explícita de spread total, aplica meia-spread por lado no SMA20/SMA50 e no benchmark, documenta OHLC como proxy mid/indicativo por falta de spread histórico. CI run `52658631146` em andamento.
 - [ ] P2: avaliar previsões somente com amostras maduras por ativo, timeframe, regime e fonte; não alegar acurácia com amostras pequenas.
 - [ ] P3: Futures, Options, Margin, MT5, IQ Option e Quotex permanecem com limites atuais; só ampliar após feed, risco, custos, payoff e paper trading específicos.
 
