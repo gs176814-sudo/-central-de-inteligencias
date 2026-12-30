@@ -1,6 +1,6 @@
 # Avaliação de resultados das previsões
 
-**Escopo atual:** Binance Spot, dados públicos, sem execução de ordens. PR #142 adicionou agregação descritiva por amostra, publicada no Render em `dep-dcq6iv88v5cc7385lvdg`.
+**Escopo atual:** previsões podem vir de Binance Spot público, MetaTrader 5 por ponte local read-only ou importação CSV manual (IQ Option, Quotex ou Other). A avaliação usa candles da mesma origem; não substitui MT5/CSV por candles Binance. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
 
 ## Como a avaliação funciona
 
@@ -38,7 +38,11 @@ Um candle ausente nunca é transformado em acerto ou erro. O resultado permanece
 - O painel atualiza a avaliação ao atualizar o histórico, desde que o CEO esteja autenticado.
 - Cada chamada processa até três previsões maduras, priorizando as mais antigas dentro de uma janela de até 500 registros.
 - Não há cron job nem serviço adicional; previsões restantes serão processadas em atualizações futuras do histórico.
-- A fonte de preço é a API pública da Binance Spot; não são consultadas contas, chaves privadas ou ordens.
+- Binance Spot é avaliada com candles públicos da própria Binance Spot.
+- MetaTrader 5 é avaliado somente com snapshots históricos recebidos pela ponte local read-only.
+- CSV manual é avaliado somente com snapshots históricos da origem selecionada.
+- Se a origem histórica não estiver disponível, o horizonte fica indisponível; não se usa outra plataforma como proxy.
+- Não são consultadas contas, chaves privadas ou ordens.
 - O registro original da decisão é preservado; somente os metadados de avaliação são atualizados e auditados.
 
 ## Interpretação estatística
@@ -77,3 +81,16 @@ O intervalo Wilson comunica incerteza amostral; não corrige dependência tempor
 ### Limite de interpretação
 
 Acurácia é calculada a partir do sinal de retorno direcional bruto. Média e mediana também são retornos brutos. Nenhuma dessas métricas representa PnL líquido: taxas, spread, slippage, funding, latência, liquidez e diferenças de execução não são descontados. Não chamar os resultados de rentabilidade, calibração ou vantagem estatística.
+
+
+## Linhagem da fonte (PRs #162 e #164)
+
+Cada nova previsão persiste três dimensões distintas:
+
+- `market`: rótulo do mercado/plataforma (por exemplo, Binance Spot, MetaTrader 5 ou feed manual).
+- `market_data_source`: tipo/origem estruturada usado para selecionar o avaliador (por exemplo, `Binance Spot`, `MetaTrader5` ou `Manual CSV: Quotex`).
+- `source`: rótulo humano mais descritivo da fonte de candles.
+
+A avaliação histórica usa `market_data_source` para selecionar o caminho de MT5 ou CSV; para registros anteriores à introdução desse campo, mantém fallback pelo rótulo legado `source`. O resumo estatístico continua agrupando pelo rótulo de fonte, impedindo mistura entre origens diferentes. Testes regressivos verificam persistência da fonte, separação estatística e bloqueio de avaliação cruzada de MT5/CSV com candles Binance.
+
+**Limite:** registros históricos antigos não são retroativamente preenchidos com `market_data_source`; permanecem legíveis e avaliáveis conforme os rótulos que já armazenavam.
