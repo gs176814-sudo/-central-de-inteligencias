@@ -309,6 +309,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         "market": "Binance Spot",
         "interval": interval,
         "source": "Binance public market-data API",
+        "volume_source": "Binance Spot base-asset volume",
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "last_candle_open_time": datetime.fromtimestamp(opened_at / 1000, timezone.utc).isoformat(),
         "last_candle_close_time": datetime.fromtimestamp(closed_at / 1000, timezone.utc).isoformat(),
