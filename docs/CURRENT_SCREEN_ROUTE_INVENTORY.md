@@ -1,7 +1,7 @@
 # Inventário do dashboard, telas e rotas — estado observado
 
 **Data da inspeção:** 30/12/2026
-**Base inspecionada:** main após PRs #145, #149 e #150–#157.
+**Base inspecionada:** main após PRs #145, #149 e #150–#164.
 **Fontes:** central/web/index.html e central/server.py.
 **Estado:** inventário estático do código; não equivale a validação visual/E2E.
 
@@ -24,14 +24,14 @@ O menu contém 12 páginas, nesta ordem. A navegação principal está agrupada 
 | 11 | projects | Projetos | projectList e projectModal |
 | 12 | settings | Configurações | preferências e informações de sistema |
 
-As páginas têm IDs HTML correspondentes às chaves de navegação. A interface inclui também modais de tarefa, agente, aprovação, memória e projeto.
+As páginas têm IDs HTML correspondentes às chaves de navegação. A interface inclui também modais de tarefa, agente, aprovação, memória e projeto. Desde PR #163, a página inicial ativa é `overview`; o Gerente-Geral continua disponível no menu e em um atalho destacado na Visão Geral.
 
 ### Navegação contextual adicionada após o inventário inicial
 
 - **Visão Geral:** centro de comando orientado à inteligência de mercado, com atalhos para Mercado, Plataformas, Equipe de IA e Operações. Métricas internas permanecem separadas de métricas de mercado.
 - **Mercado:** navegação horizontal por âncoras para Spot, Futures, Options, Margin, MT5, CSV, backtest, calendário e notícias.
 - **Operações:** âncoras para propostas, paper trading/risco e auditoria; atalho para a página de aprovações internas.
-- **Equipe de IA:** âncoras para últimas execuções e orquestração/provedores; atalhos para cadastro de agentes, tarefas e projetos.
+- **Equipe de IA:** âncoras para últimas execuções e orquestração/provedores; atalhos para cadastro de agentes, tarefas e projetos. O resumo de histórico exibe `market_data_source` e o rótulo humano `source` separadamente após PR #164.
 - **Plataformas:** âncoras para os oito cartões do catálogo: Binance Spot, USD-M Futures, Options, Cross Margin, MT5, IQ Option, Quotex e outras.
 
 Os atalhos usam o handler compartilhado `data-page`; os links de seção apontam para IDs existentes. PRs #154–#157 não alteram APIs nem regras de negócio.
