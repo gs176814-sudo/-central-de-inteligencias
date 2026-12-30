@@ -69,6 +69,29 @@ class BrowserControlApiTests(unittest.TestCase):
         self.assertEqual(claimed.json()["command"]["id"], first.json()["command"]["id"])
         self.assertEqual(claimed.json()["command"]["status"], "leased")
 
+    def test_device_executes_commands_in_fifo_order_one_at_a_time(self):
+        device = self.pair()
+        headers = {"Authorization": "Bearer " + device["device_token"]}
+        ids = []
+        for key in ("fifo-test-command-0001", "fifo-test-command-0002"):
+            response = self.client.post("/api/browser/commands", headers=self.headers, json={
+                "device_id": device["device_id"], "action": "inspect",
+                "origin": "https://example.test", "idempotency_key": key,
+            })
+            self.assertEqual(response.status_code, 200, response.text)
+            ids.append(response.json()["command"]["id"])
+        first = self.client.get("/api/browser/device/next", headers=headers).json()["command"]
+        self.assertEqual(first["id"], ids[0])
+        blocked = self.client.get("/api/browser/device/next", headers=headers).json()
+        self.assertIsNone(blocked["command"])
+        receipt = self.client.post("/api/browser/device/result", headers=headers, json={
+            "command_id": first["id"], "lease_token": first["lease_token"],
+            "status": "completed", "result": {"ok": True, "title": "one"},
+        })
+        self.assertEqual(receipt.status_code, 200, receipt.text)
+        second = self.client.get("/api/browser/device/next", headers=headers).json()["command"]
+        self.assertEqual(second["id"], ids[1])
+
     def test_result_is_single_use_and_audited(self):
         device = self.pair()
         created = self.client.post("/api/browser/commands", headers=self.headers, json={
