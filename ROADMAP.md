@@ -17,7 +17,15 @@
 > - PR #164 integrada: previsões persistem `market_data_source`; avaliação usa esse tipo estruturado para MT5/CSV e mantém fallback pelo rótulo antigo; painel exibe tipo e rótulo; CI run `52730133917` aprovado.
 > - Render deploy `dep-dcqduf7lot8c7381mva0`, commit `3abd5e667c6f8eccd758bda36c5a5c41069db652`, status `live`; logs confirmam startup, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy desligado.
 > - Linhagem de fonte de novas previsões e roteamento de avaliação estão cobertos; registros antigos não são retroativamente preenchidos e permanecem compatíveis pelo campo `source`.
-> - Validação visual/E2E manual do CEO permanece adiada; não houve alteração de credenciais, permissões, dados Neon ou execução financeira real.
+> - **PR #173:** cursor persistente de avaliação com retomada após reload/restart; CI completo aprovado (418 testes).
+> - **PR #174:** chat do Gerente-Geral integrado à Visão Geral; Radar/análise guiada separados.
+> - **PR #175:** cartões dos sete papéis agrupados pelos estágios reais do runtime.
+> - **PR #176:** Inteligência de Mercado organizada por função, preservando os painéis existentes.
+> - **PR #177:** CI acionado por caminhos relevantes; alterações somente documentais não disparam a suíte Python.
+> - **PR #178:** navegação mobile/tablet mantém rótulos dos grupos, rolagem com snap e alvos de toque 40–42 px.
+> - **CI completo mais recente:** run `52752587790`, 422 testes, `OK`.
+> - **Render:** deploy `dep-dcqg51jl550s73bmv7ag` `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`, descendente do merge #178. Startup, `/`, `/health` e `/api/session/status` responderam 200.
+> - Validação visual/E2E manual do CEO permanece adiada; nenhuma ordem real ou permissão de trading foi habilitada.
 
 # ROADMAP — Central de Inteligências
 
@@ -34,7 +42,7 @@
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcqg51jl550s73bmv7ag`, status `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`; logs confirmam `Application startup complete`, `GET /` HTTP 200, `GET /health` HTTP 200 e `GET /api/session/status` HTTP 200.
 - AutoDeploy Render desligado; publicação é manual. O deploy atual inclui o código das PRs #173–#178. PR #177 altera somente workflow de CI; o commit de deploy é descendente do merge #178.
-- Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
+- Neon não recebeu alteração manual nesta continuidade. A inicialização idempotente cria `runtime_state` para o cursor quando o store é iniciado; nenhum snapshot, paper trade ou proposta foi alterado. Nenhuma credencial/permissão financeira foi habilitada e nenhuma ordem real foi enviada.
 - Testes manuais visuais/E2E do CEO permanecem adiados; CI e health checks comprovam apenas qualidade automatizada e saúde básica.
 
 ## Entregas integradas recentes
@@ -73,7 +81,7 @@
 
 ## Trabalho em andamento
 
-- [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
+- [x] P0: reconciliação documental atualizada após PR #178 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 35 módulos/422 testes e protocolo incremental registrados.
 - [x] P1: fonte explícita e linhagem histórica concluídas para novas previsões. PR #149 define Binance Spot como padrão explícito nas rotas de análise/agentes; `source=auto` permanece opt-in legado; MT5/CSV não fazem fallback silencioso. PR #162 protege persistência do rótulo e agrupamento estatístico por fonte; PR #164 persiste `market_data_source` e usa o tipo estruturado no roteamento de avaliação. Registros antigos não são retroativamente preenchidos, mas mantêm fallback pelo campo `source`. Radar permanece Binance Spot-only por escopo.
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes) e publicação concluída em deploy posterior. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso registrado, sem afirmar conexão ativa.
 - [x] PR #174 integrou o chat do Gerente-Geral à Visão Geral; PR #175 agrupou os sete papéis; PR #176 organizou a Inteligência de Mercado; PR #178 melhorou a navegação mobile/tablet. [ ] Validar visualmente a experiência final em Android/desktop quando o CEO liberar; não confundir testes estáticos com aceite visual.
