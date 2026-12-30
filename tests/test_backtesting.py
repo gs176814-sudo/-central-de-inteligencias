@@ -1,6 +1,6 @@
 import unittest
 
-from central.backtesting import run_sma_backtest
+from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 
 
 def make_candles(closes):
@@ -72,6 +72,41 @@ class BacktestTests(unittest.TestCase):
         spread = run_sma_backtest(make_candles(closes), fee_bps=0, slippage_bps=0, spread_bps=20)
         self.assertEqual(spread["quoted_spread_bps"], 20)
         self.assertLess(spread["final_equity"], baseline["final_equity"])
+
+    def test_walk_forward_uses_expanding_train_and_later_test_windows(self):
+        closes = [100 + i for i in range(500)]
+        result = run_walk_forward_backtest(
+            make_candles(closes), fee_bps=0, slippage_bps=0, spread_bps=0
+        )
+        self.assertEqual(result["folds_count"], 3)
+        self.assertEqual(result["folds"][0]["training_candles"], 200)
+        self.assertEqual(result["folds"][0]["test_candles"], 100)
+        self.assertEqual(result["folds"][0]["test_start_time_ms"], 200 * 60000)
+        self.assertEqual(result["folds"][1]["training_candles"], 300)
+        self.assertEqual(result["folds"][1]["test_start_time_ms"], 300 * 60000)
+        for fold in result["folds"]:
+            self.assertLess(fold["selected_fast_period"], fold["selected_slow_period"])
+            self.assertGreater(fold["test_start_time_ms"], fold["training_end_time_ms"])
+        self.assertGreater(result["out_of_sample_compounded_return_pct"], 0)
+
+    def test_walk_forward_parameter_selection_does_not_see_future_test_data(self):
+        training = [100 + i for i in range(200)]
+        first = run_walk_forward_backtest(
+            make_candles(training + [300 + i for i in range(300)]),
+            fee_bps=0, slippage_bps=0, spread_bps=0,
+        )
+        second = run_walk_forward_backtest(
+            make_candles(training + [500 - i for i in range(300)]),
+            fee_bps=0, slippage_bps=0, spread_bps=0,
+        )
+        self.assertEqual(
+            (first["folds"][0]["selected_fast_period"], first["folds"][0]["selected_slow_period"]),
+            (second["folds"][0]["selected_fast_period"], second["folds"][0]["selected_slow_period"]),
+        )
+
+    def test_walk_forward_requires_full_train_and_test_window(self):
+        with self.assertRaises(ValueError):
+            run_walk_forward_backtest(make_candles([100.0] * 250), spread_bps=0)
 
     def test_rejects_invalid_spread_assumption(self):
         with self.assertRaises(ValueError):
