@@ -365,9 +365,15 @@ def build_router(configured_store, require_ceo) -> APIRouter:
                     and x.get("status") in {"queued", "leased"}]
         commands.sort(key=lambda x: x.get("created_at_utc", ""))
         for command in commands:
+            if datetime.fromisoformat(command["expires_at"]) <= now:
+                _claim_command_atomically(store, command["id"], device["id"])
+                continue
             claimed = _claim_command_atomically(store, command["id"], device["id"])
             if claimed:
                 return {"command": claimed, "lease_seconds": LEASE_SECONDS}
+            # Preserve strict FIFO: do not lease a later command while the oldest
+            # unexpired command is still leased or being claimed by another poll.
+            return {"command": None, "retry_after_seconds": 3}
         return {"command": None, "retry_after_seconds": 5}
 
     @router.post("/api/browser/device/result")
