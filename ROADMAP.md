@@ -1,10 +1,17 @@
-> ## Estado confirmado — 30/12/2026 (atualização após PR #150)
-> 
-> - PR #145 integrada e publicada: fechamento manual de paper trade consulta o spread atual do livro Spot e registra fonte/horário; fallback para spread de entrada é auditável.
-> - PR #149 integrada por squash em 0dbb4116e7e2e256d772214047c5462cb42b1ad2; CI run 52726189588 aprovado. Endpoints de análise e agentes usam Binance Spot por padrão quando a fonte é omitida; source=auto permanece opt-in legado. MT5/CSV explicitamente selecionados não fazem fallback para Binance.
-> - Render deploy dep-dcqdfa08v5cc738scdqg, commit 0dbb4116e7e2e256d772214047c5462cb42b1ad2, status live. Logs confirmam startup completo, GET / 200 e GET /health 200. AutoDeploy desligado.
-> - PR #150 integrada por squash em 5d253156a2d56584f66952fbb0aea59dee90bf54. O documento docs/INFORMATION_ARCHITECTURE.md formaliza navegação e mapa de telas; é especificação, não redesign implementado.
-> - Próximas prioridades: inventariar telas/rotas/capacidades, executar redesign por fases e reconciliar a matriz/README. Validação visual/E2E manual do CEO continua adiada.
+> ## Estado confirmado — 30/12/2026 (após PR #157)
+>
+> - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
+> - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
+> - PR #150 integrada: arquitetura da informação em docs/INFORMATION_ARCHITECTURE.md.
+> - PR #151 integrada: reconciliação do roadmap e matriz de plataformas.
+> - PR #152 integrada: inventário estático das 12 páginas e rotas FastAPI em docs/CURRENT_SCREEN_ROUTE_INVENTORY.md.
+> - PR #153 integrada e publicada: navegação agrupada em sete áreas, preservando 12 destinos.
+> - PR #154 integrada: Visão Geral orientada ao mercado com quatro atalhos operacionais; deploy dessa PR ficou live.
+> - PR #155 integrada: navegação por âncoras em nove áreas da Inteligência de Mercado.
+> - PR #156 integrada: navegação por propostas, paper trading/risco e auditoria; atalho para aprovações.
+> - PR #157 integrada: navegação por execução/orquestração da Equipe de IA; atalhos para agentes, tarefas e projetos.
+> - Deploy Render mais recente inclui PR #155–#157 e está em andamento; confirmar status live e logs antes de marcar publicado.
+> - AutoDeploy Render desligado; publicações são manuais. Validação visual/E2E manual do CEO permanece adiada.
 > - Nenhuma credencial, permissão, dado Neon ou execução financeira real foi alterada.
 
 # ROADMAP — Central de Inteligências

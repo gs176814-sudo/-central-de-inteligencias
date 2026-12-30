@@ -1,13 +1,13 @@
 # Inventário do dashboard, telas e rotas — estado observado
 
 **Data da inspeção:** 30/12/2026
-**Base inspecionada:** main após PRs #145, #149, #150 e #151.
+**Base inspecionada:** main após PRs #145, #149 e #150–#157.
 **Fontes:** central/web/index.html e central/server.py.
 **Estado:** inventário estático do código; não equivale a validação visual/E2E.
 
 ## 1. Navegação atualmente implementada
 
-O menu contém 12 páginas, nesta ordem:
+O menu contém 12 páginas, nesta ordem. A navegação principal está agrupada visualmente em sete áreas; os destinos originais permanecem preservados:
 
 | Ordem | ID da página | Rótulo atual | Conteúdo/âncora encontrada |
 |---|---|---|---|
@@ -25,6 +25,15 @@ O menu contém 12 páginas, nesta ordem:
 | 12 | settings | Configurações | preferências e informações de sistema |
 
 As páginas têm IDs HTML correspondentes às chaves de navegação. A interface inclui também modais de tarefa, agente, aprovação, memória e projeto.
+
+### Navegação contextual adicionada após o inventário inicial
+
+- **Visão Geral:** centro de comando orientado à inteligência de mercado, com atalhos para Mercado, Plataformas, Equipe de IA e Operações. Métricas internas permanecem separadas de métricas de mercado.
+- **Mercado:** navegação horizontal por âncoras para Spot, Futures, Options, Margin, MT5, CSV, backtest, calendário e notícias.
+- **Operações:** âncoras para propostas, paper trading/risco e auditoria; atalho para a página de aprovações internas.
+- **Equipe de IA:** âncoras para últimas execuções e orquestração/provedores; atalhos para cadastro de agentes, tarefas e projetos.
+
+Os atalhos usam o handler compartilhado `data-page`; os links de seção apontam para IDs existentes. PRs #154–#157 não alteram APIs nem regras de negócio.
 
 ## 2. Diferença entre navegação atual e arquitetura proposta
 
