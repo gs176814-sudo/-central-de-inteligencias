@@ -3,7 +3,7 @@
 > A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
 
 ---
-> **Atualização de continuidade — 30/12/2026, após PR #186; deploy pendente:**
+> **Atualização de continuidade — 30/12/2026, após PR #187; deploy pendente:**
 > - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
 > - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
 > - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
@@ -12,8 +12,8 @@
 
 ---
 
-> **Auditoria de continuidade do mapa — 30/12/2026, após PR #186; deploy pendente:**
-> - Estado de referência confirmado: PRs #145 e #149–#186 integradas. PRs #179 e #182 alteram somente CI/testes e não exigem deploy; PR #183 foi encerrada sem merge como duplicata. PR #180 e PR #184 estão publicadas no Render `dep-dcqgimnb9u1s73cnd250` (`live`), commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`; build/deploy succeeded, `Application startup complete`, `GET /health` 200, `GET /` 200, `GET /api/session/status` 200 e `POST /api/paper/trades/monitor` 200. AutoDeploy permanece desligado.
+> **Auditoria de continuidade do mapa — 30/12/2026, após PR #187; deploy pendente:**
+> - Estado de referência confirmado: PRs #145 e #149–#187 integradas. PRs #179 e #182 alteram somente CI/testes e não exigem deploy; PR #183 foi encerrada sem merge como duplicata. PR #180 e PR #184 estão publicadas no Render `dep-dcqgimnb9u1s73cnd250` (`live`), commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`; build/deploy succeeded, `Application startup complete`, `GET /health` 200, `GET /` 200, `GET /api/session/status` 200 e `POST /api/paper/trades/monitor` 200. AutoDeploy permanece desligado.
 > - **PR #173:** cursor persistente da avaliação de previsões, retomada após reload/restart, atualização condicional e escopo explícito de `pending`; integrada por squash em `70075de2f38e262340c7b9ecb70df3f694613528`. CI `52749070033` aprovado antes do merge; suíte completa executou 418 testes. Deploy manual `dep-dcqg51jl550s73bmv7ag` concluído como `live`; startup e HTTP básico verificados nos logs.
 > - **Revisão final da PR #173:** os limites encontrados na revisão inicial foram corrigidos antes do merge: cursor agora fica persistido em `runtime_state`, a interface não mantém offset local, retomada sobrevive a reload/restart, atualização condicional protege contra sobrescrita concorrente e `pending_scope=current_scan_window` explicita que a contagem é da janela. Não tratar essa contagem como global.
 > - PRs #150–#152 concluíram arquitetura da informação, reconciliação da matriz/roadmap e inventário estático das 12 páginas/rotas. PR #153 agrupou navegação; PRs #154–#159 adicionaram navegação contextual; PR #163 definiu Visão Geral como página inicial.
@@ -379,9 +379,9 @@ MT5 envia candles fechados e bid/ask. O tick_volume não deve ser tratado como v
 
 - [x] Macro & Notícias: baseline concluído na PR #127; BCB SGS (Selic, USD/BRL, IBC-Br), RSS institucional BCB/Fed/BCE, timestamps/frescor e contexto enviado aos sete papéis. Limites documentados: sem cobertura mundial de imprensa, séries macro quantitativas globais ou sentimento calibrado.
 - [x] Calendário: Copom/BCB, FOMC e BLS integrados com fonte, horário/fuso e impacto heurístico identificado; corrigida a reunião de estratégia do FOMC em outubro/2027 para não ser tratada como decisão de juros. Manutenção de agenda continua sendo rotina, não pendência de implementação.
-- [ ] Volume & Liquidez: distinguir volume de candle, tick volume, negócios executados, spread e profundidade; só afirmar fluxo/agressão/absorção se a fonte realmente oferecer dados adequados.
-- [ ] Analista Técnico: confrontar estrutura OHLCV com indicadores e explicitar conflitos, pivôs não confirmados e rompimentos falsos.
-- [ ] Definir avaliação por ativo, timeframe, regime, fonte e provedor; manter amostras de treino e avaliação separadas.
+- [x] Volume & Liquidez: PR #187 distingue OHLCV Binance, `tick_volume` MT5 e Trade Tape; proíbe alegações de agressão sem lado/aggressor e timestamp verificáveis; livro de ofertas é liquidez passiva e absorção/rejeição são hipóteses. Teste de contrato do prompt passou no CI `52764202262`.
+- [x] Analista Técnico: prompt e teste de contrato exigem pivôs confirmados e rompimentos somente no fechamento; conflitos e padrões não confirmados devem permanecer explícitos (PR #187, CI `52764202262`).
+- [x] Definir avaliação por ativo, timeframe, regime, fonte e provedor de IA; PR #180 mantém separação train/validation/OOS e PR #186 separa grupos por provedor, mantendo `unknown` isolado.
 - [ ] Não usar as seis previsões atuais como evidência de acurácia; aguardar amostra madura e intervalos de confiança.
 - [ ] Radar: garantir que só mostre candidatos com dados frescos e gates aprovados; registrar motivo por símbolo quando indisponível.
 
@@ -602,58 +602,31 @@ Uma integração de corretora só pode ser marcada concluída após documentaç�
 
 **Regra de ouro:** este mapa é a bússola de engenharia do ChatGPT. A memória da aplicação é outro sistema, com outro destinatário e outra finalidade.
 
-## 14. Inventário oficial de testes e política para evitar repetição
+## 13. Catálogo único de testes e regra de execução — 30/12/2026
 
-**Última reconciliação:** 30/12/2026, após merge da PR #173.
-**Base de código:** 70075de2f38e262340c7b9ecb70df3f694613528.
-**Suíte automatizada:** 35 módulos tests/test_*.py; CI confirmou 418 testes aprovados no commit integrado.
-**Comando oficial do CI:**
+**Inventário da branch main após PR #187:** 36 módulos de teste e 441 métodos `test_*`. PR #186 acrescentou um teste de segmentação por provedor; PR #187 ampliou asserções em teste existente, sem aumentar a contagem.
 
-~~~bash
-python -m unittest discover -s tests -p "test_*.py" -v
-~~~
+### Protocolo obrigatório: trabalha → registra → trabalha → registra
 
-Workflow: .github/workflows/central-tests.yml — Python 3.12. Após PR #177, os gatilhos usam filtros de caminho: mudanças em código, testes, dependências, arquivos de build ou no próprio workflow executam a suíte; alterações exclusivamente documentais não. workflow_dispatch permanece disponível para uma execução completa deliberada. Verificação: a cópia pública do mapa no commit `0fbf8f27c918c5db2a1361155ef940f234543eb8` alterou somente documentação e não gerou execução Python após o filtro.
+1. Antes de editar, identificar arquivos, funções e contratos afetados e consultar este catálogo.
+2. Mapear cada mudança para os testes existentes que já cobrem a lógica. Reutilizar/estender o caso existente quando ele cobre a mesma regra; criar novo teste somente para comportamento novo ou lacuna demonstrada.
+3. Depois da alteração, executar primeiro o menor conjunto relevante (método/classe/módulo) e registrar imediatamente commit, comando, resultado e evidência.
+4. Se o teste direcionado falhar, corrigir antes de ampliar a execução; não repetir testes aprovados sem mudança no código ou na hipótese testada.
+5. Ampliar para módulos adjacentes quando houver interface/contrato compartilhado, autenticação, persistência, fonte de dados, estado global ou integração entre componentes afetados.
+6. Executar a suíte completa antes de merge de mudanças de backend, schema, autenticação, runtime de agentes, risco, dados compartilhados ou quando o impacto não puder ser isolado.
+7. Após CI completo aprovado no mesmo SHA, não rodar novamente a suíte completa apenas por ter ocorrido o merge. Verificar o status do CI já executado; repetir somente se o commit mudou, o CI falhou/cancelou, ou apareceu evidência de regressão.
+8. Mudanças apenas documentais não exigem testes de runtime; mudanças apenas de workflow/CI exigem validar o próprio workflow, sem deploy da aplicação.
+9. Deploy manual somente após CI aprovado quando o código de runtime mudar. Após publicar, verificar deploy e health; isso não substitui E2E manual.
+10. Toda execução deve ser registrada no **Registro de execuções** abaixo. Não marcar teste como executado sem run ID/saída verificável.
 
-### Catálogo de todos os módulos de teste
+### Comandos de referência
 
-| Módulo | Cobertura principal | Quando executar isoladamente |
-|---|---|---|
-| test_agent_runtime.py | Execução dos agentes, payloads, limites/fallback de provedores e gates da análise | Runtime, coordenação ou regras de chamada dos modelos |
-| test_agent_validation.py | Auditoria determinística dos dados, validação independente, divergências e gates | Validadores ou critérios de aprovação |
-| test_ai_providers.py | Registro/roteamento de provedores, normalização de respostas e proteção de segredos | Adaptadores, modelos, provedores ou parser de respostas |
-| test_analysis_workflow.py | Fluxo integrado dos sete papéis, macro, notícias e livro | Sequência de análise ou síntese multiagente |
-| test_anomaly_alerts.py | Alertas de anomalia e acionamento por estado crítico | Alertas, monitoramento ou circuitos de despertar |
-| test_assistant_memory.py | Memória persistente, versões, eventos append-only, isolamento e API autenticada | Memória, versionamento ou contexto persistido |
-| test_attribution.py | Atribuição de resultados, direção, calibração e métricas por grupo | Atribuição, placar ou avaliação de contribuições |
-| test_backtesting.py | Backtest, custos, candles, walk-forward e separação treino/teste | Motor de backtest, janelas ou premissas |
-| test_binance_account.py | Consulta read-only de conta Spot, sanitização e respostas de erro | Conector de conta Binance |
-| test_binance_futures.py | Contexto público de Futures, funding, basis e open interest | Feed ou parser de Futures |
-| test_binance_margin.py | Elegibilidade Cross Margin e contexto de mercado | Conector/contexto de Margin |
-| test_binance_options.py | Cadeia pública de opções, IV, Greeks e degradação parcial | Catálogo ou cálculos de contexto Options |
-| test_central_core.py | Registro de conectores, aprovação com escopo exato e bloqueio de execução real | Núcleo, permissões ou ciclo de aprovação |
-| test_central_store.py | Persistência, CRUD, snapshot, auditoria, concorrência, sessão, previsões e estado operacional | Banco, store, schema, transações ou persistência |
-| test_central_web.py | Estrutura da interface, preferências, navegação e contratos estáticos | HTML/CSS/JS, navegação ou interface |
-| test_circuit_breakers.py | Limites de perda, drawdown, sequência de perdas e bloqueios | Circuit breakers ou risco operacional |
-| test_economic_calendar.py | Parsing de calendário, fusos, eventos e fontes oficiais | Calendário econômico ou parsing ICS |
-| test_forecast_evaluation.py | Maturidade dos horizontes, retornos, acertos e estatísticas por amostra | Avaliação de previsões ou cálculo estatístico |
-| test_forecast_journal.py | Persistência de previsão, origem, proveniência e bloqueios de proposta | Diário de previsões e criação de propostas |
-| test_gate_alert.py | Gatilhos de alerta, direção e registro de eventos | Gates e alertas de sinal |
-| test_global_news.py | Parsing RSS/Atom, limites e fontes parciais de notícias | Feeds ou agregação de notícias |
-| test_learning_engine.py | Observações, resolução de resultados e feedback por fonte/horizonte | Aprendizado, feedback ou estatísticas de observações |
-| test_log_format.py | Formatação de logs e níveis de ruído HTTP | Configuração e formatação de logging |
-| test_macro_intelligence.py | Séries oficiais BCB, IBC-Br, timestamps e dados macro parciais | Indicadores macro ou adaptadores BCB |
-| test_manager_chat.py | Persistência, isolamento de conversas, autenticação e validação do chat | Chat do Gerente-Geral ou armazenamento de mensagens |
-| test_manual_market_data.py | Parsing CSV, timezone, OHLC, espaçamento e frescor | Importação manual e validação de candles |
-| test_market_api.py | Endpoints de mercado, autenticação, fontes explícitas, previsões e propostas | Rotas de mercado, contratos API ou seleção de fonte |
-| test_market_intelligence.py | Candles, indicadores, estrutura de preço, OHLCV e fetch Spot | Pipeline de inteligência técnica ou dados Spot |
-| test_mt5_bridge.py | Ponte MT5 read-only, candles fechados e token separado | Ponte local MT5 ou contrato de snapshots |
-| test_order_book.py | Spread, profundidade, desequilíbrio, microprice e integridade do livro | Livro de ofertas e métricas de liquidez |
-| test_paper_risk_api.py | API de sizing simulado, premissas, spread e bloqueio por perda | API de risco/paper sizing |
-| test_paper_trading.py | Ciclo paper trade, custos, slippage, fechamento, monitor e idempotência | Ciclo de simulação, liquidação ou monitoramento |
-| test_risk_engine.py | Dimensionamento, limites de exposição, perda e recompensa líquida | Fórmulas ou limites do motor de risco |
-| test_sizing.py | Multiplicadores de tamanho, drawdown e limites de posição | Regras de ajuste de quantidade |
-| test_take_profit.py | Venda de saída, notional mínimo, rejeições e saúde da execução | Take-profit e tratamento de rejeição da corretora |
+- Teste específico: `python -m unittest tests.test_<modulo>.Classe.test_nome`
+- Módulo afetado: `python -m unittest tests.test_<modulo>`
+- Suíte completa: usar exatamente o comando do workflow `.github/workflows/central-tests.yml` (não criar uma segunda bateria equivalente).
+- Verificar workflow/CI: consultar o run associado ao SHA; não iniciar novo run se o existente já está em execução ou terminou com sucesso.
+
+### Matriz de agrupamento dos módulos
 
 ### Matriz de seleção: qual teste rodar primeiro
 
@@ -678,73 +651,6 @@ Comandos focados:
 python -m unittest tests.test_market_api -v
 python -m unittest tests.test_central_store tests.test_market_api -v
 ~~~
-
-### Política obrigatória de execução — não repetir sem motivo
-
-1. **Antes de alterar código:** consultar este inventário e localizar o teste existente que já cobre o comportamento. Não criar teste equivalente sem demonstrar uma lacuna.
-2. **Durante a alteração:** executar primeiro somente os módulos diretamente afetados. Se falhar, corrigir e repetir o teste afetado; não rodar a suíte inteira a cada edição pequena.
-3. **Na PR:** usar o CI automático como execução da suíte completa. Não disparar manualmente o mesmo comando no mesmo SHA se o CI já concluiu com sucesso.
-4. **Após merge:** usar o CI do commit integrado como confirmação final. Repetir somente se houver novo commit, falha, cancelamento, flaky test comprovado ou mudança relevante de dependência/infraestrutura.
-5. **Alterações transversais:** executar testes focados durante o trabalho e uma única suíte completa no marco de integração. Mudanças em schema, autenticação, roteamento de provedores, contratos compartilhados ou dependências exigem revisão mais ampla.
-6. **Teste já aprovado:** registrar SHA, módulo/comando, resultado, quantidade, data e link do CI. Reutilizar essa evidência enquanto o código testado não mudar.
-7. **Não confundir evidências:** CI aprovado comprova testes automatizados; deploy live comprova publicação; /health 200 comprova disponibilidade HTTP básica. Nenhum deles substitui teste funcional visual/E2E.
-8. **Testes do CEO:** login, mobile/desktop, chat real, recuperação de memória e sincronização do cofre permanecem adiados conforme instrução do CEO. Não simular nem marcar como aprovados.
-9. **Testes financeiros reais:** não executar. Paper trading é simulação e não autoriza ordens reais.
-
-### Registro de evidências — baseline atual
-
-| Referência | Commit | Resultado | Uso |
-|---|---|---|---|
-| CI PR #173 — run 52749070033 | 986a88f202463cb70f144d1bf8cad87ffbbf9ce4 | 418 testes aprovados | Suíte completa antes do merge |
-| CI após merge — run 52749377591 | 70075de2f38e262340c7b9ecb70df3f694613528 | 418 testes aprovados | Baseline oficial da main após integração |
-| PR #173 | Merge 70075de2f38e262340c7b9ecb70df3f694613528 | Integrada | Cursor persistente da avaliação de previsões e proteção contra atualização concorrente |
-| CI PR #174 — run 52750051296 | fef3ffc07253adc23c14fbf28af458e979d3af8f | 419 testes aprovados | Chat do Gerente-Geral incorporado à Visão Geral |
-| CI PR #175 inicial — run 52750627109 | 318027724e620c5dbc8d55a155d956418d3e0530 | 420 testes; uma falha na asserção estática | Falha do teste de texto, corrigida sem alterar runtime |
-| CI PR #175 corrigido — run 52750984426 | b3110065eede728f5368b8f5dcb833d3d0a43661 | 420 testes aprovados | Painéis agrupados por grupo real do runtime |
-| PR #175 | Merge 687bb8f31a3498b1a2919621c9a32bc8d06568be | Integrada | Agrupamento dos cartões por Grupo 1, Grupo 2 e Gerência-Geral |
-| CI pós-merge PR #175 — run 52751197682 | 687bb8f31a3498b1a2919621c9a32bc8d06568be | 420 testes aprovados | Baseline da main após integração dos painéis agrupados |
-| CI PR #176 — run 52751342980 | f4f07f72a01a3df880f849a4f2d9a0f8d4492f6e | 421 testes aprovados | Reorganização da página Inteligência de Mercado |
-| PR #176 | Merge c2a5f12820467ca36fe5e8439484c17ab85e5ad6 | Integrada | Navegação por Mercado, Derivativos, Fontes, Estudo, Contexto e Conta |
-| CI pós-merge PR #176 — run 52751576590 | c2a5f12820467ca36fe5e8439484c17ab85e5ad6 | 421 testes aprovados | Baseline da main após reorganização de Mercado |
-| CI docs-only antes dos filtros — run 52751619537 | 6784f17ab6c63bd1bc17e9f96e6b202e0950d57b | 421 testes aprovados | Execução redundante disparada por espelho documental; exemplo da execução evitada após PR #177 |
-| CI PR #177 — run 52751883636 | 1a449148d89f6be191b1c3bf86d2b34576f11b69 | 421 testes aprovados | Validação do filtro por caminhos e execução manual via workflow_dispatch |
-| PR #177 | Merge 1dcf383c0127220f52497b67ca05313493663f67 | Integrada | Python CI não executa em mudanças exclusivamente documentais |
-| CI pós-merge PR #177 — run 52752193379 | 1dcf383c0127220f52497b67ca05313493663f67 | 421 testes aprovados | Workflow com filtros de caminho validado na main |
-| CI PR #178 — run 52752273911 | 04a14c78a268ccd0d96b7d192f2df75568feccd9 | 422 testes aprovados | Navegação mobile com grupos preservados e áreas de toque maiores |
-
-Links de evidência:
-- https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749070033
-- https://github.com/gs176814-sudo/-central-de-inteligencias/actions/runs/52749377591
-- https://github.com/gs176814-sudo/-central-de-inteligencias/pull/173
-
-**Regra de manutenção:** novo módulo, remoção, mudança de escopo ou teste relevante deve ser registrado neste inventário no mesmo ciclo em que for implementado. Antes de criar teste novo, pesquisar por cobertura equivalente neste catálogo.
-
-
-## 13. Catálogo único de testes e regra de execução — 30/12/2026
-
-**Inventário da branch main após PR #186:** 36 módulos de teste e 441 métodos `test_*`. Inclui os 12 testes de `tests/test_ci_test_selection.py` (PRs #179 e #182), o teste de estabilidade walk-forward (PR #180) e cinco novos testes de provenance de spread (PR #184).
-
-### Protocolo obrigatório: trabalha → registra → trabalha → registra
-
-1. Antes de editar, identificar arquivos, funções e contratos afetados e consultar este catálogo.
-2. Mapear cada mudança para os testes existentes que já cobrem a lógica. Reutilizar/estender o caso existente quando ele cobre a mesma regra; criar novo teste somente para comportamento novo ou lacuna demonstrada.
-3. Depois da alteração, executar primeiro o menor conjunto relevante (método/classe/módulo) e registrar imediatamente commit, comando, resultado e evidência.
-4. Se o teste direcionado falhar, corrigir antes de ampliar a execução; não repetir testes aprovados sem mudança no código ou na hipótese testada.
-5. Ampliar para módulos adjacentes quando houver interface/contrato compartilhado, autenticação, persistência, fonte de dados, estado global ou integração entre componentes afetados.
-6. Executar a suíte completa antes de merge de mudanças de backend, schema, autenticação, runtime de agentes, risco, dados compartilhados ou quando o impacto não puder ser isolado.
-7. Após CI completo aprovado no mesmo SHA, não rodar novamente a suíte completa apenas por ter ocorrido o merge. Verificar o status do CI já executado; repetir somente se o commit mudou, o CI falhou/cancelou, ou apareceu evidência de regressão.
-8. Mudanças apenas documentais não exigem testes de runtime; mudanças apenas de workflow/CI exigem validar o próprio workflow, sem deploy da aplicação.
-9. Deploy manual somente após CI aprovado quando o código de runtime mudar. Após publicar, verificar deploy e health; isso não substitui E2E manual.
-10. Toda execução deve ser registrada no **Registro de execuções** abaixo. Não marcar teste como executado sem run ID/saída verificável.
-
-### Comandos de referência
-
-- Teste específico: `python -m unittest tests.test_<modulo>.Classe.test_nome`
-- Módulo afetado: `python -m unittest tests.test_<modulo>`
-- Suíte completa: usar exatamente o comando do workflow `.github/workflows/central-tests.yml` (não criar uma segunda bateria equivalente).
-- Verificar workflow/CI: consultar o run associado ao SHA; não iniciar novo run se o existente já está em execução ou terminou com sucesso.
-
-### Matriz de agrupamento dos módulos
 
 - **Agentes, provedores e validação:** `test_agent_runtime.py`, `test_agent_validation.py`, `test_ai_providers.py`, `test_analysis_workflow.py`, `test_forecast_journal.py`.
 - **Mercado, origem e conectores:** `test_market_intelligence.py`, `test_market_api.py`, `test_order_book.py`, `test_binance_account.py`, `test_binance_futures.py`, `test_binance_margin.py`, `test_binance_options.py`, `test_mt5_bridge.py`, `test_manual_market_data.py`.
@@ -872,6 +778,11 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 | 30/12/2026 | PR #178, head `04a14c78a268ccd0d96b7d192f2df75568feccd9` | Suíte completa; 422 testes | **Aprovado** antes do merge | CI run `52752587790`; log final `Ran 422 tests`, `OK`. Merge `154d4ba2cecc22efbb3d9714691abf89c9b7b035`. Cobertura inclui as mudanças das PRs #174, #175, #176 e #178. |
 | 30/12/2026 | PR #179, head `594d74ed9cf26726cc6dd77071461d455e751c40` | Suíte completa; 432 testes | **Aprovado** antes do merge | CI run `52758523782`; log final `Ran 432 tests in 4.371s`, `OK`. Merge `3984bc71be7e5694d244f694096d7217e2266141`. Inclui 10 testes de seleção de impacto. |
 | 30/12/2026 | PR #180, head `e37d89fa64f4d531ba5135f48417ec9a0e98e0f0` | Suíte completa; 433 testes | **Aprovado** antes do merge | CI run `52758998383`; log final `Ran 433 tests in 6.809s`, `OK`. Merge `6dd2efe6195c727cf01d59599afbf32f40a528fc`. O seletor retornou `FULL` devido à combinação de código e documentação. |
+| 30/12/2026 | PR #182 — run `52759765320` | 12 testes direcionados | **Aprovado** | Ajuste do seletor CI; sem alteração de runtime. |
+| 30/12/2026 | PR #184 — run `52761015620` | Suíte completa; 440 testes | **Aprovado** | Spread de saída automática e provenance; merge `4ca34c505ff092e61ef6f5cf2fee5c1710d32d7e`. |
+| 30/12/2026 | PR #185 — run `52761854283` | Suíte completa; 440 testes | **Aprovado** | Workflow de avaliação agendada e cobertura de todos os arquivos `.github/workflows/**`; merge `cb359ed4ae5a6256d85702fb82456388e42c4902`. |
+| 30/12/2026 | PR #186 — run `52763220741` | 142 testes direcionados | **Aprovado** | Segmentação da performance por provedor; adicionou um método de teste; merge `bb5ecb502f7a11ac1d93d06fff4ebb81b44fbf95`. |
+| 30/12/2026 | PR #187 — run `52764202262` | 74 testes direcionados | **Aprovado** | Regras de volume/tick volume/Trade Tape e análise técnica; ampliou teste existente sem novo método; merge `6e12246632f2a134e18556c6fc37236dc1ef2da9`. |
 
 | 30/12/2026 | PR #173 integrada; deploy `dep-dcqg51jl550s73bmv7ag` | Publicação manual de runtime | **Live; smoke checks básicos aprovados** | Render marcou `live`; build e deploy succeeded; commit implantado `1d1f0d429639d02deb1e38d8f2334c354183a586`; logs registram startup completo, `/health` 200, `/` 200 e `/api/session/status` 200. Isso não comprova avaliação de forecasts autenticada nem E2E do fluxo. |
 | 30/12/2026 | PR #173, commit anterior `f2cf2fa571475a83b810b58fd638036acb1b43aa` | Suíte completa; 416 testes | Falhou em 1 novo teste por falta de decorator de mock | CI run `52736491543`; corrigido antes do CI aprovado. Não repetir esse erro: o caso atualizado já está no catálogo. |
@@ -881,6 +792,24 @@ test_dust_below_min_notional_is_refused_before_submit · test_position_above_min
 **Limite do catálogo:** ele descreve testes automatizados existentes no repositório. Não inclui validação visual/E2E manual, que continua adiada por decisão do CEO e deve permanecer em lista separada até autorização.
 
 ---
+
+
+
+## 14. Histórico de baseline do CI — referência, não catálogo ativo
+
+O catálogo completo, a matriz de seleção e a política de execução ficam exclusivamente na seção 13. Esta seção preserva apenas marcos históricos para comparação; não repetir execuções antigas.
+
+| Data | PR/run | Escopo | Resultado | Aprendizado |
+|---|---|---|---|---|
+| 30/12/2026 | PR #173 — runs `52749070033` e `52749377591` | 418 testes | Aprovado antes e após merge | Baseline inicial do cursor persistente. |
+| 30/12/2026 | PR #174 — run `52750051296` | 419 testes | Aprovado | Chat do Gerente-Geral incorporado à Visão Geral. |
+| 30/12/2026 | PR #175 — runs `52750627109`, `52750984426`, `52751197682` | 420 testes | Uma falha estática inicial; correção e pós-merge aprovados | Corrigir o caso afetado; não repetir bateria inteira durante edição pequena. |
+| 30/12/2026 | PR #176 — runs `52751342980`, `52751576590` | 421 testes | Aprovado antes e após merge | Reorganização da página Inteligência de Mercado. |
+| 30/12/2026 | Docs-only — run `52751619537` | 421 testes | Execução redundante | Motivou o filtro de caminhos documentais. |
+| 30/12/2026 | PR #177 — runs `52751883636`, `52752193379` | 421 testes | Aprovado | Filtro de caminhos do CI passou a ignorar documentação isolada. |
+| 30/12/2026 | PR #178 — run `52752587790` | 422 testes | Aprovado | Navegação mobile com grupos preservados e alvos de toque maiores. |
+
+**Regra:** consultar a seção 13 antes de alterar código. Não manter uma segunda lista de casos nem repetir uma bateria já aprovada no mesmo SHA.
 
 ## Registro de continuidade — 30/12/2026, verificação operacional desta sessão
 
