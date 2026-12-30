@@ -1,0 +1,66 @@
+name: Scheduled forecast evaluation
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-forecast-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check whether the CEO token is configured
+        id: token
+        env:
+          CENTRAL_CEO_TOKEN: ${{ secrets.CENTRAL_CEO_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -n "${CENTRAL_CEO_TOKEN}" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Evaluate up to three matured forecasts
+        if: steps.token.outputs.configured == 'true'
+        env:
+          CENTRAL_CEO_TOKEN: ${{ secrets.CENTRAL_CEO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 15 --retry-max-time 240 --max-time 120 \
+            --request POST \
+            --header "Authorization: Bearer ${CENTRAL_CEO_TOKEN}" \
+            --header "Accept: application/json" \
+            "https://central-de-inteligencias-2vea.onrender.com/api/market/forecasts/evaluate?limit=3" \
+            --output forecast-evaluation.json
+
+          python - <<'PY'
+          import json
+          with open("forecast-evaluation.json", encoding="utf-8") as handle:
+              result = json.load(handle)
+          print("checked:", result.get("checked"))
+          print("updated:", result.get("updated"))
+          print("scanned:", result.get("scanned"))
+          print("pending in current window:", result.get("pending"))
+          print("cursor persisted:", result.get("cursor_persisted"))
+          print("errors:", len(result.get("errors", [])))
+          print("execution:", result.get("execution"))
+          if result.get("execution") != "disabled":
+              raise SystemExit("Unexpected execution mode; stop scheduled evaluator.")
+          PY
+
+      - name: Explain how to activate the schedule
+        if: steps.token.outputs.configured != 'true'
+        shell: bash
+        run: |
+          echo "::notice title=Forecast evaluation not activated::Add the repository Actions secret CENTRAL_CEO_TOKEN (same value as the Render CEO_TOKEN) to enable scheduled evaluation. No API request was sent."
