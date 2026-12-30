@@ -34,6 +34,7 @@ class BrowserControlApiTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200, response.text)
         pairing = response.json()
+        self.last_pairing_code = pairing["code"]
         paired = self.client.post("/api/browser/pair", json={
             "code": pairing["code"], "device_label": "Chrome de teste",
         })
@@ -44,7 +45,7 @@ class BrowserControlApiTests(unittest.TestCase):
         device = self.pair()
         self.assertEqual(len(device["device_token"]), 64)
         replay = self.client.post("/api/browser/pair", json={
-            "code": "INVALID-CODE-123", "device_label": "Replay",
+            "code": self.last_pairing_code, "device_label": "Replay",
         })
         self.assertEqual(replay.status_code, 401)
         self.assertNotIn("device_token", self.client.get(
