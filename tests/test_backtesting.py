@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 
@@ -104,6 +105,61 @@ class BacktestTests(unittest.TestCase):
             self.assertLess(fold["selected_fast_period"], fold["selected_slow_period"])
             self.assertGreater(fold["test_start_time_ms"], fold["training_end_time_ms"])
         self.assertGreater(result["out_of_sample_compounded_return_pct"], 0)
+
+    @patch("central.backtesting.run_sma_backtest")
+    def test_walk_forward_selects_by_inner_validation_stability_not_full_train_return(self, run):
+        def fake_backtest(
+            candles, initial_capital=1000.0, fee_bps=10.0, slippage_bps=5.0,
+            spread_bps=0.0, fast_period=20, slow_period=50,
+            evaluation_start_index=50,
+        ):
+            params = (fast_period, slow_period)
+            if evaluation_start_index == 50:
+                # Deliberately make a single full-training winner different from
+                # the candidate with the stronger inner-validation stability.
+                training_return = 80.0 if params == (10, 40) else 0.5
+                return {
+                    "fast_period": fast_period, "slow_period": slow_period,
+                    "net_return_pct": training_return, "max_drawdown_pct": 30.0,
+                    "trades": 1, "final_equity": initial_capital * (1 + training_return / 100),
+                    "buy_hold_return_pct": 0.0,
+                }
+            if evaluation_start_index in (99, 149):
+                validation_returns = {
+                    (10, 40): (8.0, -8.0),
+                    (20, 50): (3.0, 5.0),
+                    (30, 60): (7.0, -1.0),
+                }
+                sequence = validation_returns.get(params, (-5.0, -5.0))
+                value = sequence[0] if evaluation_start_index == 99 else sequence[1]
+                return {
+                    "fast_period": fast_period, "slow_period": slow_period,
+                    "net_return_pct": value, "max_drawdown_pct": 4.0,
+                    "trades": 2, "final_equity": initial_capital * (1 + value / 100),
+                    "buy_hold_return_pct": 0.0,
+                }
+            # The outer OOS test is scored only after selection is complete.
+            return {
+                "fast_period": fast_period, "slow_period": slow_period,
+                "net_return_pct": 1.0, "max_drawdown_pct": 3.0,
+                "trades": 1, "final_equity": initial_capital * 1.01,
+                "buy_hold_return_pct": 0.5,
+            }
+
+        run.side_effect = fake_backtest
+        result = run_walk_forward_backtest(
+            make_candles([100 + i for i in range(250)]),
+            fee_bps=0, slippage_bps=0, spread_bps=0,
+            train_window=200, test_window=50,
+        )
+        fold = result["folds"][0]
+        self.assertEqual((fold["selected_fast_period"], fold["selected_slow_period"]), (20, 50))
+        self.assertEqual(fold["training_validation_folds_count"], 2)
+        self.assertEqual(fold["training_validation_median_net_return_pct"], 4.0)
+        self.assertEqual(fold["training_validation_positive_fold_ratio_pct"], 100.0)
+        self.assertEqual(fold["training_net_return_pct"], 0.5)
+        self.assertIn("blocos internos sequenciais", result["parameter_selection"])
+        self.assertEqual(result["parameter_selection_method"], "inner_expanding_validation_median_return")
 
     def test_walk_forward_parameter_selection_does_not_see_future_test_data(self):
         training = [100 + i for i in range(200)]
