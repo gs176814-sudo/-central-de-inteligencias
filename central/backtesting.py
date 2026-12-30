@@ -15,7 +15,7 @@ def _sma(values: list[float], period: int, end: int) -> float:
 
 def run_sma_backtest(
     candles: list[list], initial_capital: float = 1000.0,
-    fee_bps: float = 10.0, slippage_bps: float = 5.0,
+    fee_bps: float = 10.0, slippage_bps: float = 5.0, spread_bps: float = 0.0,
 ) -> dict[str, Any]:
     if not isinstance(candles, list) or len(candles) < 60 or len(candles) > 500:
         raise ValueError("Backtest exige entre 60 e 500 candles.")
@@ -25,6 +25,8 @@ def run_sma_backtest(
         raise ValueError("Taxa deve ficar entre 0 e 100 pontos-base.")
     if not isfinite(slippage_bps) or not 0 <= slippage_bps <= 100:
         raise ValueError("Slippage deve ficar entre 0 e 100 pontos-base.")
+    if not isfinite(spread_bps) or not 0 <= spread_bps <= 1000:
+        raise ValueError("Spread total deve ficar entre 0 e 1000 pontos-base.")
 
     try:
         opens = [float(row[1]) for row in candles]
@@ -45,7 +47,8 @@ def run_sma_backtest(
     if any(times[i] >= times[i + 1] for i in range(len(times) - 1)):
         raise ValueError("Candles devem estar em ordem cronológica estrita.")
 
-    cost_rate = (fee_bps + slippage_bps) / 10000.0
+    half_spread_bps = spread_bps / 2
+    cost_rate = (fee_bps + slippage_bps + half_spread_bps) / 10000.0
     cash = float(initial_capital)
     quantity = 0.0
     entry = None
@@ -137,12 +140,15 @@ def run_sma_backtest(
         "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss else (None if not gross_profit else "infinite"),
         "fees_bps_per_side": fee_bps,
         "slippage_bps_per_side": slippage_bps,
+        "quoted_spread_bps": spread_bps,
+        "spread_model": "OHLC tratado como preço mid/indicativo; metade do spread total aplicada em cada lado. Spread histórico não disponível.",
         "trade_history": trades[-50:],
         "equity_curve": equity_curve,
         "limitations": [
             "Backtest simples e long-only; sem margem, funding, liquidação ou ordens parciais.",
-            "Taxas e slippage são parâmetros assumidos pelo usuário, não custos observados.",
-            "Não inclui spread histórico, profundidade, impacto de mercado ou latência.",
+            "Taxas, slippage e spread são parâmetros assumidos pelo usuário, não custos históricos observados.",
+            "OHLC é usado como proxy mid/indicativo; metade do spread total informado é aplicada na entrada e na saída. Não há spread histórico bid-ask.",
+            "Não inclui profundidade, impacto de mercado ou latência.",
             "A amostra pode sofrer viés de seleção e não garante desempenho futuro.",
             "Não foi feita otimização nem validação fora da amostra; não usar como sinal operacional.",
         ],
