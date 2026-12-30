@@ -52,8 +52,11 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     if recent_volume_ratio is not None:
         volume_note += f"; média dos últimos 5 candles = {recent_volume_ratio:.2f}x a média anterior de 20"
     taker_buy_ratio = indicators.get("taker_buy_ratio_20")
+    taker_buy_quote_ratio = indicators.get("taker_buy_quote_ratio_20")
     if taker_buy_ratio is not None:
         volume_note += f"; taker-buy reportado = {taker_buy_ratio:.1%} do volume-base nos últimos 20 candles"
+    if taker_buy_quote_ratio is not None:
+        volume_note += f"; taker-buy cotado = {taker_buy_quote_ratio:.1%} do volume em moeda de cotação"
     quote_volume = indicators.get("quote_volume_20_sum")
     trade_count = indicators.get("trade_count_20_sum")
 
@@ -146,7 +149,8 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
                 "Volume do último candle comparado à média dos 20 candles anteriores; média dos últimos 5 comparada à mesma referência.",
                 *([f"Volume cotado acumulado nos últimos 20 candles: {quote_volume:.8g}."] if quote_volume is not None else ["Volume cotado não disponibilizado pela fonte selecionada."]),
                 *([f"Quantidade de negócios reportada nos últimos 20 candles: {trade_count}."] if trade_count is not None else ["Contagem de negócios não disponibilizada pela fonte selecionada."]),
-                *([f"Proporção taker-buy reportada: {taker_buy_ratio:.4f}; não é inferência de fluxo institucional."] if taker_buy_ratio is not None else ["Fluxo agressor taker-buy não disponibilizado ou não validável pela fonte."]),
+                *([f"Proporção taker-buy em volume-base: {taker_buy_ratio:.4f}; não é inferência de fluxo institucional."] if taker_buy_ratio is not None else ["Fluxo agressor taker-buy não disponibilizado ou não validável pela fonte."]),
+                *([f"Proporção taker-buy em volume cotado: {taker_buy_quote_ratio:.4f}."] if taker_buy_quote_ratio is not None else []),
                 *(
                     [
                         f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
