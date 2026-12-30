@@ -21,8 +21,15 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - CI PR #163 run `52730027175` aprovado; CI PR #164 run `52730133917` aprovado.
 - PR #167 integrada: backtest SMA e walk-forward aceitam até 999 candles fechados; a consulta Binance solicita no máximo 1.000 linhas incluindo a vela em formação descartada. CI run `52730942744` aprovado.
 - PR #170 integrada: histórico de previsões paginado em blocos de 50; API fornece contagem total e resumo estatístico sobre os 1.000 registros mais recentes. CI run `52732415474` aprovado.
-- Render deploy `dep-dcqduf7lot8c7381mva0`, commit `3abd5e667c6f8eccd758bda36c5a5c41069db652`, status `live`. Logs confirmam inicialização completa, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy permanece desligado.
-- Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. Não houve alteração de lógica de mercado, credenciais, Neon, permissões ou execução financeira.
+- PR #173 integrada: avaliação histórica usa cursor persistido no banco, retomada após reload/restart e atualização condicional; CI completo run `52749070033` aprovado (418 testes).
+- PR #174 integrada: chat persistente do Gerente-Geral aparece na Visão Geral; Radar/análise guiada permanecem em tela própria.
+- PR #175 integrada: painéis dos sete papéis agrupados por grupos reais do runtime, com estados vazios explícitos.
+- PR #176 integrada: Inteligência de Mercado reorganizada em seções funcionais, preservando os dez painéis existentes.
+- PR #177 integrada: CI por filtros de caminho; documentação isolada não executa automaticamente a suíte Python.
+- PR #178 integrada: navegação mobile/tablet preserva os grupos, rótulos e alvos de toque; CI completo run `52752587790` aprovado (422 testes).
+- Deploy Render `dep-dcqg51jl550s73bmv7ag` está `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`, descendente do merge #178. Logs confirmam inicialização e respostas HTTP 200 em `/`, `/health` e `/api/session/status`.
+- AutoDeploy permanece desligado; publicação é manual. O deploy atual acima inclui as PRs de runtime #173–#178.
+- Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. A tabela operacional `runtime_state` é criada de modo idempotente pela inicialização da aplicação para persistir o cursor da PR #173; não houve alteração manual de snapshots, credenciais ou permissões financeiras.
 - Validação visual/E2E manual do CEO permanece adiada.
 
 A aplicação está publicada no Render (plano gratuito) e o backend FastAPI suporta PostgreSQL/Neon e SQLite para desenvolvimento local.
