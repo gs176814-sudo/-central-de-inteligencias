@@ -1,6 +1,7 @@
 """Leakage-aware historical backtest for a simple long-only SMA regime.
 
 Signals are evaluated on a candle close and executed at the next candle open.
+OHLC is treated as a mid/indicative proxy because historical bid-ask data is unavailable.
 This is an educational simulation, not a live strategy or a performance promise.
 """
 from __future__ import annotations
