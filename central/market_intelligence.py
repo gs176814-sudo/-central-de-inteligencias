@@ -53,8 +53,19 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
         reasons.append(f"Candles não frescos: {freshness_reason}.")
 
     technical = snapshot.get("technical_evidence") or {}
-    if technical.get("status") != "validated":
-        reasons.append("Evidência técnica ausente ou não validada.")
+    try:
+        technical_sample_size = int(technical.get("sample_size", 0))
+    except (TypeError, ValueError, OverflowError):
+        technical_sample_size = 0
+    technical_valid = (
+        technical.get("status") == "validated"
+        and technical_sample_size >= 50
+        and technical.get("ohlc_validation") == "passed"
+        and technical.get("chronological_order") == "strictly_increasing"
+        and technical.get("timestamp_validation") == "passed"
+    )
+    if not technical_valid:
+        reasons.append("Evidência técnica ausente, incompleta ou não validada (amostra/OHLC/ordem temporal/timestamps).")
     volume = snapshot.get("volume_evidence") or {}
     volume_status = str(volume.get("status") or "unavailable")
     if volume_status != "available":
@@ -112,7 +123,7 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
         "reasons": reasons,
         "checks": {
             "freshness": snapshot.get("freshness_status") == "fresh",
-            "technical_evidence": technical.get("status") == "validated",
+            "technical_evidence": technical_valid,
             "volume_evidence": volume_status == "available" and math.isfinite(average_volume) and average_volume > 0,
             "liquidity_status": liquidity_status,
             "book_timestamp_verified": isinstance(liquidity, dict)
