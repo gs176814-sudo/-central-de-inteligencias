@@ -11,6 +11,23 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("<title>Central de Inteligências</title>", self.html)
         self.assertIn("localStorage", self.html)
 
+    def test_overview_embeds_manager_chat_and_keeps_guided_workflow_separate(self):
+        overview_start = self.html.index('<section id="overview"')
+        overview_end = self.html.index("</section>", overview_start)
+        manager_start = self.html.index('<section id="manager"')
+        manager_end = self.html.index("</section>", manager_start)
+        chat = self.html.index('id="managerChatPanel"')
+        guided = self.html.index('id="guidedWorkflow"')
+
+        self.assertLess(overview_start, chat)
+        self.assertLess(chat, overview_end)
+        self.assertNotIn('id="managerChatPanel"', self.html[manager_start:manager_end])
+        self.assertLess(manager_start, guided)
+        self.assertLess(guided, manager_end)
+        self.assertEqual(self.html.count('id="managerChatPanel"'), 1)
+        self.assertEqual(self.html.count('id="managerChatForm"'), 1)
+        self.assertIn("overview-manager-chat", self.html)
+
     def test_multi_agent_market_review_persists_forecast(self):
         server_path = Path(__file__).resolve().parents[1] / "central" / "server.py"
         server = server_path.read_text(encoding="utf-8")
