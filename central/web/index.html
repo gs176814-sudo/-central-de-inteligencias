@@ -745,7 +745,7 @@ async function refresh(){
   $('#learningOpen').innerHTML=open.map(x=>'<article class="item"><strong>'+esc(x.symbol)+' • '+esc(x.interval)+' • '+(x.expected_direction==='up'?'Alta':'Baixa')+'</strong><p>'+esc(x.thesis)+'</p><p class="small">Preço de referência: '+esc(x.entry_price)+' • Confiança: '+esc(x.confidence)+'</p><label>Preço observado no encerramento</label><input type="number" step="any" min="0" data-realized="'+esc(x.id)+'" placeholder="Informe o preço atual/observado"><button type="button" class="primary" data-resolve="'+esc(x.id)+'" style="margin-top:8px">Encerrar e avaliar</button></article>').join('')||'<div class="empty">Nenhuma hipótese em aberto.</div>';
  }catch(e){$('#learningSummary').textContent=e.message;}
 }
-let forecastHistoryItems=[],forecastHistoryOffset=0,forecastHistoryHasMore=false;
+let forecastHistoryItems=[],forecastHistoryOffset=0,forecastHistoryHasMore=false,forecastEvaluationOffset=0;
 function renderForecastHistoryList(){
  const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:8});
  fh('#forecastHistoryList').innerHTML=forecastHistoryItems.map(x=>{
@@ -761,7 +761,8 @@ function renderForecastHistoryList(){
 }
 async function refreshForecasts(){
  try{
-  const evaluationRun=await api('/api/market/forecasts/evaluate?limit=3',{method:'POST'}).catch(e=>({errors:[{detail:e.message}]}));
+  const evaluationRun=await api('/api/market/forecasts/evaluate?limit=3&offset='+forecastEvaluationOffset,{method:'POST'}).catch(e=>({errors:[{detail:e.message}]}));
+  if(Number.isInteger(evaluationRun.next_offset))forecastEvaluationOffset=evaluationRun.next_offset;
   const data=await api('/api/market/forecasts?limit=50&offset=0');
   forecastHistoryItems=data.items||[];
   forecastHistoryOffset=forecastHistoryItems.length;
