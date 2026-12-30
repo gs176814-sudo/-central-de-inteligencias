@@ -60,6 +60,8 @@ Funcionalidades já implementadas no código:
 
 **Última publicação Render:** deploy `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`. Logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; publicação manual.
 
+PR #144 integrada por squash em `0a415e2c362be7ec34d66fd6441c0b732e8fcc2c`; CI `52663297732` aprovado (398 testes). A Central de Corretoras agora mostra timestamps de feed e marca a última vela Spot como desatualizada quando passa de duas horas; Futures/Options exibem timestamps de suas fontes públicas.
+
 ## Documentação de operação
 
 - [Matriz de integração por plataforma](docs/PLATFORM_INTEGRATION_MATRIX.md)
