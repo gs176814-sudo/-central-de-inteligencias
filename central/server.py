@@ -2018,7 +2018,10 @@ def connector_status(
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
     """Check public feeds once and report last recorded use for local/manual sources."""
-    symbol = symbol.strip().upper()
+    try:
+        symbol, _, _ = validate_request(symbol.strip().upper(), "1h", 2)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     checked_at = datetime.now(timezone.utc).isoformat()
     with ThreadPoolExecutor(max_workers=3) as executor:
         spot_future = executor.submit(fetch_klines, symbol, "1h", 2)
