@@ -1,6 +1,6 @@
 > **Espelho público para consulta — 30/12/2026.**
-> Cópia do mapa mantido no repositório privado `gs176814-sudo/central-obsidian`.
-> A fonte oficial permanece privada; alterações no mapa devem ser sincronizadas para este arquivo.
+> Este arquivo é uma cópia de consulta do mapa mantido no repositório privado `gs176814-sudo/central-obsidian`.
+> A fonte oficial permanece privada. Atualizações futuras do mapa devem ser refletidas neste espelho.
 
 ---
 > **Atualização de continuidade — 30/12/2026, após PR #187; deploy pendente:**
@@ -605,6 +605,8 @@ Uma integração de corretora só pode ser marcada concluída após documentaç�
 ## 13. Catálogo único de testes e regra de execução — 30/12/2026
 
 **Inventário da branch main após PR #187:** 36 módulos de teste e 441 métodos `test_*`. PR #186 acrescentou um teste de segmentação por provedor; PR #187 ampliou asserções em teste existente, sem aumentar a contagem.
+
+**Confirmação operacional do CEO — 30/12/2026:** o ritmo de execução é contínuo: **trabalha → registra → trabalha → registra**. Cada bloco coerente concluído deve ser registrado aqui com arquivos/PR, SHA, testes escolhidos, resultado e evidência antes de avançar para a próxima frente. O mapa é o registro de continuidade; não interromper a execução para relatórios de progresso sem necessidade. Não repetir testes já aprovados para o mesmo SHA e comportamento: consultar a matriz, executar apenas o escopo afetado e ampliar somente quando a dependência técnica justificar.
 
 ### Protocolo obrigatório: trabalha → registra → trabalha → registra
 
