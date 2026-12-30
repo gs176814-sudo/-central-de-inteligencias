@@ -1,13 +1,22 @@
 # Matriz de integração de plataformas
 
-**Revisão:** 30/12/2026 — PRs #132 e #133 integradas; publicação Render pendente  
+**Revisão:** 30/12/2026 — PRs #132–#142 integradas; PR #142 CI aprovado (394 testes); Render live  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
 
 ## Estado resumido
 
-**Atualização de engenharia:** PR #131 adicionou gate para bloquear sizing quando a recompensa líquida estimada no alvo não é positiva após taxas/slippage. Integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. PR #132 integrou por squash (`28ef55060dc957a92e12753744a2880dc350ab67`) correção para refletir custos da liquidação final na curva de patrimônio e no drawdown; CI pré-merge `52654783317` aprovado, CI pós-merge `52655156863` estava em andamento na última consulta. PR #133 integrou por squash (`d26e32619dfdc9a4f2e3eaf784ea3c23ffc9e00f`) atualização dos avisos da interface sobre macro/notícias e limites do paper trading; CI `52654710909` aprovado. Ambas aguardam deploy manual no Render (AutoDeploy desligado). Todas essas alterações permanecem simulation-only/UI; não alteram permissões nem permitem execução real.
+**Última publicação:** Render deploy `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
+
+**Atualizações integradas desde a última revisão:**
+- PR #137: síntese estruturada dos sete papéis e propagação explícita da fonte selecionada ao painel multiagente.
+- PR #138: spread total bid-ask aplicado como meia-spread por lado no sizing e paper trading; proposta aprovada usa spread atual do livro Spot; a premissa de entrada é mantida no fechamento simulado.
+- PR #139: backtest histórico incorpora spread explícito; OHLC é proxy mid/indicativo, não histórico de bid-ask.
+- PR #141: walk-forward expanding-window; seleção de parâmetros apenas em dados de treino anteriores e avaliação em blocos OOS posteriores sem sobreposição. Grade SMA pequena e até 500 candles; resultados podem sobreajustar.
+- PR #142: métricas de previsões agrupadas por ativo/timeframe/fonte/regime/direção/horizonte; acurácia e retornos médios/medianos ocultos abaixo de n=30; IC95% Wilson; grupos n≥100 permanecem descritivos, não calibrados.
+
+Nenhuma dessas mudanças habilita execução financeira real. Nenhuma credencial, permissão, configuração Neon ou ordem real foi alterada.
 
 | Plataforma | Estado atual | Caminho permitido nesta fase |
 |---|---|---|
@@ -41,6 +50,14 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 - Propostas e paper trading continuam restritos ao fluxo Binance Spot. MT5/CSV são análise informativa; sinais podem aparecer como manual_only e nunca se tornam proposta nem paper trade.
 - A avaliação histórica automática permanece limitada à Binance Spot; previsões de outras fontes são marcadas indisponíveis, sem usar candles de outra corretora como proxy.
 - IQ Option/Quotex seguem sem proposta CALL/PUT sem payout, expiração, liquidação e feed/timestamp específicos. Testes manuais do CEO continuam adiados.
+
+## Custos, backtest e avaliação de previsões
+
+- Paper sizing e paper trading usam spread total bid-ask; aplicam meia-spread na entrada e na saída. Propostas aprovadas derivam a largura atual do livro Binance Spot; trades manuais exigem premissa explícita.
+- O spread de saída de paper trade é mantido igual à premissa observada na entrada. Sem histórico de bid/ask de saída, não alegamos reconstrução realista de spread variável.
+- Backtest SMA20/SMA50 exige spread total explícito e aplica meia-spread por lado. O OHLC é tratado como proxy mid/indicativo; spread histórico não está disponível no feed de candles.
+- Walk-forward expanding-window seleciona SMA10/20/30 × SMA40/50/60 somente em janelas anteriores e testa em janelas OOS posteriores não sobrepostas. Cada fold reinicia o capital; drawdown é reportado por fold. Grade e amostra até 500 candles são limitadas e podem sobreajustar.
+- Avaliação de previsões usa até 500 registros recentes e agrupa por símbolo, timeframe, fonte, regime, direção e horizonte. Acurácia e retornos médios/medianos ficam ocultos abaixo de n=30; para n≥30, acurácia vem com IC95% Wilson. n≥100 continua descritivo, não calibrado. Retornos são brutos e não representam PnL líquido.
 
 ## MetaTrader 5
 
