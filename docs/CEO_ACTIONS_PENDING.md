@@ -1,6 +1,6 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PR #130 integrada; CI pós-merge pendente  
+**Revisão:** 30/12/2026 — PR #130 integrada; CI aprovado; deploy Render live  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado publicado — evidência técnica
@@ -12,7 +12,7 @@
 - PR #120 integrada: atalhos IQ Option/Quotex abrem importação CSV com origem pré-selecionada.
 - CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
 - PR #128 integrada: run `52646807121` sucesso; corrige rótulo do provedor no painel dos sete agentes para refletir o provedor efetivo. Main commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; publicação Render pendente.
-- PR #130 foi integrada por squash em 30/12/2026, commit `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e` (atual `main`). PR #129 permanece encerrada sem merge como substituída, com branch/histórico preservados. O CI pós-merge `52650411321` foi disparado para o commit de merge e está queued na última consulta; o CI pré-merge `52649759415` havia passado (`unit-tests`). Nenhum deploy Render foi iniciado; AutoDeploy está desligado. Próximo gate: CI pós-merge verde, então deploy manual aprovado pelo CEO e validação /health e /.
+- PR #130 foi integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; CI pós-merge `52650411321` concluído com sucesso (`unit-tests`). PR #129 encerrada sem merge como substituída, com branch/histórico preservados. Deploy Render `dep-dcq5iq3l550s73ak38d0` está `live`, commit implantado `9fd58a6b289f4b89d44a6965e35b2e11f1b6fd27`; logs confirmam inicialização, `HEAD /` HTTP 200, `/health` HTTP 200 e `/` HTTP 200. PR #128 e PR #130 estão publicadas. AutoDeploy continua desligado; validação funcional visual/E2E do CEO permanece adiada.
 - Render: deploy `dep-dcq4v8o473hc739s2b80` live; logs pós-deploy confirmaram inicialização, `GET /health` HTTP 200 e `GET /` HTTP 200.
 - A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
@@ -28,12 +28,12 @@
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
-- [ ] Publicar PR #128 no Render e confirmar `/` e `/health` HTTP 200.
+- [x] Publicar PR #128 e PR #130 no Render; deploy `dep-dcq5iq3l550s73ak38d0` live, com inicialização e `/` + `/health` HTTP 200 confirmados nos logs.
 - [x] Reaplicar o escopo da PR #129 sobre a main atual em branch nova, sem force-push/rebase da branch original: PR #130 criada a partir de `018688551bc36b456d4e057387775216d4ce6f2a`; comparação 2 à frente/0 atrás.
 - [x] CI `52649759415` da PR #130 aprovado (`unit-tests`); diff limitado a `central/market_intelligence.py` e `tests/test_order_book.py`, comparação 2 à frente/0 atrás e GitHub `mergeable=true`.
 - [x] CEO autorizou e PR #130 foi integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; PR #129 encerrada como substituída, branch/histórico preservados.
-- [ ] Aguardar CI pós-merge `52650411321` concluir e aprovar.
-- [ ] Após CI verde, obter autorização do CEO para deploy manual no Render; AutoDeploy permanece desligado.
+- [x] CI pós-merge `52650411321` concluído com sucesso.
+- [x] CEO autorizou deploy manual; Render `dep-dcq5iq3l550s73ak38d0` live, AutoDeploy permanece desligado.
 - [x] Publicar o novo main no Render; deploy `dep-dcq4v8o473hc739s2b80` live e endpoints básicos respondendo HTTP 200. AutoDeploy continua desligado.
 - [x] **PR #122 — seleção explícita de fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. CI PR `52637263281` e pós-merge `52637496215` aprovados. Render deploy `dep-dcq4683rjlhs73f2kmhg` live; `/` e `/health` responderam HTTP 200. PRs #117 e #121 encerradas como branches obsoletas.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
