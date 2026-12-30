@@ -3,8 +3,33 @@ name: Python tests
 on:
   push:
     branches: ["main", "central-inteligencias-mvp", "fase-2-backend-persistencia", "fase-3-painel-banco-persistente", "fase-4-neon-postgres-render"]
+    paths:
+      - "**.py"
+      - "central/**"
+      - "tests/**"
+      - "local/**"
+      - "requirements*.txt"
+      - "Dockerfile*"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+      - "pytest.ini"
+      - ".github/workflows/central-tests.yml"
   pull_request:
     branches: ["main"]
+    paths:
+      - "**.py"
+      - "central/**"
+      - "tests/**"
+      - "local/**"
+      - "requirements*.txt"
+      - "Dockerfile*"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+      - "pytest.ini"
+      - ".github/workflows/central-tests.yml"
+  workflow_dispatch:
 
 jobs:
   unit-tests:
