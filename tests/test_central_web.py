@@ -69,6 +69,11 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Feed observado", self.html)
         self.assertIn("freshness_age_seconds", self.html)
 
+    def test_forecast_evaluation_uses_rotating_scan_offset(self):
+        self.assertIn("forecastEvaluationOffset", self.html)
+        self.assertIn("/api/market/forecasts/evaluate?limit=3&offset=", self.html)
+        self.assertIn("evaluationRun.next_offset", self.html)
+
     def test_forecast_history_shows_sample_gated_performance_summary(self):
         self.assertIn('id="forecastPerformanceSummary"', self.html)
         self.assertIn("/api/market/forecasts?limit=50&offset=0", self.html)
