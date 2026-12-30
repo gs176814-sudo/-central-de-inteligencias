@@ -250,6 +250,8 @@ class MarketIntelligenceTests(unittest.TestCase):
         candles[-1][4] = "100"
         result = analyze_klines("BTCUSDT", "1h", candles)
         self.assertEqual(result["price_action"]["breakout"], "sem_rompimento_confirmado_no_fechamento")
+        self.assertIsNone(result["price_action"]["breakout_volume_expansion_1_5x"])
+        self.assertIsNone(result["price_action"]["breakout_volume_ratio_vs_prior20"])
 
 
 if __name__ == "__main__":
