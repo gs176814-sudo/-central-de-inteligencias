@@ -1,0 +1,32 @@
+const API="https://central-de-inteligencias-2vea.onrender.com";
+let polling=false;
+async function getState(){return chrome.storage.local.get(["deviceId","deviceToken","authorizedTabId","authorizedOrigin","allowedOrigins"]);}
+async function poll(){
+ if(polling)return;polling=true;
+ try{
+  const s=await getState();if(!s.deviceToken||!s.deviceId)return;
+  const response=await fetch(API+"/api/browser/device/next",{headers:{Authorization:"Bearer "+s.deviceToken},cache:"no-store"});
+  if(response.status===401){await chrome.storage.local.remove(["deviceId","deviceToken","authorizedTabId","authorizedOrigin"]);return;}
+  if(!response.ok)throw Error("API "+response.status);
+  const data=await response.json();const command=data.command;if(!command)return;
+  let result;
+  try{
+   const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+   if(!tab?.id||tab.id!==s.authorizedTabId)throw Error("A aba autorizada não está ativa.");
+   const current=new URL(tab.url);if(current.origin!==s.authorizedOrigin||current.origin!==command.origin)throw Error("A origem/aba não corresponde à autorização local.");
+   if(!(s.allowedOrigins||[]).includes(current.origin))throw Error("Origem fora da allowlist.");
+   if(command.action==="navigate"){
+    const target=new URL(command.url);if(target.origin!==current.origin||target.protocol!=="https:")throw Error("Navegação fora da origem autorizada.");
+    await chrome.tabs.update(tab.id,{url:target.href});result={ok:true,action:"navigate",url:target.href,title:tab.title,finished_at:new Date().toISOString()};
+   }else{
+    await chrome.scripting.executeScript({target:{tabId:tab.id},files:["content.js"]});
+    result=await chrome.tabs.sendMessage(tab.id,{target:"central-safe-content",action:command.action,selector:command.selector,value:command.value});
+   }
+  }catch(e){result={ok:false,error:e.message,finished_at:new Date().toISOString()};}
+  await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,status:result.ok?"completed":"failed",result})});
+ }catch(e){/* transient network errors are retried by the next alarm */}finally{polling=false;}
+}
+chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create("central-browser-poll",{periodInMinutes:0.5}));
+chrome.runtime.onStartup.addListener(()=>chrome.alarms.create("central-browser-poll",{periodInMinutes:0.5}));
+chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==="central-browser-poll")poll();});
+chrome.runtime.onMessage.addListener(message=>{if(message?.type==="CENTRAL_START_POLL"){chrome.alarms.create("central-browser-poll",{periodInMinutes:0.5});poll();}if(message?.type==="CENTRAL_STOP_POLL")chrome.alarms.clear("central-browser-poll");});
