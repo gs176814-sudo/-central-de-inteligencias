@@ -7,6 +7,8 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 
 ## Estado resumido
 
+**PR #143:** status on-demand de conectores integrado; verifica Binance Spot/Futures/Options por chamadas públicas pontuais, deixa Margin não verificado sem credencial e mostra MT5/IQ Option/Quotex apenas como último uso no diário, nunca como conexão ativa. CI `52662706521` aprovado (397 testes). Deploy Render pendente.
+
 **Última publicação:** Render deploy `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
 
 **Atualizações integradas desde a última revisão:**
