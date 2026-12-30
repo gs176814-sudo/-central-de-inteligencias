@@ -26,7 +26,7 @@
 
 ## Engenharia em andamento
 
-- [ ] **PR #131 — gate de recompensa líquida no sizing:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/131. Bloqueia quantidade quando a recompensa líquida estimada no alvo é zero ou negativa após taxas/slippage; adiciona métricas auditáveis e teste de regressão. CI ainda sem resultado confirmado; não integrada nem publicada.
+- [x] **PR #131 — gate de recompensa líquida no sizing:** integrada por squash (`11340c9bf4a41ba1c665a1ba76f74b1d680072c2`); CI `52653540965` aprovado. Publicação manual no Render ainda pendente.
 
 - [x] **PR #127 — Macro e Notícias:** integrada no main e publicada no Render; CI PR e pós-merge passaram com 369 testes. O baseline não é mais pendência de implementação.
 - [x] **PR #128 — provedor efetivo no painel:** integrada no commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; CI run `52646807121` aprovado.
