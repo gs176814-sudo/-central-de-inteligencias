@@ -7,9 +7,9 @@ Este documento separa o que já funciona, o que é tecnicamente possível e o qu
 
 ## Estado resumido
 
-**PR #143:** status on-demand de conectores integrado; verifica Binance Spot/Futures/Options por chamadas públicas pontuais, deixa Margin não verificado sem credencial e mostra MT5/IQ Option/Quotex apenas como último uso no diário, nunca como conexão ativa. CI `52662706521` aprovado (397 testes). Deploy Render pendente.
+**PR #143:** status on-demand de conectores integrado e publicado; verifica Binance Spot/Futures/Options por chamadas públicas pontuais, deixa Margin não verificado sem credencial e mostra MT5/IQ Option/Quotex apenas como última previsão no diário, nunca como conexão ativa. CI `52662706521` aprovado (397 testes). Publicada no Render no deploy `dep-dcq6o4p42hec73amvqm0`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`, `live`; logs confirmam inicialização, `GET /` HTTP 200 e `GET /health` HTTP 200.
 
-**Última publicação:** Render deploy `dep-dcq6iv88v5cc7385lvdg`, status `live`, commit `d794ecdc71dc8ee1815e2d6e223e50ca11a3e636`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
+**Última publicação:** Render deploy `dep-dcq6o4p42hec73amvqm0`, status `live`, commit `612a8abd79c4dcf457229f73c34d2d01214e4dd1`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy desligado; deploy manual.
 
 **Atualizações integradas desde a última revisão:**
 - PR #137: síntese estruturada dos sete papéis e propagação explícita da fonte selecionada ao painel multiagente.
