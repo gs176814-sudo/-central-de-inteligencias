@@ -57,7 +57,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Spread entrada:", self.html)
         self.assertIn("Spread saída:", self.html)
         self.assertIn("spread atual do livro Spot", self.html)
-        self.assertIn("entry_spread_fallback", self.html)
+        self.assertIn("exit_spread_source", self.html)
 
     def test_connector_status_panel_is_explicit_about_live_and_historical_state(self):
         self.assertIn('id="refreshConnectorStatus"', self.html)
