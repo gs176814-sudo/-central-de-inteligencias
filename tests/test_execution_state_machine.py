@@ -145,7 +145,21 @@ class ExecutionStateMachineTests(unittest.TestCase):
     def test_gateway_requires_dry_run_approval(self):
         gateway = SimulatedExecutionGateway()
         with self.assertRaises(StateTransitionError):
-            gateway.submit(client_order_id="g-1", payload_hash=HASH, quantity="1", dry_run_result={"state": "rejected"})
+            gateway.submit(client_order_id="g-1", payload_hash=HASH, quantity="1", dry_run_result={"state": "rejected"}, kill_switch_active=False)
+
+
+    def test_gateway_blocks_active_or_unavailable_kill_switch(self):
+        gateway = SimulatedExecutionGateway()
+        for value in (True, None):
+            with self.subTest(kill_switch_active=value):
+                with self.assertRaises(StateTransitionError):
+                    gateway.submit(
+                        client_order_id=f"kill-{value}",
+                        payload_hash=HASH,
+                        quantity="1",
+                        dry_run_result=DRY_RUN,
+                        kill_switch_active=value,
+                    )
 
     def test_gateway_is_local_only_and_live_execution_cannot_be_enabled(self):
         gateway = SimulatedExecutionGateway()
@@ -155,7 +169,7 @@ class ExecutionStateMachineTests(unittest.TestCase):
 
     def test_gateway_submit_creates_only_simulated_acknowledgement(self):
         gateway = SimulatedExecutionGateway()
-        result = gateway.submit(client_order_id="g-2", payload_hash=HASH, quantity="1", dry_run_result=DRY_RUN)
+        result = gateway.submit(client_order_id="g-2", payload_hash=HASH, quantity="1", dry_run_result=DRY_RUN, kill_switch_active=False)
         self.assertEqual(result["state"], "acknowledged")
         self.assertEqual(result["external_order_id"], "sim-g-2")
         self.assertFalse(gateway.execution_enabled)
