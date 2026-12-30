@@ -7,6 +7,7 @@ AVAILABLE = {
     "test_backtesting.py",
     "test_central_store.py",
     "test_central_web.py",
+    "test_ci_test_selection.py",
     "test_market_api.py",
     "test_mt5_bridge.py",
     "test_paper_trading.py",
@@ -74,6 +75,21 @@ class TestImpactSelection(unittest.TestCase):
         self.assertEqual(
             select_test_files(["local/mt5_bridge.py"], AVAILABLE),
             ["test_market_api.py", "test_mt5_bridge.py"],
+        )
+
+    def test_documentation_does_not_force_full_suite_for_code_changes(self):
+        self.assertEqual(
+            select_test_files(
+                ["central/backtesting.py", "docs/BACKTESTING.md"],
+                AVAILABLE,
+            ),
+            ["test_backtesting.py", "test_market_api.py"],
+        )
+
+    def test_selector_change_runs_its_dedicated_tests(self):
+        self.assertEqual(
+            select_test_files(["ci_test_selection.py"], AVAILABLE),
+            ["test_ci_test_selection.py"],
         )
 
     def test_dispatch_override_requires_full_suite(self):
