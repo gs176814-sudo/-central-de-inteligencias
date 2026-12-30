@@ -10,7 +10,17 @@ class IntegratedWorkflowTests(unittest.TestCase):
             "source": "Binance public market-data API",
             "observed_at": "2026-12-27T12:00:00+00:00",
             "price": 100.0, "bias": "altista",
-            "indicators": {"sma20": 98.0, "sma50": 95.0, "rsi14": 62.0, "volume_vs_avg20": 1.7},
+            "indicators": {
+                "sma20": 98.0, "sma50": 95.0, "rsi14": 62.0,
+                "volume_vs_avg20": 1.7, "average_volume20": 100.0,
+                "volume_sma5_vs_avg20": 1.2, "taker_buy_ratio_20": 0.55,
+            },
+            "volume_evidence": {"status": "available", "volume_type": "exchange_reported"},
+            "technical_evidence": {
+                "status": "validated", "sample_size": 100,
+                "ohlc_validation": "passed", "chronological_order": "strictly_increasing",
+                "limitations": [],
+            },
             "levels": {"support_20": 90.0, "resistance_20": 105.0},
         }
 
@@ -66,6 +76,7 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertIn("Calendário macro: 0 evento(s)", " ".join(role["evidence"]))
     def test_reports_order_book_spread_and_depth_when_available(self):
         snapshot = dict(self.snapshot)
+        snapshot["liquidity_status"] = "available"
         snapshot["liquidity"] = {
             "spread_bps": 2.5, "depth_side_bias": "maior profundidade compradora",
             "best_bid": 99.9, "best_ask": 100.1,
@@ -74,9 +85,10 @@ class IntegratedWorkflowTests(unittest.TestCase):
             "limitations": ["Fotografia momentânea do livro."],
         }
         role = build_integrated_report(snapshot)["roles"][3]
-        self.assertEqual(role["status"], "parcial")
+        self.assertEqual(role["status"], "concluído")
         self.assertIn("2.5000", role["finding"])
-        self.assertIn("Profundidade nocional", role["evidence"][2])
+        self.assertTrue(any("Profundidade nocional" in item for item in role["evidence"]))
+        self.assertTrue(any("taker-buy" in item.lower() for item in role["evidence"]))
 
 
 if __name__ == "__main__":
