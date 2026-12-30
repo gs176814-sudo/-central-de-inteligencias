@@ -1,8 +1,8 @@
 # Arquitetura da informação e mapa de telas — Central de Inteligências
 
-**Estado:** proposta documental; não representa interface implementada nem validada.
+**Estado:** baseline arquitetural parcialmente implementado; não representa aceitação visual/E2E final.
 **Data:** 30/12/2026
-**Base:** requisitos históricos do CEO, mapa mental interno e capacidades verificadas até PR #149.
+**Base:** requisitos históricos do CEO, mapa mental interno e implementação verificada até PR #178.
 **Restrição:** orçamento R$ 0; sem execução financeira real; validação visual/E2E do CEO permanece adiada.
 
 ## 1. Objetivo
@@ -29,7 +29,7 @@ Não criar itens de navegação duplicados para Cadastro de agentes, Memória, P
 ## 3. Visão Geral — composição
 
 1. Cabeçalho: ambiente (produção/simulação), sessão CEO, última atualização e estado geral.
-2. Gerente-Geral: chat em destaque e sempre acessível. Análises mostram fonte, timeframe e horário.
+2. Gerente-Geral: chat persistente único incorporado à Visão Geral pela PR #174; Radar/análise guiada ficam em página própria. Análises mostram fonte, timeframe e horário.
 3. Panorama de mercado: ativo, preço, variação, timeframe, origem, timestamp e frescor. Não preencher métricas ausentes com estimativas.
 4. Fontes e plataformas: estado por capacidade (público, read-only, condicional, CSV/ponte aguardando, indisponível ou não suportado).
 5. Equipe de IA: sete papéis com estado da última execução persistida; não simular atividade em tempo real.
@@ -39,7 +39,7 @@ Não criar itens de navegação duplicados para Cadastro de agentes, Memória, P
 ## 4. Mercado — subáreas
 
 ### Radar
-- Lista de ativos e condições observáveis; fonte selecionada sempre visível.
+- Lista de ativos e condições observáveis; fonte selecionada sempre visível. A página de Mercado foi reorganizada em grupos funcionais pela PR #176; o Radar permanece na página de análise guiada.
 - Atualmente o radar permanece Binance Spot-only.
 - Não apresentar “oportunidade” sem critérios, timestamp e dados suficientes.
 
@@ -86,7 +86,7 @@ Estado inicial:
 6. Síntese & Relatórios.
 7. Gerente-Geral.
 
-Cada cartão apresenta dados auditáveis: papel, estado, provedor/modelo efetivo, latência, horário, resumo permitido e motivo de falha/indisponibilidade. Não mostrar chain-of-thought. O ciclo atual é determinístico e hierárquico; não o descrever como sete agentes autônomos independentes.
+Cada cartão apresenta dados auditáveis: papel, estado, provedor/modelo efetivo, latência, horário, resumo permitido e motivo de falha/indisponibilidade. PR #175 agrupa os resultados por Grupo 1, Grupo 2 e Gerência-Geral conforme o rótulo real do runtime; não representa atividade em tempo real. Não mostrar chain-of-thought. O ciclo atual é determinístico e hierárquico; não o descrever como sete agentes autônomos independentes.
 
 A comparação deve destacar convergências, divergências, dados usados, confiança declarada, limitações e condição de invalidação. Não fabricar mensagens para preencher cartões.
 
@@ -120,7 +120,8 @@ A comparação deve destacar convergências, divergências, dados usados, confia
 - Tokens consistentes para cores, tipografia, espaçamento, elevação, bordas e estados.
 - Cores nunca devem ser o único meio de comunicar status; usar rótulo e ícone/texto.
 - Desktop: navegação lateral persistente, conteúdo em colunas e painéis comparativos.
-- Mobile: navegação compacta, cards empilhados, tabelas com apresentação alternativa e gráficos com controles de toque.
+- Mobile: navegação agrupada horizontal e sticky, com rótulos preservados, scroll-snap e alvos de toque de 40–42 px (PR #178); cards empilhados, tabelas com apresentação alternativa e gráficos com controles de toque.
+- Implementação do menu mobile foi testada estaticamente; validação visual real em Android/desktop permanece pendente.
 - Evitar tabelas largas, rolagem horizontal involuntária, excesso de cartões e painéis que escondem o fluxo principal.
 - Estados vazios, carregamento, erro, stale, bloqueio e indisponibilidade devem ser desenhados explicitamente.
 
@@ -139,11 +140,11 @@ A comparação deve destacar convergências, divergências, dados usados, confia
 | Fase | Entrega | Critério de conclusão |
 |---|---|---|
 | A | Inventário de telas, rotas e capacidades atuais | Toda tela e ação mapeada para endpoint/estado real |
-| B | Shell de navegação e design tokens | Navegação coerente sem remover funcionalidades |
-| C | Visão Geral e Equipe de IA | Dados reais, estados vazios e falhas representados corretamente |
-| D | Mercado e Plataformas | Fonte explícita consistente em todos os fluxos |
+| B | Shell de navegação e design tokens | Navegação agrupada em sete áreas, destinos preservados; tokens visuais e tema/acento implementados (PRs #115, #153–#159, #178) |
+| C | Visão Geral e Equipe de IA | Chat integrado à Visão Geral (PR #174); sete papéis agrupados por runtime com estados vazios (PR #175); aceite visual ainda pendente |
+| D | Mercado e Plataformas | Inteligência de Mercado agrupada por áreas (PR #176); fonte explícita e capacidades preservadas; integração multi-plataforma completa ainda pendente |
 | E | Operações e Histórico | Separação entre proposta, aprovação, paper e auditoria |
-| F | Mobile/desktop e acessibilidade | Testes técnicos automatizados e validação visual do CEO quando liberada |
+| F | Mobile/desktop e acessibilidade | Navegação mobile/tablet refinada e testada estaticamente (PR #178); validação visual, acessibilidade e E2E do CEO ainda pendentes |
 
 ## 13. Fora do escopo
 
@@ -162,3 +163,13 @@ A comparação deve destacar convergências, divergências, dados usados, confia
 - A tela inicial prioriza Gerente-Geral e contexto operacional, não um chatbot isolado.
 - A experiência é coerente em desktop e mobile, com acessibilidade e estados de erro explícitos.
 - Nenhuma função existente é removida sem substituição equivalente e registro de decisão.
+
+
+## 15. Evidências de implementação após PR #178
+
+- **PR #174:** o chat persistente do Gerente-Geral está dentro da Visão Geral; Radar/análise guiada ficam em página própria; há exatamente um painel e um formulário de chat.
+- **PR #175:** os sete papéis são agrupados pelos valores reais de role.group; grupos vazios são identificados sem inventar atividade ou resultados.
+- **PR #176:** a página de Inteligência de Mercado é separada em áreas funcionais; dez painéis e seus IDs/âncoras foram preservados.
+- **PR #178:** menu em mobile/tablet preserva rótulos de grupos, usa rolagem com snap e alvos de toque de 40–42 px; os destinos de navegação permanecem os mesmos.
+- A suíte completa da PR #178 passou com 422 testes (CI run 52752587790). Isso comprova contratos automatizados e estrutura estática, não substitui validação visual/E2E em aparelhos reais.
+- Deploy Render dep-dcqg51jl550s73bmv7ag (live) usa commit descendente do merge #178; logs confirmam startup e respostas HTTP 200 de /, /health e /api/session/status.
