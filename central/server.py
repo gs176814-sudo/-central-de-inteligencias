@@ -518,6 +518,13 @@ class CentralStore:
             db.execute("INSERT INTO snapshot_meta(id, revision) VALUES (1, 0) "
                        "ON CONFLICT (id) DO NOTHING")
             db.execute("""
+                CREATE TABLE IF NOT EXISTS runtime_state (
+                    state_key TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
                 CREATE TABLE IF NOT EXISTS learning_observations (
                     id TEXT PRIMARY KEY,
                     data TEXT NOT NULL,
@@ -1131,17 +1138,63 @@ class CentralStore:
             row = db.execute("SELECT COUNT(*) AS total FROM market_forecasts").fetchone()
         return int(row["total"] or 0)
 
-    def update_market_forecast(self, record_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
+    def get_runtime_state(self, state_key: str) -> dict[str, Any] | None:
+        if not isinstance(state_key, str) or not state_key or len(state_key) > 128:
+            raise ValueError("Chave de estado operacional inválida.")
+        self.initialize()
+        with self.session() as db:
+            row = db.execute(
+                "SELECT data FROM runtime_state WHERE state_key = ?", (state_key,)
+            ).fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def set_runtime_state(self, state_key: str, data: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(state_key, str) or not state_key or len(state_key) > 128:
+            raise ValueError("Chave de estado operacional inválida.")
+        if not isinstance(data, dict):
+            raise ValueError("O estado operacional deve ser um objeto JSON.")
+        self.initialize()
+        now = utc_now()
+        encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self.session() as db:
+            db.execute(
+                "INSERT INTO runtime_state(state_key, data, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT (state_key) DO UPDATE SET data = excluded.data, "
+                "updated_at = excluded.updated_at",
+                (state_key, encoded, now),
+            )
+        return {**data, "updated_at": now}
+
+    def update_market_forecast(
+        self,
+        record_id: str,
+        data: dict[str, Any],
+        expected_data: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         if not isinstance(data, dict) or data.get("kind") != "market_forecast":
             raise ValueError("Registro de previsão inválido.")
         self.initialize()
         now = utc_now()
         encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         with self.session() as db:
-            cursor = db.execute(
-                "UPDATE market_forecasts SET data = ?, updated_at = ? WHERE id = ?",
-                (encoded, now, record_id)
-            )
+            if expected_data is None:
+                cursor = db.execute(
+                    "UPDATE market_forecasts SET data = ?, updated_at = ? WHERE id = ?",
+                    (encoded, now, record_id)
+                )
+            else:
+                expected_payload = {
+                    key: value for key, value in expected_data.items()
+                    if key not in {"id", "created_at", "updated_at"}
+                }
+                expected_encoded = json.dumps(
+                    expected_payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+                )
+                cursor = db.execute(
+                    "UPDATE market_forecasts SET data = ?, updated_at = ? "
+                    "WHERE id = ? AND data = ?",
+                    (encoded, now, record_id, expected_encoded)
+                )
             if cursor.rowcount == 0:
                 return None
             details = json.dumps({
@@ -2661,29 +2714,36 @@ def list_market_forecasts(
 @app.post("/api/market/forecasts/evaluate")
 def evaluate_market_forecasts(
     limit: int = Query(default=3, ge=1, le=3),
-    offset: int = Query(default=0, ge=0, le=1000000),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Evaluate matured forecast horizons with a rotating oldest-first scan cursor."""
+    """Evaluate matured forecasts with a persistent, bounded, oldest-first cursor."""
     store = configured_store()
-    # Scan an overlapping bounded window in oldest-first order. Advancing by the
-    # small update batch lets every stored record enter the scan, even beyond 500.
+    cursor_key = "market_forecast_evaluation_v1"
     scan_limit = 500
-    items = store.list_market_forecasts(scan_limit, offset, oldest_first=True)
     total_count = store.count_market_forecasts()
+    cursor_state = store.get_runtime_state(cursor_key) or {}
+    try:
+        offset = int(cursor_state.get("offset", 0))
+    except (TypeError, ValueError):
+        offset = 0
+    if offset < 0 or offset > 1000000 or offset >= total_count:
+        offset = 0
+
+    items = store.list_market_forecasts(scan_limit, offset, oldest_first=True)
     updated_count = 0
     checked_count = 0
     errors = []
-    eligible = []
-    for item in items:
+    eligible: list[tuple[int, dict[str, Any]]] = []
+    for position, item in enumerate(items):
         if item.get("evaluation_status") != "pending":
             continue
         try:
             if matured_pending_horizons(item):
-                eligible.append(item)
+                eligible.append((position, item))
         except (ValueError, TypeError) as exc:
             errors.append({"symbol": str(item.get("symbol", ""))[:20], "detail": str(exc)[:200]})
-    for item in eligible[:limit]:
+
+    for _, item in eligible[:limit]:
         try:
             market_data_source = str(item.get("market_data_source") or "")
             recorded_source = str(item.get("source") or "")
@@ -2723,25 +2783,37 @@ def evaluate_market_forecasts(
                     key: value for key, value in evaluated.items()
                     if key not in {"id", "created_at", "updated_at"}
                 }
-                if store.update_market_forecast(item["id"], payload):
+                if store.update_market_forecast(item["id"], payload, expected_data=item):
                     updated_count += 1
         except (MarketDataError, ValueError, TypeError) as exc:
             errors.append({
                 "symbol": str(item.get("symbol", ""))[:20],
                 "detail": str(exc)[:200],
             })
-    remaining = sum(item.get("evaluation_status") == "pending" for item in items)
-    next_offset = offset + limit
+
+    if len(eligible) > limit:
+        next_offset = offset + eligible[limit - 1][0] + 1
+    else:
+        next_offset = offset + len(items)
     if next_offset >= total_count:
         next_offset = 0
+    store.set_runtime_state(cursor_key, {
+        "offset": next_offset,
+        "scan_total": total_count,
+        "scan_limit": scan_limit,
+    })
+
+    pending_in_window = sum(item.get("evaluation_status") == "pending" for item in items)
     return {
         "checked": checked_count,
         "updated": updated_count,
-        "pending": remaining,
+        "pending": pending_in_window,
+        "pending_scope": "current_scan_window",
         "scanned": len(items),
         "scan_offset": offset,
         "next_offset": next_offset,
         "scan_total": total_count,
+        "cursor_persisted": True,
         "errors": errors,
         "source": "Source-specific closed candles (Binance Spot, MetaTrader 5 or manual CSV)",
         "execution": "disabled",
