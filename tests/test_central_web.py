@@ -60,6 +60,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("accuracy_pct", self.html)
         self.assertIn("wilson_95_pct", self.html)
         self.assertIn("min_samples_for_metrics", self.html)
+        self.assertIn("g.sample_status", self.html)
 
     def test_walk_forward_ui_calls_oos_endpoint_and_shows_folds(self):
         self.assertIn('id="runWalkForward"', self.html)
