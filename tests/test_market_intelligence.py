@@ -24,6 +24,9 @@ class MarketIntelligenceTests(unittest.TestCase):
         snapshot = {
             "freshness_status": "fresh",
             "freshness_reason": None,
+            "technical_evidence": {"status": "validated", "sample_size": 100},
+            "volume_evidence": {"status": "available"},
+            "indicators": {"average_volume20": 10.0},
             "liquidity_status": "available",
             "liquidity": {
                 "spread_bps": 4.5,
@@ -49,15 +52,23 @@ class MarketIntelligenceTests(unittest.TestCase):
         }
         cases = [
             ("stale", {"freshness_status": "stale", "freshness_reason": "stale_candle",
-                       "liquidity_status": "available", "liquidity": valid_liquidity}),
-            ("missing_book", {"freshness_status": "fresh", "liquidity_status": "unavailable",
-                              "liquidity": None}),
-            ("reference_gap", {"freshness_status": "fresh", "liquidity_status": "available_with_reference_gap",
+                       "technical_evidence": {"status": "validated"}, "volume_evidence": {"status": "available"},
+                       "indicators": {"average_volume20": 10}, "liquidity_status": "available", "liquidity": valid_liquidity}),
+            ("missing_book", {"freshness_status": "fresh", "technical_evidence": {"status": "validated"},
+                              "volume_evidence": {"status": "available"}, "indicators": {"average_volume20": 10},
+                              "liquidity_status": "unavailable", "liquidity": None}),
+            ("reference_gap", {"freshness_status": "fresh", "technical_evidence": {"status": "validated"},
+                               "volume_evidence": {"status": "available"}, "indicators": {"average_volume20": 10},
+                               "liquidity_status": "available_with_reference_gap",
                                "reference_consistency_warnings": ["desvio de referência"],
                                "liquidity": valid_liquidity}),
-            ("invalid_depth", {"freshness_status": "fresh", "liquidity_status": "available",
+            ("invalid_depth", {"freshness_status": "fresh", "technical_evidence": {"status": "validated"},
+                               "volume_evidence": {"status": "available"}, "indicators": {"average_volume20": 10},
+                               "liquidity_status": "available",
                                "liquidity": {**valid_liquidity, "ask_depth_quote_1pct": 0}}),
-            ("unverified_timestamp", {"freshness_status": "fresh", "liquidity_status": "available",
+            ("unverified_timestamp", {"freshness_status": "fresh", "technical_evidence": {"status": "validated"},
+                                      "volume_evidence": {"status": "available"}, "indicators": {"average_volume20": 10},
+                                      "liquidity_status": "available",
                                       "liquidity": {**valid_liquidity, "observed_at_source": "unknown"}}),
         ]
         for label, snapshot in cases:
@@ -111,6 +122,51 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertAlmostEqual(result["indicators"]["rsi14"], round(expected_rsi, 2))
         self.assertNotIn("order", result)
 
+
+
+    def test_radar_gate_rejects_missing_volume_or_technical_evidence(self):
+        snapshot = {
+            "freshness_status": "fresh",
+            "liquidity_status": "available",
+            "liquidity": {
+                "spread_bps": 4.5, "mid_price": 100.0,
+                "bid_depth_quote_1pct": 1500.0, "ask_depth_quote_1pct": 1200.0,
+                "observed_at_source": "local_receipt_time",
+            },
+            "technical_evidence": {"status": "validated"},
+            "volume_evidence": {"status": "available"},
+            "indicators": {"average_volume20": 10.0},
+        }
+        for field, value in (
+            ("volume_evidence", {"status": "unavailable", "reason": "sem histórico"}),
+            ("technical_evidence", {"status": "unverified"}),
+            ("indicators", {"average_volume20": 0}),
+        ):
+            candidate = {**snapshot, field: value}
+            with self.subTest(field=field):
+                result = evaluate_radar_data_gates(candidate)
+                self.assertEqual(result["status"], "rejected")
+                self.assertTrue(result["reasons"])
+
+    def test_volume_baseline_excludes_current_candle_and_reports_taker_buy(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles[-20:]:
+            row[5] = "10"
+            row[7] = "100"
+            row[8] = "10"
+            row[9] = "6"
+            row[10] = "60"
+        candles[-1][5] = "30"
+        candles[-1][7] = "300"
+        candles[-1][8] = "30"
+        candles[-1][9] = "18"
+        candles[-1][10] = "180"
+        result = analyze_klines("BTCUSDT", "1h", candles)
+        self.assertEqual(result["indicators"]["volume_vs_avg20"], 3.0)
+        self.assertEqual(result["indicators"]["average_volume20"], 10.0)
+        self.assertEqual(result["indicators"]["taker_buy_ratio_20"], 0.6)
+        self.assertEqual(result["volume_evidence"]["status"], "available")
+        self.assertEqual(result["technical_evidence"]["status"], "validated")
 
     def test_wilder_rsi_handles_flat_and_one_directional_series(self):
         from central.market_intelligence import _rsi
