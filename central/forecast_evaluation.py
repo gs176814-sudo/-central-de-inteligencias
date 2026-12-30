@@ -269,8 +269,8 @@ def summarize_forecast_performance(
 ) -> dict[str, Any]:
     """Aggregate evaluated directional outcomes without overstating small samples.
 
-    Results remain separated by symbol, timeframe, source, market regime,
-    direction and horizon. Accuracy and return summaries are withheld below
+    Results remain separated by symbol, timeframe, market-data source, AI provider,
+    market regime, direction and horizon. Accuracy and return summaries are withheld below
     the minimum sample threshold; larger samples remain descriptive.
     """
     if not isinstance(records, list):
@@ -280,7 +280,7 @@ def summarize_forecast_performance(
             or isinstance(larger_sample, bool) or larger_sample < min_samples):
         raise ValueError("Limites de amostra inválidos.")
 
-    grouped: dict[tuple[str, str, str, str, str, str], list[tuple[bool, float]]] = {}
+    grouped: dict[tuple[str, str, str, str, str, str, str], list[tuple[bool, float]]] = {}
     evaluated_horizons = pending_horizons = unavailable_horizons = 0
     neutral_outcomes = non_directional_outcomes = invalid_outcomes = 0
 
@@ -294,6 +294,7 @@ def summarize_forecast_performance(
         symbol = str(record.get("symbol") or "unknown")[:30]
         interval = str(record.get("interval") or "unknown")[:20]
         source = str(record.get("source") or "unknown")[:160]
+        provider = str(record.get("provider") or "unknown")[:80]
         evaluation = record.get("evaluation") if isinstance(record.get("evaluation"), dict) else {}
 
         for horizon in HORIZONS:
@@ -325,12 +326,12 @@ def summarize_forecast_performance(
             if correct is None:
                 neutral_outcomes += 1
                 continue
-            key = (symbol, interval, source, regime, direction, horizon)
+            key = (symbol, interval, source, provider, regime, direction, horizon)
             grouped.setdefault(key, []).append((correct, directional_return))
 
     summaries = []
     for key, outcomes in grouped.items():
-        symbol, interval, source, regime, direction, horizon = key
+        symbol, interval, source, provider, regime, direction, horizon = key
         total = len(outcomes)
         correct_count = sum(item[0] for item in outcomes)
         sample_status = (
@@ -354,6 +355,7 @@ def summarize_forecast_performance(
             "symbol": symbol,
             "interval": interval,
             "source": source,
+            "provider": provider,
             "regime": regime,
             "direction": direction,
             "horizon": horizon,
@@ -368,7 +370,7 @@ def summarize_forecast_performance(
             "return_basis": "Gross directional price change; excludes fees, spread, funding and slippage.",
         })
     summaries.sort(
-        key=lambda item: (-item["n"], item["symbol"], item["interval"], item["horizon"])
+        key=lambda item: (-item["n"], item["symbol"], item["interval"], item["provider"], item["horizon"])
     )
     groups_count = len(summaries)
     return {
@@ -389,7 +391,7 @@ def summarize_forecast_performance(
         "larger_sample_threshold": larger_sample,
         "groups": summaries[:100],
         "notes": [
-            "Grupos nunca são misturados entre ativo, timeframe, fonte, regime, direção ou horizonte.",
+            "Grupos nunca são misturados entre ativo, timeframe, fonte de dados, provedor de IA, regime, direção ou horizonte.",
             "Acurácia e retornos médios/medianos ficam ocultos quando n é menor que o limite mínimo.",
             "Intervalos Wilson de 95% mostram incerteza amostral; não corrigem dependência temporal, viés de seleção ou mudança de regime.",
             "Mesmo grupos com 100 ou mais observações permanecem descritivos e não são prova de calibração ou rentabilidade.",
