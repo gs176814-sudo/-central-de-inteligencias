@@ -270,6 +270,12 @@ class MarketIntelligenceTests(unittest.TestCase):
 
 
 
+    def test_rejects_candle_duration_that_does_not_match_interval(self):
+        candles = make_candles([100.0] * 60)
+        candles[-1][6] -= 1_000
+        with self.assertRaisesRegex(ValueError, "Duração de candle"):
+            analyze_klines("BTCUSDT", "1h", candles)
+
     def test_technical_evidence_reports_candle_gaps_without_fabricating_missing_bars(self):
         candles = make_candles([100.0] * 60)
         for row in candles[40:]:
