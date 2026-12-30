@@ -176,9 +176,15 @@ class ForecastEvaluationTests(unittest.TestCase):
             "directional_return_pct": None,
         }
         record["evaluation"]["4h"] = {"status": "unavailable"}
-        summary = summarize_forecast_performance([record])
-        self.assertEqual(summary["evaluated_horizons"], 1)
+        invalid = forecast("long")
+        invalid["evaluation"]["1h"] = {
+            "status": "evaluated", "direction_correct": "true",
+            "directional_return_pct": 1.0,
+        }
+        summary = summarize_forecast_performance([record, invalid])
+        self.assertEqual(summary["evaluated_horizons"], 2)
         self.assertEqual(summary["non_directional_outcomes"], 1)
+        self.assertEqual(summary["invalid_outcomes"], 1)
         self.assertEqual(summary["unavailable_horizons"], 1)
         self.assertEqual(summary["groups_count"], 0)
 
