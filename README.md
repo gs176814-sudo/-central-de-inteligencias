@@ -15,7 +15,7 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #156 integrada: navegação para propostas, paper trading/risco e auditoria, além de atalho para aprovações internas.
 - PR #157 integrada: navegação para últimas execuções e orquestração da Equipe de IA, com atalhos para agentes, tarefas e projetos.
 - PR #159 integrada: navegação por âncoras para os oito cartões de plataforma, preservando seus estados e capacidades atuais.
-- Render usa publicação manual (AutoDeploy desligado). Deploy da PR #154 ficou live, mas o deploy que inclui PRs #155–#159 foi iniciado separadamente e deve ser verificado antes de declarar a interface completa publicada.
+- Render deploy `dep-dcqdkhp42hec73bctpf0`, commit `b4e226827e6c3bf7074f4cf669f27041bacafc43`, status `live`; logs pós-deploy confirmam `GET /` HTTP 200. AutoDeploy permanece desligado.
 - Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. Não houve alteração de lógica de mercado, credenciais, Neon, permissões ou execução financeira.
 - Validação visual/E2E manual do CEO permanece adiada.
 
