@@ -17,7 +17,7 @@ def select_test_files(
         return None
 
     available = set(available_test_files)
-    changed = sorted({path.replace("\\", "/").lstrip("./") for path in changed_paths})
+    changed = sorted({(path.replace("\\", "/")[2:] if path.replace("\\", "/").startswith("./") else path.replace("\\", "/")) for path in changed_paths})
     if not changed:
         return None
 
