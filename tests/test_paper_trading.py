@@ -1,11 +1,56 @@
 import unittest
 from datetime import datetime, timezone
 
-from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
+from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, resolve_automatic_exit_spread, summarize_paper_trades
 from central.server import CentralStore
 
 
 class PaperTradingTests(unittest.TestCase):
+    def test_automatic_exit_spread_uses_near_trigger_snapshot_and_persists_provenance(self):
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        details = resolve_automatic_exit_spread({
+            "spread_bps": 40,
+            "observed_at": "2026-12-30T12:00:10+00:00",
+            "observed_at_source": "local_receipt_time",
+        }, "2026-12-30T12:00:00+00:00")
+        closed = close_paper_trade(trade, 110, **details)
+        self.assertEqual(closed["exit_spread_bps"], 40)
+        self.assertIn("automatic monitor", closed["exit_spread_source"])
+        self.assertEqual(closed["exit_spread_observed_at"], "2026-12-30T12:00:10+00:00")
+        self.assertEqual(closed["exit_spread_observed_at_source"], "local_receipt_time")
+        self.assertEqual(closed["exit_spread_lag_seconds"], 10)
+
+    def test_automatic_exit_spread_falls_back_when_snapshot_is_late(self):
+        trade = open_paper_trade({
+            "symbol": "BTCUSDT", "entry_price": 100, "quantity": 1,
+            "fee_bps": 0, "slippage_bps": 0, "spread_bps": 20,
+        })
+        details = resolve_automatic_exit_spread({
+            "spread_bps": 40,
+            "observed_at": "2026-12-30T12:00:31+00:00",
+            "observed_at_source": "local_receipt_time",
+        }, "2026-12-30T12:00:00+00:00")
+        closed = close_paper_trade(trade, 110, **details)
+        self.assertEqual(closed["exit_spread_bps"], 20)
+        self.assertEqual(
+            closed["exit_spread_source"],
+            "entry_spread_fallback_snapshot_outside_trigger_window",
+        )
+        self.assertEqual(closed["exit_spread_lag_seconds"], 31)
+        self.assertEqual(closed["exit_spread_observed_at_source"], "local_receipt_time")
+
+    def test_automatic_exit_spread_falls_back_when_order_book_is_unavailable(self):
+        details = resolve_automatic_exit_spread(None, "2026-12-30T12:00:00+00:00")
+        self.assertIsNone(details["exit_spread_bps"])
+        self.assertEqual(
+            details["exit_spread_source"],
+            "entry_spread_fallback_order_book_unavailable",
+        )
+        self.assertIsNone(details["exit_spread_lag_seconds"])
+
     def test_open_and_close_trade_after_fees(self):
         trade = open_paper_trade({"symbol":"BTCUSDT","entry_price":100,"quantity":2,"fee_bps":10})
         closed = close_paper_trade(trade, 110)
