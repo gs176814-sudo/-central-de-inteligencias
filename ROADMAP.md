@@ -9,10 +9,10 @@
 
 ## Estado de referência
 
-- Main contém PRs #127–#144 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141, integrada por squash.
+- Main contém PRs #127–#145 integradas. PR #140 foi encerrada sem merge e substituída pela PR #141, integrada por squash.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcq6qbd9el5s7381sd80`, status `live`, commit `e608555675f2216ccb9aaae082c8d9ede40cf430`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
-- AutoDeploy Render desligado; publicação é manual. PRs #137–#144 estão publicadas.
+- AutoDeploy Render desligado; publicação é manual. PRs #137–#144 estão publicadas; PR #145 integrada e aguarda deploy.
 - Neon não foi alterado. Nenhuma credencial, permissão de trading ou ordem real foi usada.
 - Testes manuais visuais/E2E do CEO permanecem adiados; CI e health checks comprovam apenas qualidade automatizada e saúde básica.
 
