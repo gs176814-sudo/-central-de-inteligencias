@@ -1285,3 +1285,100 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **CI:** o histórico da conversa registra um primeiro CI reprovado por formatação do spread (`2.5` versus `2.5000`) e uma correção aplicada; o segundo CI estava em execução naquele momento. A consulta atual confirmou estado da PR, mas não confirmou conclusão verde do CI. Portanto, aprovação, merge e deploy permanecem não comprovados nesta atualização.
 - **Reconciliação da PR #193:** não marcar como concluída nem encerrada como substituída até confirmar CI verde e integração da PR #198; após isso, registrar encerramento da #193, deploy manual Render (AutoDeploy desligado) e validação funcional do painel.
 - Esta seção complementa a auditoria do secret GitHub/Render registrada acima. A pendência `CENTRAL_CEO_TOKEN` continua independente da PR #198.
+
+
+## Checklist executivo consolidado — atualização de escopo em 30/12/2026
+
+Este checklist substitui versões anteriores conflitantes do escopo. Preservar entregas já comprovadas; não reconstruir funcionalidades concluídas. Atualizar cada item somente com evidência verificável.
+
+### 1. Inteligência de mercado
+Base implementada; validação complementar pendente.
+- [x] Análise técnica e estrutura de preço.
+- [x] Volume relativo e volume financeiro.
+- [x] Compras agressoras agregadas.
+- [x] Spread e profundidade do livro.
+- [x] Gates de consistência e proveniência.
+- [x] Indicadores de qualidade dos dados.
+- [x] PR #190 integrada e publicada — não reconstruir.
+- [ ] Concluir o painel integrado de evidências pela PR #198, sucessora/reconciliação da PR #193.
+- [ ] Validar CI verde da PR #198.
+- [ ] Integrar e publicar após aprovação.
+- [ ] Verificar o relatório integrado na aplicação.
+Observação: a PR #198 foi confirmada aberta, com 2 commits e 8 arquivos, mas CI verde, merge, deploy e validação funcional ainda não estavam comprovados na última consulta registrada.
+
+### 2. Extensão Chrome e autonomia no navegador
+O usuário restabeleceu explicitamente esta frente como prioridade. Esta decisão substitui a orientação anterior de excluir a extensão do escopo.
+MVP local testado:
+- [x] Extensão instalada no Chrome.
+- [x] Painel aberto.
+- [x] Digitação testada em página real.
+- [x] Clique executado; efeito ainda sem validação visual.
+Integração remota pendente:
+- [ ] Pareamento seguro entre Central e extensão.
+- [ ] Comunicação autenticada.
+- [ ] Fila persistente de comandos.
+- [ ] Execução sequencial de tarefas.
+- [ ] Navegação e leitura de páginas.
+- [ ] Retorno de resultados e evidências.
+- [ ] Registro e auditoria das ações.
+- [ ] Reconexão, expiração e proteção contra repetição de comandos.
+- [ ] Integração do controle no painel da Central.
+Requisitos de segurança: não acessar ou transmitir senhas; não enviar formulários nem executar ações financeiras, destrutivas ou irreversíveis sem autorização específica; aplicar allowlist/denylist, confirmação humana, limites, timeout, idempotência e trilha de auditoria. Não declarar autonomia remota concluída antes de testes ponta a ponta comprovados.
+
+### 3. Inteligência e confiabilidade das análises
+- [ ] Reduzir riscos de sobreajuste no walk-forward.
+- [ ] Melhorar a evidência de spread de saída.
+- [ ] Evitar conclusões quando os dados forem insuficientes.
+- [ ] Melhorar a avaliação histórica das previsões.
+- [ ] Garantir proveniência verificável de métricas e resultados.
+- [ ] Avaliar processamento contínuo da avaliação de previsões.
+Nota: a base de backtest e avaliação já existe; trabalhar sobre ela e registrar limitações estatísticas/de dados, sem presumir validação robusta.
+
+### 4. Integrações com plataformas — inicialmente leitura
+- [ ] Binance Spot: ampliar validações operacionais e leitura.
+- [ ] Binance Futures: consolidar dados públicos.
+- [ ] Binance Options: consolidar disponibilidade e dados.
+- [ ] Cross Margin: leitura condicionada às permissões disponíveis.
+- [ ] MetaTrader 5: fortalecer ponte local read-only.
+- [ ] IQ Option: integrar por fontes disponíveis, incluindo CSV.
+- [ ] Quotex: integrar por fontes disponíveis, incluindo CSV.
+- [ ] Avaliar viabilidade técnica de outras plataformas.
+Não contornar restrições geográficas ou de permissões. Não habilitar ordens reais automaticamente.
+
+### 5. Execução segura e operações
+Arquitetura documentada:
+- [x] Documento de segurança da execução.
+- [x] Aprovação específica vinculada à operação.
+- [x] Kill switch fail-closed previsto.
+- [x] Idempotência e auditoria especificadas.
+Simulador pendente:
+- [ ] Construir simulador de gateway.
+- [ ] Implementar máquina de estados.
+- [ ] Testar timeout, execução parcial, cancelamento e reconciliação.
+- [ ] Validar todos os bloqueios de segurança.
+Execução financeira real permanece desabilitada. Simulação não equivale a integração com corretora nem a execução real.
+
+### 6. Infraestrutura, interface e operação
+- [ ] Configurar o secret `CENTRAL_CEO_TOKEN` no GitHub Actions, usando o valor correspondente ao `CENTRAL_API_TOKEN` do Render; nunca enviar o segredo pelo chat.
+- [ ] Validar o workflow automático de avaliação de previsões.
+- [x] Responsividade e acessibilidade implementadas na PR #200; CI unitário e E2E anterior aprovados para desktop 1440 e mobile 390.
+- [ ] Fazer revisão visual adicional da interface em uso real.
+- [ ] Revisar logs, falhas e recuperação.
+- [ ] Confirmar que todos os serviços permanecem dentro do orçamento gratuito, sem cartão ou custos.
+Observação do workflow: o run #52856267940 terminou success, mas as etapas de avaliação e publicação foram skipped porque `CENTRAL_CEO_TOKEN` estava ausente. Isso comprova o funcionamento do bloqueio, não a avaliação automática de previsões.
+
+### Ordem de execução recomendada
+1. Resolver PR #198: conferir CI, corrigir falhas, integrar somente após aprovação, publicar e validar painel; atualizar/encerrar a referência antiga #193 sem perder histórico.
+2. Configurar `CENTRAL_CEO_TOKEN` pelo próprio GitHub e validar o workflow de avaliação.
+3. Avançar a extensão Chrome em ambiente restrito, começando por pareamento e comunicação autenticada, depois fila, comandos permitidos, evidências e auditoria.
+4. Fortalecer estatística/proveniência e cobertura de dados.
+5. Consolidar integrações read-only das plataformas.
+6. Completar simulador e testes de segurança, mantendo execução real bloqueada.
+7. Revisar UI, observabilidade, recuperação e custo.
+
+### Regras de status e evidência
+- Marcar [x] somente após evidência concreta (commit/PR, CI, deploy, teste ou verificação funcional, conforme o item).
+- Separar implementação, CI, merge, deploy e validação funcional; sucesso em uma etapa não comprova as demais.
+- Não repetir entregas já concluídas; não tratar uma PR aberta como integrada.
+- Registrar testes já executados e seus resultados para evitar repetições.
+- Pausar apenas quando houver uma ação, autorização ou decisão que dependa do usuário.
