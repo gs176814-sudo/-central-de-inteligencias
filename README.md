@@ -19,7 +19,7 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #163 integrada: Visão Geral é a página inicial; Gerente-Geral permanece disponível no menu e como atalho destacado.
 - PR #164 integrada: previsões passam a persistir `market_data_source` estruturado; avaliação histórica escolhe MT5/CSV por esse campo e mantém fallback para registros antigos; painel mostra tipo e rótulo da fonte.
 - CI PR #163 run `52730027175` aprovado; CI PR #164 run `52730133917` aprovado.
-- Render deploy `dep-dcqdnn8473hc73aojl30`, commit `eba7f47`, está em andamento. Confirmar `live` e logs antes de declarar publicada. AutoDeploy permanece desligado.
+- Render deploy `dep-dcqdnn8473hc73aojl30`, commit `eba7f47ea93c0a5a762a58c9aa5b948db0aa730b`, status `live`. Logs confirmam inicialização completa, `GET /` HTTP 200 e `GET /health` HTTP 200. AutoDeploy permanece desligado.
 - Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. Não houve alteração de lógica de mercado, credenciais, Neon, permissões ou execução financeira.
 - Validação visual/E2E manual do CEO permanece adiada.
 
