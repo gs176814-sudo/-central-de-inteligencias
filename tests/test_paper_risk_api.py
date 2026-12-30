@@ -32,6 +32,7 @@ class PaperRiskApiTests(unittest.TestCase):
         )
         self.assertGreater(result["quantity"], 0)
         self.assertEqual(result["mode"], "simulation_only")
+        self.assertEqual(result["quoted_spread_bps"], 0)
         self.assertEqual(result["order_execution"], "disabled")
         self.assertIn("Nenhuma posição foi registrada", result["note"])
 
