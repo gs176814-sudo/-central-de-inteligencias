@@ -277,6 +277,8 @@ def fetch_order_book(symbol: str, limit: int = 100) -> dict:
         ) from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("bids"), list) or not isinstance(payload.get("asks"), list):
         raise MarketDataError("A Binance retornou um livro de ofertas em formato inválido.")
+    payload["requested_limit"] = limit
+    payload["snapshot_id"] = payload.get("lastUpdateId")
     return payload
 
 
@@ -292,15 +294,25 @@ def analyze_order_book(order_book: dict) -> dict:
         for p, q in bids + asks
     ):
         raise ValueError("Livro de ofertas sem níveis válidos.")
-    best_bid = max(price for price, _ in bids)
-    best_ask = min(price for price, _ in asks)
+    if any(bids[index][0] <= bids[index + 1][0] for index in range(len(bids) - 1)):
+        raise ValueError("Níveis compradores fora de ordem ou com preços duplicados.")
+    if any(asks[index][0] >= asks[index + 1][0] for index in range(len(asks) - 1)):
+        raise ValueError("Níveis vendedores fora de ordem ou com preços duplicados.")
+    best_bid = bids[0][0]
+    best_ask = asks[0][0]
     if best_bid >= best_ask:
         raise ValueError("Livro de ofertas cruzado ou inconsistente.")
     mid = (best_bid + best_ask) / 2
     spread = best_ask - best_bid
-    bid_depth = sum(price * qty for price, qty in bids if price >= mid * 0.99)
-    ask_depth = sum(price * qty for price, qty in asks if price <= mid * 1.01)
+    bid_depth_levels = [(price, qty) for price, qty in bids if price >= mid * 0.99]
+    ask_depth_levels = [(price, qty) for price, qty in asks if price <= mid * 1.01]
+    bid_depth = sum(price * qty for price, qty in bid_depth_levels)
+    ask_depth = sum(price * qty for price, qty in ask_depth_levels)
     total_depth = bid_depth + ask_depth
+    best_bid_qty = bids[0][1]
+    best_ask_qty = asks[0][1]
+    top_qty = best_bid_qty + best_ask_qty
+    microprice = ((best_ask * best_bid_qty) + (best_bid * best_ask_qty)) / top_qty
     imbalance = (bid_depth - ask_depth) / total_depth if total_depth else 0.0
     if imbalance >= 0.10:
         side_bias = "maior profundidade compradora"
@@ -313,7 +325,17 @@ def analyze_order_book(order_book: dict) -> dict:
         "observed_at_source": "local_receipt_time",
         "best_bid": best_bid,
         "best_ask": best_ask,
+        "best_bid_quantity": best_bid_qty,
+        "best_ask_quantity": best_ask_qty,
         "mid_price": mid,
+        "microprice": round(microprice, 12),
+        "microprice_deviation_bps": round((microprice - mid) / mid * 10000, 4),
+        "snapshot_id": order_book.get("snapshot_id", order_book.get("lastUpdateId")),
+        "requested_limit": order_book.get("requested_limit"),
+        "bid_levels_received": len(bids),
+        "ask_levels_received": len(asks),
+        "bid_levels_within_1pct": len(bid_depth_levels),
+        "ask_levels_within_1pct": len(ask_depth_levels),
         "spread_absolute": spread,
         "spread_bps": round(spread / mid * 10000, 4),
         "spread_calculation": "(best_ask - best_bid) / mid_price * 10000; unidade: basis points (bps).",
@@ -321,10 +343,12 @@ def analyze_order_book(order_book: dict) -> dict:
         "ask_depth_quote_1pct": round(ask_depth, 8),
         "depth_imbalance": round(imbalance, 4),
         "depth_side_bias": side_bias,
-        "method": "Valor nocional (preço × quantidade) até 1% do preço médio.",
-        "depth_calculation": "bid_depth = soma(preço × quantidade) dos bids com preço >= mid * 0.99; ask_depth = soma(preço × quantidade) dos asks com preço <= mid * 1.01; imbalance = (bid_depth - ask_depth) / (bid_depth + ask_depth).",
+        "method": "Valor nocional (preço × quantidade) até 1% do preço médio; microprice pondera o melhor bid/ask pelas quantidades no topo.",
+        "depth_calculation": "bid_depth = soma(preço × quantidade) dos bids com preço >= mid * 0.99; ask_depth = soma(preço × quantidade) dos asks com preço <= mid * 1.01; imbalance = (bid_depth - ask_depth) / (bid_depth + ask_depth). Microprice = (best_ask × best_bid_qty + best_bid × best_ask_qty) / (best_bid_qty + best_ask_qty).",
         "limitations": [
             "É uma fotografia momentânea do livro; ordens podem ser canceladas ou alteradas.",
             "Profundidade exibida não garante execução; não inclui impacto real, fila ou slippage.",
+            "O snapshot contém apenas os níveis recebidos da API (limite solicitado); não representa necessariamente todo o livro.",
+            "Microprice é uma métrica instantânea do topo do livro, não fluxo executado nem sinal direcional calibrado.",
         ],
     }
