@@ -53,6 +53,13 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
         self.assertIn("central-session-expired", self.html)
 
+    def test_connector_status_panel_is_explicit_about_live_and_historical_state(self):
+        self.assertIn('id="refreshConnectorStatus"', self.html)
+        self.assertIn('id="connectorStatusSummary"', self.html)
+        self.assertIn("/api/connectors/status?symbol=BTCUSDT", self.html)
+        self.assertIn("Último uso registrado", self.html)
+        self.assertIn("não comprova que o terminal/bridge esteja conectado agora", self.html)
+
     def test_forecast_history_shows_sample_gated_performance_summary(self):
         self.assertIn('id="forecastPerformanceSummary"', self.html)
         self.assertIn("/api/market/forecasts?limit=500", self.html)
