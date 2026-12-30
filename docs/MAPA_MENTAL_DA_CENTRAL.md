@@ -959,3 +959,20 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **Contagem atual projetada:** 36 módulos / **447 métodos** (441 anteriores + 6 casos novos no módulo `test_market_intelligence.py`). A contagem só passa a oficial após CI aprovado e integração.
 - **HEAD atual da branch:** `0063c771071dea296690e29caf918a91e2688502`.
 - **Estado do CI:** o run `52768217314` está concluído com falha; a correção foi enviada em novo commit. Aguardando o novo run no HEAD atual. Não repetir os módulos já aprovados; o primeiro run interrompeu a sequência no primeiro módulo e, portanto, os demais módulos selecionados não foram executados naquela tentativa.
+
+
+### Estado final da PR de validação — atualização 30/12
+
+- PRs de tentativa encerradas: **#189** e **#191**. PR de validação atual: **#192**, branch `ci/market-evidence-validation-v2`.
+- HEAD atual da PR #192: `3eec9d74b59ec21eba6656aff56dfd568e21c925`. A alteração final nesse SHA é apenas comentário documental sobre preservação da precisão de volume; o código funcional e testes estão no histórico anterior da mesma branch.
+- O primeiro CI `52768217314` executou apenas `test_analysis_workflow.py` e falhou em uma expectativa de classificação: volume disponível + livro ausente deve resultar em status parcial. A expectativa foi corrigida e também foi incluído o teste de precisão de volumes pequenos.
+- **Seis casos novos** no módulo `test_market_intelligence.py`:
+  - `test_radar_gate_rejects_missing_volume_or_technical_evidence`
+  - `test_volume_baseline_excludes_current_candle_and_reports_taker_buy`
+  - `test_does_not_infer_taker_flow_when_source_has_no_trade_count`
+  - `test_rejects_candle_duration_that_does_not_match_interval`
+  - `test_technical_evidence_reports_candle_gaps_without_fabricating_missing_bars`
+  - `test_volume_gate_baseline_preserves_small_asset_precision`
+- **Contagem projetada corrigida:** 36 módulos / **447 métodos** (441 + 6). Não oficializar até validar o inventário e o CI.
+- Na última consulta ao HEAD da PR #192, GitHub Actions ainda não apresentava workflow run nem check run; status de commit sem checks. Portanto, a bateria completa dos quatro módulos selecionados ainda não foi executada no HEAD corrigido. Não integrar nem publicar até haver validação positiva.
+- Próxima ação operacional: obter execução CI no HEAD #192. Se o evento automático não iniciar, é necessário acionar manualmente “Run workflow” na aba Actions para `Python tests` com branch `ci/market-evidence-validation-v2`; o workflow_dispatch executa a suíte completa, conforme configuração do workflow. Após aprovação, integrar e publicar; se falhar, corrigir apenas os módulos afetados.
