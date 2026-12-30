@@ -43,6 +43,7 @@ from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connec
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 from central.economic_calendar import CalendarDataError, fetch_economic_calendar
+from central.browser_control import build_router as build_browser_router
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -1723,6 +1724,9 @@ def require_ceo(
     if cookie_ok:
         _issue_session_cookie(response, expected)
     return "ceo-session"
+
+
+app.include_router(build_browser_router(configured_store, require_ceo))
 
 
 @app.post("/api/session/login")
