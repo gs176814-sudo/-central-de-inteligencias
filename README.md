@@ -27,7 +27,7 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #175 integrada: painéis dos sete papéis agrupados por grupos reais do runtime, com estados vazios explícitos.
 - PR #176 integrada: Inteligência de Mercado reorganizada em seções funcionais, preservando os dez painéis existentes.
 - PR #177 integrada: CI por filtros de caminho; documentação isolada não executa automaticamente a suíte Python.
-- PR #178 integrada: navegação mobile/tablet preserva os grupos, rótulos e alvos de toque; CI completo run `52752587790` aprovado (422 testes).
+- PR #178 integrada: navegação mobile/tablet preserva os grupos, rótulos e alvos de toque; CI completo run `52752587790` aprovado (422 testes).\n- PR #179 integrada: CI seleciona módulos afetados por diff com fallback fail-safe para suíte completa; run `52758523782` aprovado (432 testes em 4,371s). O catálogo atualizado tem 36 módulos.
 - Deploy Render `dep-dcqg51jl550s73bmv7ag` está `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`, descendente do merge #178. Logs confirmam inicialização e respostas HTTP 200 em `/`, `/health` e `/api/session/status`.
 - AutoDeploy permanece desligado; publicação é manual. O deploy atual acima inclui as PRs de runtime #173–#178.
 - Alterações de interface são incrementais e preservam IDs, formulários e rotas existentes. A tabela operacional `runtime_state` é criada de modo idempotente pela inicialização da aplicação para persistir o cursor da PR #173; não houve alteração manual de snapshots, credenciais ou permissões financeiras.
