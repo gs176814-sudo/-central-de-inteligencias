@@ -244,6 +244,55 @@ class CentralStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.list_market_forecasts(limit=10, offset=-1)
 
+    def test_market_forecast_history_can_be_ordered_oldest_first(self):
+        import time
+        oldest = self.store.create_market_forecast({
+            "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+            "decision_status": "sem_entrada", "evaluation_status": "pending", "evaluation": {},
+        })
+        time.sleep(0.002)
+        newest = self.store.create_market_forecast({
+            "kind": "market_forecast", "symbol": "ETHUSDT", "interval": "1h",
+            "decision_status": "sem_entrada", "evaluation_status": "pending", "evaluation": {},
+        })
+        ordered = self.store.list_market_forecasts(limit=2, oldest_first=True)
+        self.assertEqual([item["id"] for item in ordered], [oldest["id"], newest["id"]])
+
+    def test_runtime_state_persists_between_store_instances(self):
+        key = "market_forecast_evaluation_v1"
+        self.store.set_runtime_state(key, {"offset": 500, "scan_total": 501})
+        reopened = CentralStore(self.store.database_path)
+        self.assertEqual(
+            reopened.get_runtime_state(key),
+            {"offset": 500, "scan_total": 501},
+        )
+        reopened.set_runtime_state(key, {"offset": 0, "scan_total": 501})
+        self.assertEqual(self.store.get_runtime_state(key)["offset"], 0)
+
+    def test_market_forecast_update_is_guarded_by_expected_snapshot(self):
+        created = self.store.create_market_forecast({
+            "kind": "market_forecast",
+            "symbol": "BTCUSDT",
+            "interval": "1h",
+            "evaluation_status": "pending",
+            "decision_status": "sem_entrada",
+            "evaluation": {"1h": {"status": "pending"}},
+        })
+        listed = self.store.list_market_forecasts(limit=1)[0]
+        updated_data = {
+            key: value for key, value in listed.items()
+            if key not in {"id", "created_at", "updated_at"}
+        }
+        updated_data["evaluation_status"] = "completed"
+        updated = self.store.update_market_forecast(
+            created["id"], updated_data, expected_data=listed
+        )
+        self.assertIsNotNone(updated)
+        stale_update = self.store.update_market_forecast(
+            created["id"], updated_data, expected_data=listed
+        )
+        self.assertIsNone(stale_update)
+
     def test_market_forecast_rejects_invalid_kind_and_non_finite_json(self):
         with self.assertRaises(ValueError):
             self.store.create_market_forecast({"kind": "paper_trade"})

@@ -36,12 +36,16 @@ Um candle ausente nunca é transformado em acerto ou erro. O resultado permanece
 ## Operação e limites
 
 - O painel atualiza a avaliação ao atualizar o histórico, desde que o CEO esteja autenticado.
-- Cada chamada processa até três previsões maduras, priorizando as mais antigas dentro de uma janela de até 500 registros.
-- Não há cron job nem serviço adicional; previsões restantes serão processadas em atualizações futuras do histórico.
+- Cada chamada processa no máximo três previsões maduras e examina uma janela limitada a 500 registros em ordem cronológica.
+- O cursor de varredura é persistido no banco, na tabela `runtime_state`, e continua válido após recarga do navegador ou reinicialização do serviço.
+- Quando há mais previsões maduras do que o limite por chamada, o cursor retoma após o último registro processado; quando a janela é consumida, avança para a próxima página. Ao chegar ao fim do histórico, retorna ao início para reexaminar registros que amadureceram posteriormente.
+- A atualização usa comparação com o snapshot lido para evitar sobrescrita duplicada de uma previsão que já tenha sido alterada por outra chamada concorrente.
+- O campo `pending` retornado pelo endpoint representa apenas registros pendentes na janela consultada; `pending_scope=current_scan_window` deixa esse escopo explícito. Não deve ser apresentado como contagem global.
+- Não há cron job nem serviço adicional; previsões restantes são processadas em atualizações autenticadas futuras do histórico.
 - Binance Spot é avaliada com candles públicos da própria Binance Spot.
 - MetaTrader 5 é avaliado somente com snapshots históricos recebidos pela ponte local read-only.
 - CSV manual é avaliado somente com snapshots históricos da origem selecionada.
-- Se a origem histórica não estiver disponível, o horizonte fica indisponível; não se usa outra plataforma como proxy.
+- Se a origem histórica não estiver disponível, o registro continua pendente com erro explícito e pode ser tentado novamente em uma volta posterior; não se usa outra plataforma como proxy.
 - Não são consultadas contas, chaves privadas ou ordens.
 - O registro original da decisão é preservado; somente os metadados de avaliação são atualizados e auditados.
 

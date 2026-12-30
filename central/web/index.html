@@ -761,7 +761,7 @@ function renderForecastHistoryList(){
 }
 async function refreshForecasts(){
  try{
-  const evaluationRun=await api('/api/market/forecasts/evaluate?limit=3',{method:'POST'}).catch(e=>({errors:[{detail:e.message}]}));
+  await api('/api/market/forecasts/evaluate?limit=3',{method:'POST'}).catch(e=>({errors:[{detail:e.message}]}));
   const data=await api('/api/market/forecasts?limit=50&offset=0');
   forecastHistoryItems=data.items||[];
   forecastHistoryOffset=forecastHistoryItems.length;

@@ -22,9 +22,15 @@
 - A contagem total não deve ser confundida com a janela usada nas métricas.
 - A janela estatística está limitada aos 1.000 registros mais recentes para manter custo e latência previsíveis.
 
-## Avaliação automática — limite separado
+## Avaliação automática — cursor persistente e limite separado
 
-A paginação do histórico não altera o processamento automático de horizontes. O endpoint de avaliação continua processando no máximo três previsões por chamada e consulta uma janela limitada de registros recentes. A ampliação desse backlog exige cursor persistente, retomada segura, idempotência e controle de carga. Não aumentar o lote indiscriminadamente.
+A paginação visual do histórico não altera o processamento de horizontes. O endpoint de avaliação processa no máximo três previsões maduras por chamada e examina uma janela de até 500 registros em ordem cronológica.
+
+A posição da varredura fica persistida no banco (tabela runtime_state, chave market_forecast_evaluation_v1), e não em uma variável do navegador. Assim, a retomada sobrevive a recargas do navegador e reinicializações do serviço. Quando há mais previsões maduras do que o limite de processamento, a próxima chamada retoma após o último registro processado; quando a janela foi completamente verificada, avança para a próxima janela e reinicia ao alcançar o fim do histórico.
+
+A gravação usa comparação com o estado original lido para impedir que uma chamada concorrente sobrescreva uma avaliação que já foi modificada por outra. A contagem pending refere-se apenas à janela atual e vem acompanhada de pending_scope=current_scan_window; não é a contagem global do backlog.
+
+O lote de até três previsões continua limitado deliberadamente. Não aumentar o lote indiscriminadamente nem presumir que a existência de cursor equivale a um agendador: a avaliação continua sendo acionada durante a atualização autenticada do histórico.
 
 ## Integridade e limitações
 
