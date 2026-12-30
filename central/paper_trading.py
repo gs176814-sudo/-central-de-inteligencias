@@ -94,7 +94,7 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
         "entry_reference_price": entry_reference, "entry_price": entry,
         "quantity": quantity, "fee_bps": fee_bps, "slippage_bps": slippage_bps,
         "spread_bps": spread_bps,
-        "spread_model": "Preço de referência tratado como mid/indicativo; spread total bid-ask dividido em meia-spread na entrada e na saída, mantendo a premissa da entrada no encerramento.",
+        "spread_model": "Preço de referência tratado como mid/indicativo; spread total bid-ask dividido em meia-spread na entrada e na saída. No encerramento automático, o snapshot público só substitui o spread de entrada se o recebimento local ocorrer entre 5s antes e 30s depois do fechamento do candle gatilho; fora dessa janela, o fallback de entrada é registrado.",
         "entry_notional": round(notional, 8),
         "entry_fee": round(notional * fee_bps / 10000, 8),
         "source": source or None, "observed_at": observed_at,
@@ -189,6 +189,61 @@ def evaluate_stop_target(
     return {"status": "no_trigger", "checked_candles": len(eligible)}
 
 
+
+def resolve_automatic_exit_spread(
+    order_book: dict[str, Any] | None, trigger_observed_at: str,
+) -> dict[str, Any]:
+    """Use a near-trigger public book snapshot, otherwise preserve entry-spread fallback.
+
+    Binance depth snapshots do not carry an exchange event timestamp here;
+    observed_at is local receipt time. This is not historical bid/ask data.
+    """
+    if not isinstance(order_book, dict):
+        return {
+            "exit_spread_bps": None,
+            "exit_spread_source": "entry_spread_fallback_order_book_unavailable",
+            "exit_spread_observed_at": None,
+            "exit_spread_observed_at_source": None,
+            "exit_spread_lag_seconds": None,
+        }
+    try:
+        observed_at = _timestamp(order_book.get("observed_at"), "Horário do livro de ofertas")
+        trigger_at = _timestamp(trigger_observed_at, "Horário do candle gatilho")
+        observed_dt = datetime.fromisoformat(observed_at)
+        trigger_dt = datetime.fromisoformat(trigger_at)
+        lag_seconds = (observed_dt - trigger_dt).total_seconds()
+        spread_bps = float(order_book["spread_bps"])
+        if not isfinite(spread_bps) or not 0 <= spread_bps <= 1000:
+            raise ValueError("Spread do livro fora dos limites.")
+        observed_source = str(order_book.get("observed_at_source") or "unknown").strip() or "unknown"
+        if len(observed_source) > 80:
+            raise ValueError("Origem do horário do livro excede o limite.")
+        if not isfinite(lag_seconds) or lag_seconds < -5 or lag_seconds > 30:
+            return {
+                "exit_spread_bps": None,
+                "exit_spread_source": "entry_spread_fallback_snapshot_outside_trigger_window",
+                "exit_spread_observed_at": observed_at,
+                "exit_spread_observed_at_source": observed_source,
+                "exit_spread_lag_seconds": round(lag_seconds, 3),
+            }
+        return {
+            "exit_spread_bps": spread_bps,
+            "exit_spread_source": "Binance Spot public order book at automatic monitor; local receipt within -5/+30s of trigger candle close",
+            "exit_spread_observed_at": observed_at,
+            "exit_spread_observed_at_source": observed_source,
+            "exit_spread_lag_seconds": round(lag_seconds, 3),
+        }
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return {
+            "exit_spread_bps": None,
+            "exit_spread_source": "entry_spread_fallback_invalid_order_book_snapshot",
+            "exit_spread_observed_at": None,
+            "exit_spread_observed_at_source": None,
+            "exit_spread_lag_seconds": None,
+        }
+
+
+
 def close_paper_trade(
     trade: dict[str, Any], exit_price: float,
     exit_source: str | None = None, exit_observed_at: str | None = None,
@@ -196,13 +251,26 @@ def close_paper_trade(
     exit_spread_bps: float | None = None,
     exit_spread_source: str | None = None,
     exit_spread_observed_at: str | None = None,
+    exit_spread_observed_at_source: str | None = None,
+    exit_spread_lag_seconds: float | None = None,
 ) -> dict[str, Any]:
     if trade.get("kind") != "paper_trade" or trade.get("status") != "open":
         raise ValueError("Operação simulada inexistente ou já encerrada.")
     reference = _positive_number(exit_price, "Preço de encerramento")
-    if isinstance(exit_spread_bps, bool):
-        raise ValueError("Spread de saída inválido.")
+    if isinstance(exit_spread_bps, bool) or isinstance(exit_spread_lag_seconds, bool):
+        raise ValueError("Spread ou defasagem de saída inválidos.")
     try:
+        exit_spread_lag = float(exit_spread_lag_seconds) if exit_spread_lag_seconds is not None else None
+        if exit_spread_lag is not None and (
+            not isfinite(exit_spread_lag) or not -5 <= exit_spread_lag <= 31 * 24 * 60 * 60
+        ):
+            raise ValueError("Defasagem do snapshot fora dos limites.")
+        exit_spread_time_source = (
+            str(exit_spread_observed_at_source).strip()
+            if exit_spread_observed_at_source is not None else None
+        )
+        if exit_spread_time_source is not None and len(exit_spread_time_source) > 80:
+            raise ValueError("Origem do horário do snapshot excede o limite.")
         entry = _positive_number(trade["entry_price"], "Preço efetivo de entrada")
         quantity = _positive_number(trade["quantity"], "Quantidade")
         fee_bps = float(trade["fee_bps"])
@@ -236,6 +304,8 @@ def close_paper_trade(
             _timestamp(exit_spread_observed_at, "Horário da cotação de spread")
             if exit_spread_observed_at else None
         ),
+        "exit_spread_observed_at_source": exit_spread_time_source,
+        "exit_spread_lag_seconds": round(exit_spread_lag, 3) if exit_spread_lag is not None else None,
         "gross_pnl": round(gross, 8), "exit_fee": round(exit_fee, 8),
         "exit_reason": exit_reason, "trigger_candle": trigger_candle,
         "net_pnl": round(net, 8),
