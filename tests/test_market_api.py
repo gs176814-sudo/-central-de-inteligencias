@@ -579,7 +579,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(platforms["iq_option"]["status"], "manual_csv_only")
         self.assertEqual(platforms["quotex"]["status"], "manual_csv_only")
         self.assertTrue(all(item["execution_enabled"] is False for item in platforms.values()))
-        spot.assert_called_once_with("BTCUSDT", "1h", 20)
+        spot.assert_called_once_with("BTCUSDT", "1h", 60)
         futures.assert_called_once_with("BTCUSDT")
         options.assert_called_once_with("BTCUSDT", 1)
 
