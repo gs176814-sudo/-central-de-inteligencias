@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html import unescape
@@ -11,6 +12,7 @@ from urllib.request import Request, urlopen
 FEEDS = {
     "Federal Reserve": "https://www.federalreserve.gov/feeds/press_all.xml",
     "Banco Central Europeu": "https://www.ecb.europa.eu/rss/press.html",
+    "Banco Central do Brasil — Atas do Copom": "https://www.bcb.gov.br/api/feed/sitebcb/atascopom",
 }
 MAX_BYTES = 2_000_000
 
@@ -83,9 +85,9 @@ def _fetch_one(source: str, url: str) -> dict:
         entries = parse_feed(payload, source, url)
         if not entries:
             raise NewsFeedError("Feed acessível, mas sem notícias válidas.")
-        return {"source": source, "status": "available", "items": entries}
+        return {"source": source, "status": "available", "items": entries, "fetched_at": datetime.now(timezone.utc).isoformat()}
     except (HTTPError, URLError, TimeoutError, OSError, NewsFeedError) as exc:
-        return {"source": source, "status": "unavailable", "items": [], "error": str(exc)}
+        return {"source": source, "status": "unavailable", "items": [], "error": str(exc), "fetched_at": datetime.now(timezone.utc).isoformat()}
 
 
 def fetch_global_central_bank_news() -> dict:
@@ -96,12 +98,13 @@ def fetch_global_central_bank_news() -> dict:
             sources.append(future.result())
     items = [item for source in sources for item in source["items"]]
     return {
+        "observed_at": datetime.now(timezone.utc).isoformat(),
         "source_type": "RSS/Atom de comunicados oficiais",
         "sources": sources,
         "items": items,
         "available_sources": sum(x["status"] == "available" for x in sources),
         "limitations": [
-            "São comunicados institucionais primários; não representam cobertura jornalística ampla.",
+            "São publicações institucionais primárias do BCB, Fed e BCE; não representam cobertura jornalística ampla nem incluem imprensa comercial.",
             "A publicação de uma notícia não prova impacto causal nem direção de preço.",
             "Datas e conteúdos são fornecidos pelas instituições e podem ter formatos diferentes.",
             "Nenhuma classificação automática de sentimento ou sinal de negociação é inferida.",

@@ -41,7 +41,7 @@ class IntegratedWorkflowTests(unittest.TestCase):
             "limitations": ["Dados diários, não intradiários."],
         }
         role = build_integrated_report(snapshot)["roles"][1]
-        self.assertEqual(role["status"], "parcial")
+        self.assertEqual(role["status"], "concluído")
         self.assertIn("15.0", role["finding"] + " ".join(role["evidence"]))
         self.assertIn("5.2", " ".join(role["evidence"]))
 
@@ -55,6 +55,15 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertEqual(role["status"], "parcial")
         self.assertIn("2 item(ns)", " ".join(role["evidence"]))
 
+    def test_reports_calendar_context_even_without_upcoming_events(self):
+        snapshot = dict(self.snapshot)
+        snapshot["economic_calendar"] = {
+            "events": [],
+            "sources": [{"name": "Copom", "status": "available"}, {"name": "FOMC", "status": "available"}],
+        }
+        role = build_integrated_report(snapshot)["roles"][1]
+        self.assertEqual(role["status"], "concluído")
+        self.assertIn("Calendário macro: 0 evento(s)", " ".join(role["evidence"]))
     def test_reports_order_book_spread_and_depth_when_available(self):
         snapshot = dict(self.snapshot)
         snapshot["liquidity"] = {

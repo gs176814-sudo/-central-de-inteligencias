@@ -18,11 +18,12 @@ class MacroDataError(RuntimeError):
 SERIES = {
     "selic_meta": {"code": 432, "name": "Meta Selic definida pelo Copom", "unit": "% ao ano", "frequency": "diária"},
     "usd_brl": {"code": 1, "name": "Dólar americano — taxa de venda", "unit": "BRL por USD", "frequency": "diária"},
+    "ibc_br": {"code": 24363, "name": "Índice de Atividade Econômica do Banco Central (IBC-Br)", "unit": "índice", "frequency": "mensal"},
 }
 
 
 def fetch_sgs_series(code: int, limit: int = 5) -> list[dict]:
-    if code not in {432, 1} or limit < 2 or limit > 20:
+    if code not in {432, 1, 24363} or limit < 2 or limit > 20:
         raise ValueError("Série ou quantidade inválida.")
     url = f"{BASE_URL}.{code}/dados/ultimos/{limit}?formato=json"
     request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
@@ -74,8 +75,15 @@ def fetch_brazil_macro_snapshot() -> dict:
             values = fetch_sgs_series(metadata["code"])
             latest = values[-1]
             previous = values[-2] if len(values) > 1 else None
+            latest_date = datetime.strptime(latest["date"], "%d/%m/%Y").date()
+            today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+            data_age_days = (today - latest_date).days
+            freshness_limit_days = 7 if metadata["frequency"] == "diária" else 90
             indicators[key] = {
                 **metadata,
+                "data_age_days": data_age_days,
+                "freshness_limit_days": freshness_limit_days,
+                "freshness": "fresh" if data_age_days <= freshness_limit_days else "stale",
                 "latest": latest,
                 "previous": previous,
                 "change": round(latest["value"] - previous["value"], 6) if previous else None,
@@ -93,9 +101,9 @@ def fetch_brazil_macro_snapshot() -> dict:
         "indicators": indicators,
         "errors": errors,
         "limitations": [
-            "Indicadores oficiais com periodicidade diária; não representam cotação intradiária.",
+            "As séries têm periodicidade diária ou mensal conforme o indicador; não representam cotações intradiárias.",
             "A meta Selic é decisão de política monetária, não previsão de direção de ativos.",
             "A cotação do dólar é referência oficial diária e pode diferir do preço negociado agora.",
-            "Contexto inicial restrito ao Brasil; ainda não inclui Fed, BCE, China ou calendário global.",
+            "Séries quantitativas cobrem o Brasil (Selic, câmbio e IBC-Br); Fed/BCE são acompanhados por comunicados e calendário, não por séries quantitativas nesta versão.",
         ],
     }

@@ -47,19 +47,32 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; próximo da referência"
 
     macro_evidence = []
-    for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda")):
+    for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda"), ("ibc_br", "IBC-Br")):
         item = macro_indicators.get(key) or {}
         if item.get("status") == "available":
             latest = item.get("latest") or {}
             macro_evidence.append(
-                f"{label}: {latest.get('value')} {item.get('unit', '')} (referência {latest.get('date')})."
+                f"{label}: {latest.get('value')} {item.get('unit', '')} (referência {latest.get('date')}; frescor {item.get('freshness', 'não informado')}, idade {item.get('data_age_days', 'não informada')} dia(s))."
             )
         else:
             macro_evidence.append(f"{label}: indisponível nesta consulta.")
     macro_available = sum(item.get("status") == "available" for item in macro_indicators.values())
     news_items = official_news.get("items") or []
     news_sources = official_news.get("available_sources", 0)
-    macro_context_available = bool(macro_available or news_sources)
+    calendar = snapshot.get("economic_calendar") or {}
+    calendar_events = calendar.get("events") or [] if isinstance(calendar, dict) else []
+    calendar_sources = calendar.get("sources") or [] if isinstance(calendar, dict) else []
+    calendar_available = any(x.get("status") == "available" for x in calendar_sources if isinstance(x, dict))
+    macro_task_complete = bool(macro_available or calendar_available)
+    macro_context_available = bool(macro_task_complete or news_sources)
+    news_evidence = [
+        f"{item.get('source', 'Fonte institucional')}: {item.get('title', 'Título indisponível')} (publicado: {item.get('published_at') or 'data não informada'})."
+        for item in news_items[:3] if isinstance(item, dict)
+    ]
+    calendar_evidence = [
+        f"{item.get('source', 'Fonte')}: {item.get('title', 'Evento')} — {item.get('starts_at', 'horário indisponível')} ({item.get('source_timezone', 'fuso não informado')})."
+        for item in calendar_events[:3] if isinstance(item, dict)
+    ]
 
     roles = [
         {
@@ -70,19 +83,24 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Macro e Notícias",
-            "status": "parcial" if macro_context_available else "dados insuficientes",
+            "status": "concluído" if macro_task_complete else "parcial" if news_sources else "dados insuficientes",
             "finding": (
                 ("Séries oficiais do Banco Central disponíveis. " if macro_available else "Séries do Banco Central indisponíveis. ")
-                + ("Comunicados primários do Fed e BCE consultados; cobertura institucional, não notícias globais completas."
-                   if news_sources else "Feeds oficiais do Fed e BCE indisponíveis nesta consulta.")
+                + ("Publicações primárias do BCB, Fed e BCE consultadas; cobertura institucional delimitada, não imprensa global."
+                   if news_sources else "Feeds oficiais do BCB, Fed e BCE indisponíveis nesta consulta.")
+                + (" Calendário oficial Copom/FOMC/BLS consultado." if calendar_available else " Calendário macro indisponível nesta consulta.")
                 if macro_context_available else
                 "Fontes macroeconômicas e feeds oficiais não retornaram dados válidos. Nenhuma conclusão macro deve ser presumida."
             ),
             "evidence": [
                 *macro_evidence,
-                f"Comunicados oficiais recentes: {len(news_items)} item(ns) de {news_sources} fonte(s) disponíveis (Fed/BCE).",
-                "Fontes: Banco Central do Brasil — SGS; Federal Reserve e Banco Central Europeu — RSS oficial.",
+                *news_evidence,
+                *calendar_evidence,
+                f"Publicações institucionais recentes: {len(news_items)} item(ns) de {news_sources} feed(s) disponíveis (BCB/Fed/BCE).",
+                f"Calendário macro: {len(calendar_events)} evento(s) no horizonte; {sum(x.get('status') == 'available' for x in calendar_sources if isinstance(x, dict))} fonte(s) de calendário disponíveis.",
+                "Fontes: BCB SGS/Atas do Copom; Federal Reserve; BCE; calendário oficial BLS.",
                 *(macro.get("limitations", []) if macro else ["Contexto macro não consultado."]),
+                *(calendar.get("limitations", []) if isinstance(calendar, dict) else []),
             ],
         },
         {
@@ -135,7 +153,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "status": "concluído",
             "finding": "A hipótese direcional pode falhar em lateralização, rompimento falso ou mudança abrupta de contexto. RSI e médias são derivados do preço e podem atrasar.",
             "evidence": [
-                "A leitura não inclui fluxo de ordens nem confirmação por notícias.",
+                "A leitura não inclui fluxo de ordens nem cobertura de imprensa mundial; publicações institucionais selecionadas não confirmam impacto causal por si só.",
                 "Máxima/mínima de 20 candles não garantem suporte/resistência futuros.",
             ],
         },
@@ -144,7 +162,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "status": "concluído",
             "finding": f"Resultado descritivo: viés {snapshot.get('bias', 'indisponível')}; confiança probabilística não calculada. A evidência disponível é incompleta para decisão operacional.",
             "evidence": [
-                "Próxima validação necessária: contexto macro/notícias, histórico de desempenho e persistência temporal da profundidade do livro.",
+                "Próxima validação necessária: maturidade da amostra de previsões e persistência temporal da profundidade do livro; o contexto macro/notícias é consultado no escopo documentado.",
                 "Este relatório não é recomendação de investimento.",
             ],
         },
@@ -164,7 +182,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "stance": "sem_sinal_operacional",
             "probability": None,
             "confidence": "não calculada",
-            "reason": "A revisão é descritiva e faltam dados macro e parâmetros individuais de risco; o livro de ofertas é apenas uma fotografia momentânea.",
+            "reason": "A revisão é descritiva; o contexto macro/notícias tem cobertura delimitada e pode conter fontes indisponíveis, e faltam parâmetros individuais de risco. O livro de ofertas é apenas uma fotografia momentânea.",
             "order_execution": "disabled",
         },
         "disclaimer": "Ciclo determinístico de sete papéis; não são sete modelos de IA autônomos. Dados públicos Spot, somente leitura. Nenhuma ordem é criada ou enviada.",

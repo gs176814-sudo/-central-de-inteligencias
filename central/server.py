@@ -41,7 +41,7 @@ from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient, _snapshot_freshness_reason
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
-from central.economic_calendar import fetch_economic_calendar
+from central.economic_calendar import CalendarDataError, fetch_economic_calendar
 
 RESOURCES = frozenset({"agents", "tasks", "projects", "approvals", "memory"})
 MAX_BODY_BYTES = 256_000
@@ -2021,6 +2021,10 @@ def _build_market_agent_review(
             snapshot["macro"] = None
         snapshot["official_news"] = fetch_global_central_bank_news()
         try:
+            snapshot["economic_calendar"] = fetch_economic_calendar(days=45)
+        except (CalendarDataError, ValueError) as exc:
+            snapshot["economic_calendar"] = {"status": "unavailable", "events": [], "sources": [], "error": str(exc)[:200]}
+        try:
             if data_source == "Binance Spot":
                 snapshot["futures_context"] = fetch_futures_context(symbol)
             else:
@@ -3000,6 +3004,10 @@ def integrated_market_report(
         except MacroDataError:
             snapshot["macro"] = None
         snapshot["official_news"] = fetch_global_central_bank_news()
+        try:
+            snapshot["economic_calendar"] = fetch_economic_calendar(days=45)
+        except (CalendarDataError, ValueError) as exc:
+            snapshot["economic_calendar"] = {"status": "unavailable", "events": [], "sources": [], "error": str(exc)[:200]}
         return build_integrated_report(snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
