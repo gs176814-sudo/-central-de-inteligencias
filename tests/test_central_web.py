@@ -55,6 +55,8 @@ class WebMvpTests(unittest.TestCase):
 
     def test_paper_risk_and_manual_trade_include_quoted_spread(self):
         self.assertIn('id="paperSpread"', self.html)
+        self.assertIn("Informe 0 se desconhecido", self.html)
+        self.assertIn("Informe o spread total em bps", self.html)
         self.assertIn("spread_bps:n('paperSpread')", self.html)
         self.assertIn("spread_bps:Number($('#paperSpread').value)", self.html)
         self.assertIn("d.quoted_spread_bps", self.html)
