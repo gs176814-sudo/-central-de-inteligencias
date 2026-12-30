@@ -152,7 +152,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "status": "concluído",
             "finding": "A hipótese direcional pode falhar em lateralização, rompimento falso ou mudança abrupta de contexto. RSI e médias são derivados do preço e podem atrasar.",
             "evidence": [
-                "A leitura não inclui fluxo de ordens nem confirmação por notícias.",
+                "A leitura não inclui fluxo de ordens nem cobertura de imprensa mundial; publicações institucionais selecionadas não confirmam impacto causal por si só.",
                 "Máxima/mínima de 20 candles não garantem suporte/resistência futuros.",
             ],
         },
@@ -161,7 +161,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "status": "concluído",
             "finding": f"Resultado descritivo: viés {snapshot.get('bias', 'indisponível')}; confiança probabilística não calculada. A evidência disponível é incompleta para decisão operacional.",
             "evidence": [
-                "Próxima validação necessária: contexto macro/notícias, histórico de desempenho e persistência temporal da profundidade do livro.",
+                "Próxima validação necessária: maturidade da amostra de previsões e persistência temporal da profundidade do livro; o contexto macro/notícias é consultado no escopo documentado.",
                 "Este relatório não é recomendação de investimento.",
             ],
         },
@@ -181,7 +181,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "stance": "sem_sinal_operacional",
             "probability": None,
             "confidence": "não calculada",
-            "reason": "A revisão é descritiva e faltam dados macro e parâmetros individuais de risco; o livro de ofertas é apenas uma fotografia momentânea.",
+            "reason": "A revisão é descritiva; o contexto macro/notícias tem cobertura delimitada e pode conter fontes indisponíveis, e faltam parâmetros individuais de risco. O livro de ofertas é apenas uma fotografia momentânea.",
             "order_execution": "disabled",
         },
         "disclaimer": "Ciclo determinístico de sete papéis; não são sete modelos de IA autônomos. Dados públicos Spot, somente leitura. Nenhuma ordem é criada ou enviada.",
