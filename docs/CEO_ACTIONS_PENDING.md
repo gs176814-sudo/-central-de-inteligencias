@@ -43,9 +43,9 @@
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
 - [x] Corrigir o aviso de configuração da conta privada Binance: UI/backend orientam confirmar elegibilidade com suporte oficial antes de qualquer credencial e não contornar HTTP 451. Correção publicada no Render no commit `323991f`.
 - [x] Reconciliar README, matriz de integrações e demais documentos com o código atual sobre Binance HTTP 451 e seleção explícita de fonte. Revisão documental contínua permanece necessária.
-- [x] **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` aprovado (`unit-tests`). Remove truncamento de 200 observações; mantém limite de 500 candles e inclui teste de reconstrução independente do drawdown. Deploy Render pendente.
+- [x] **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` aprovado (`unit-tests`). Remove truncamento de 200 observações; mantém limite de 500 candles e inclui teste de reconstrução independente do drawdown. Publicada no Render no deploy `dep-dcq5vcd9el5s73fv1hd0`, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
 - [ ] Continuar auditoria de requisitos históricos de UX, navegação, tema, agentes, corretoras, memória, tarefas, aprovações e relatórios.
-- [ ] Publicar o main atualizado com PR #135 no Render (AutoDeploy desligado) e confirmar `/` + `/health` HTTP 200.
+- [x] Publicar o main atualizado com PR #135 no Render; deploy `dep-dcq5vcd9el5s73fv1hd0` live, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200. AutoDeploy permanece desligado.
 
 ## Validação manual do CEO — adiada a pedido do CEO
 
