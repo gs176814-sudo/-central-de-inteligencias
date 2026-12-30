@@ -3,6 +3,14 @@
 > A fonte oficial permanece privada. Atualizações futuras do mapa devem ser refletidas neste espelho.
 
 ---
+> **Atualização de continuidade — 30/12/2026, após PR #172:**
+> - **PR #170:** histórico de previsões paginado; interface carrega 50 por vez, API aceita até 500 por página e o resumo estatístico usa janela limitada aos 1.000 registros recentes. Merge `3abd5e667c6f8eccd758bda36c5a5c41069db652`; deploy Render registrado como live (`dep-dcqduf7lot8c7381mva0`).
+> - **PR #171:** contrato de paginação, janela estatística e separação da avaliação histórica documentados. Merge `abcc278d46e97bb38c18cef4c48cc6e1f20f3a30`.
+> - **PR #172:** cache de dependências Python adicionado ao CI. CI aprovado; merge `8ba8705cd83a28ab4811494302f22ac4b8e92807`. Alteração apenas de CI, sem necessidade de deploy de runtime.
+> - **Espelho público de consulta:** `docs/MAPA_MENTAL_DA_CENTRAL.md` no repositório público `gs176814-sudo/-central-de-inteligencias`; commit de publicação `0e4d543b03cb99f009341f3ff303a7fdff10709d`. A fonte canônica continua neste repositório privado.
+> - **Regra de sincronização:** após cada mudança relevante neste mapa, atualizar também o espelho público e verificar o link publicado.
+
+---
 > **Estado de continuidade — 30/12/2026, atualização após PR #160:** PR #145 integrada e publicada; PR #149 integrada e publicada (`0dbb4116e7e2e256d772214047c5462cb42b1ad2`, CI `52726189588` aprovado); PR #150 integrada (`5d253156a2d56584f66952fbb0aea59dee90bf54`); PR #151 integrada (`69fa10df41e5da65a15809449328b00872a880d6`); PR #152 integrada (`0fa492d48702339d43a8d27cb888f7f8dde1f044`); PR #153 integrada e publicada (`61f6dcf37437e36ee21cb5a0c30afb6748ec4796`).
 >
 > **PR #154 — Visão Geral:** integrada por squash em `c27c7d1b94962dae2a06b34bca2848636a037f6c`. A Visão Geral passou a ser centro de comando orientado ao mercado, com quatro atalhos funcionais para Mercado, Plataformas, Equipe de IA e Operações. Métricas internas foram mantidas separadas de métricas de mercado. Handler `data-page` preserva todos os seletores e sincroniza navegação ativa.
