@@ -330,7 +330,7 @@ class PaperTradeCloseInput(BaseModel):
 class BacktestInput(BaseModel):
     symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
     interval: str = "1h"
-    limit: int = Field(default=500, ge=60, le=500)
+    limit: int = Field(default=500, ge=60, le=999)
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
@@ -340,7 +340,7 @@ class BacktestInput(BaseModel):
 class BacktestWalkForwardInput(BaseModel):
     symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
     interval: str = "1h"
-    limit: int = Field(default=500, ge=300, le=500)
+    limit: int = Field(default=500, ge=300, le=999)
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
