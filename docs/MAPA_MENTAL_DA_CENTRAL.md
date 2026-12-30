@@ -1019,3 +1019,12 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - `docs/EXECUTION_SAFETY.md` está na main. Alteração exclusivamente documental; sem runtime, testes Python ou deploy.
 - Issue #34 atualizada com a integração. Nenhuma execução real habilitada; simulador futuro permanece sem conexão de corretora até autorização específica.
 - PR #193 continua aberta, HEAD `51002e93e544fcc342e0a24de622afa071e9b443`, sem check/status CI. A correção de relatório para livro parcial e seu teste ainda aguardam execução automatizada; não integrar/publicar antes da validação.
+
+
+## Auditoria adicional da PR #193 — 30/12/2026
+
+- A revisão estática do relatório integrado encontrou outra lacuna: o papel técnico aceitava apenas `status=validated`, sem exigir amostra mínima, OHLC, ordem cronológica e timestamps; a liquidez podia ser classificada como completa com valores não numéricos ou incoerentes.
+- Correção aplicada na branch `ci/market-evidence-dashboard-validation`: `central/analysis_workflow.py` agora aplica critérios de evidência técnica alinhados ao gate do radar e valida valores numéricos finitos, spread, bid/ask, profundidade e imbalance antes de marcar o livro como completo.
+- Regressão adicionada em `tests/test_analysis_workflow.py`: `test_invalid_technical_or_liquidity_evidence_is_not_marked_complete`. A regressão anterior para livro parcial também permanece.
+- Commits: `ed0f83659ac68300a56f922bdc426b1aec7c5eff` (código) e `7bdeab43cacccc62f262f80d85db5731d8558bf9` (testes). HEAD atual da PR #193: `7bdeab43cacccc62f262f80d85db5731d8558bf9`.
+- **Validação:** não há workflow/check CI associado aos commits enviados via API; os dois novos testes ainda não foram executados. PR #193 permanece aberta e não deve ser integrada nem publicada até validação automatizada. Não repetir a suíte aprovada da PR #190.
