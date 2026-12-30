@@ -17,6 +17,7 @@ def _sma(values: list[float], period: int, end: int) -> float:
 def run_sma_backtest(
     candles: list[list], initial_capital: float = 1000.0,
     fee_bps: float = 10.0, slippage_bps: float = 5.0, spread_bps: float = 0.0,
+    fast_period: int = 20, slow_period: int = 50, evaluation_start_index: int = 50,
 ) -> dict[str, Any]:
     if not isinstance(candles, list) or len(candles) < 60 or len(candles) > 500:
         raise ValueError("Backtest exige entre 60 e 500 candles.")
@@ -28,6 +29,13 @@ def run_sma_backtest(
         raise ValueError("Slippage deve ficar entre 0 e 100 pontos-base.")
     if not isfinite(spread_bps) or not 0 <= spread_bps <= 1000:
         raise ValueError("Spread total deve ficar entre 0 e 1000 pontos-base.")
+    if (not isinstance(fast_period, int) or isinstance(fast_period, bool)
+            or not isinstance(slow_period, int) or isinstance(slow_period, bool)
+            or not 2 <= fast_period < slow_period <= 100):
+        raise ValueError("Parâmetros SMA inválidos: fast deve ser menor que slow, entre 2 e 100.")
+    if (not isinstance(evaluation_start_index, int) or isinstance(evaluation_start_index, bool)
+            or evaluation_start_index < 0):
+        raise ValueError("Índice inicial da avaliação inválido.")
 
     try:
         opens = [float(row[1]) for row in candles]
@@ -48,6 +56,9 @@ def run_sma_backtest(
     if any(times[i] >= times[i + 1] for i in range(len(times) - 1)):
         raise ValueError("Candles devem estar em ordem cronológica estrita.")
 
+    start_index = max(slow_period, evaluation_start_index)
+    if start_index >= len(candles) - 1:
+        raise ValueError("A janela de avaliação não contém candles suficientes após o aquecimento SMA.")
     half_spread_bps = spread_bps / 2
     cost_rate = (fee_bps + slippage_bps + half_spread_bps) / 10000.0
     cash = float(initial_capital)
@@ -60,9 +71,9 @@ def run_sma_backtest(
     max_drawdown = 0.0
 
     # A signal at close[i] is executed only at open[i+1].
-    for i in range(50, len(candles) - 1):
-        fast = _sma(closes, 20, i)
-        slow = _sma(closes, 50, i)
+    for i in range(start_index, len(candles) - 1):
+        fast = _sma(closes, fast_period, i)
+        slow = _sma(closes, slow_period, i)
         bullish = closes[i] > fast > slow
         if quantity == 0 and bullish:
             execution = opens[i + 1] * (1 + cost_rate)
@@ -121,12 +132,15 @@ def run_sma_backtest(
     gross_loss = abs(sum(min(t["net_pnl"], 0) for t in trades))
     # Compare both approaches over the same available simulation window.
     # The first strategy decision is made at close[50] and can execute at open[51].
-    benchmark_start_index = 51
+    benchmark_start_index = start_index + 1
     buy_hold_entry = opens[benchmark_start_index] * (1 + cost_rate)
     buy_hold_exit = closes[-1] * (1 - cost_rate)
     buy_hold_equity = initial_capital / buy_hold_entry * buy_hold_exit
     return {
-        "strategy": "SMA20/SMA50 regime long-only",
+        "strategy": f"SMA{fast_period}/SMA{slow_period} regime long-only",
+        "fast_period": fast_period,
+        "slow_period": slow_period,
+        "evaluation_start_index": start_index,
         "execution_model": "Sinal no fechamento; execução na abertura do candle seguinte; encerramento final no último fechamento.",
         "symbol": None,
         "candles": len(candles),
@@ -152,5 +166,102 @@ def run_sma_backtest(
             "Não inclui profundidade, impacto de mercado ou latência.",
             "A amostra pode sofrer viés de seleção e não garante desempenho futuro.",
             "Não foi feita otimização nem validação fora da amostra; não usar como sinal operacional.",
+        ],
+    }
+
+
+
+def run_walk_forward_backtest(
+    candles: list[list], initial_capital: float = 1000.0,
+    fee_bps: float = 10.0, slippage_bps: float = 5.0, spread_bps: float = 0.0,
+    train_window: int = 200, test_window: int = 100,
+) -> dict[str, Any]:
+    """Expanding-window parameter selection with strictly later OOS test windows."""
+    if not isinstance(candles, list) or len(candles) > 500:
+        raise ValueError("Walk-forward aceita no máximo 500 candles.")
+    if (not isinstance(train_window, int) or not isinstance(test_window, int)
+            or train_window < 200 or test_window < 50):
+        raise ValueError("Janela de treino mínima 200 e teste mínima 50 candles.")
+    if len(candles) < train_window + test_window:
+        raise ValueError("Walk-forward exige pelo menos uma janela completa de treino e teste.")
+
+    fast_candidates = (10, 20, 30)
+    slow_candidates = (40, 50, 60)
+    folds: list[dict[str, Any]] = []
+    compounded_equity = float(initial_capital)
+    train_end = train_window
+
+    while train_end + test_window <= len(candles):
+        training = candles[:train_end]
+        candidates: list[dict[str, Any]] = []
+        for fast in fast_candidates:
+            for slow in slow_candidates:
+                if fast >= slow:
+                    continue
+                result = run_sma_backtest(
+                    training, initial_capital=initial_capital,
+                    fee_bps=fee_bps, slippage_bps=slippage_bps,
+                    spread_bps=spread_bps, fast_period=fast, slow_period=slow,
+                )
+                candidates.append(result)
+        if not candidates:
+            raise ValueError("Nenhuma combinação SMA válida para a janela de treino.")
+        selected = max(
+            candidates,
+            key=lambda item: (
+                item["net_return_pct"],
+                -item["max_drawdown_pct"],
+                item["trades"],
+            ),
+        )
+        test_end = train_end + test_window
+        out_of_sample = run_sma_backtest(
+            candles[:test_end], initial_capital=initial_capital,
+            fee_bps=fee_bps, slippage_bps=slippage_bps,
+            spread_bps=spread_bps,
+            fast_period=selected["fast_period"],
+            slow_period=selected["slow_period"],
+            evaluation_start_index=train_end - 1,
+        )
+        compounded_equity *= out_of_sample["final_equity"] / initial_capital
+        folds.append({
+            "fold": len(folds) + 1,
+            "training_candles": train_end,
+            "test_candles": test_window,
+            "training_end_time_ms": int(training[-1][0]),
+            "test_start_time_ms": int(candles[train_end][0]),
+            "test_end_time_ms": int(candles[test_end - 1][0]),
+            "selected_fast_period": selected["fast_period"],
+            "selected_slow_period": selected["slow_period"],
+            "training_net_return_pct": selected["net_return_pct"],
+            "out_of_sample_net_return_pct": out_of_sample["net_return_pct"],
+            "out_of_sample_buy_hold_return_pct": out_of_sample["buy_hold_return_pct"],
+            "out_of_sample_max_drawdown_pct": out_of_sample["max_drawdown_pct"],
+            "out_of_sample_trades": out_of_sample["trades"],
+        })
+        train_end += test_window
+
+    return {
+        "method": "expanding_window_walk_forward",
+        "parameter_selection": "Maior retorno líquido in-sample; desempate por menor drawdown e maior número de trades.",
+        "initial_capital_per_fold": round(initial_capital, 8),
+        "out_of_sample_compounded_final_equity": round(compounded_equity, 8),
+        "out_of_sample_compounded_return_pct": round((compounded_equity / initial_capital - 1) * 100, 6),
+        "folds_count": len(folds),
+        "total_out_of_sample_trades": sum(fold["out_of_sample_trades"] for fold in folds),
+        "max_fold_drawdown_pct": round(max(fold["out_of_sample_max_drawdown_pct"] for fold in folds), 6),
+        "folds": folds,
+        "cost_assumptions": {
+            "fee_bps_per_side": fee_bps,
+            "slippage_bps_per_side": slippage_bps,
+            "quoted_spread_bps": spread_bps,
+        },
+        "limitations": [
+            "Janela expansiva: cada fold seleciona parâmetros somente com candles anteriores ao teste.",
+            "Grade pequena SMA10/20/30 × SMA40/50/60; seleção pelo retorno líquido in-sample pode sobreajustar.",
+            "Cada janela OOS é simulada com capital inicial próprio; retorno agregado é composto entre folds, não uma carteira contínua com posições carregadas.",
+            "OHLC é proxy mid/indicativo; spread é premissa do usuário, não histórico bid-ask.",
+            "Não inclui profundidade, impacto de mercado, latência, funding, margem ou execução parcial.",
+            "Amostra máxima de 500 candles é pequena; resultados não demonstram robustez estatística nem desempenho futuro.",
         ],
     }
