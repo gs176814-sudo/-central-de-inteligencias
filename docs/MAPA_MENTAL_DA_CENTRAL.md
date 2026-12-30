@@ -1011,3 +1011,11 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - PR #194 é somente documental; não altera runtime, banco, credenciais, permissões ou execução. Não exige suíte Python nem deploy, sujeito à confirmação do diff e do estado de merge.
 - Nenhuma ordem real pode ser enviada por esta entrega. Fase 4/piloto real permanece bloqueada até autorização específica e checklist independente do CEO.
 - Próxima sequência: manter PR #193 bloqueada até CI real; revisar/encerrar documentalmente PR #194; depois, se a governança aprovar, construir simulador de gateway e máquina de estados sem conexão de corretora.
+
+
+## Confirmação de integração — PR #194, 30/12/2026
+
+- PR #194 integrada por squash em `ac5a92386db4cc3b03966be78f0f42a2006a6a15`.
+- `docs/EXECUTION_SAFETY.md` está na main. Alteração exclusivamente documental; sem runtime, testes Python ou deploy.
+- Issue #34 atualizada com a integração. Nenhuma execução real habilitada; simulador futuro permanece sem conexão de corretora até autorização específica.
+- PR #193 continua aberta, HEAD `51002e93e544fcc342e0a24de622afa071e9b443`, sem check/status CI. A correção de relatório para livro parcial e seu teste ainda aguardam execução automatizada; não integrar/publicar antes da validação.
