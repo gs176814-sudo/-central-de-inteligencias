@@ -28,7 +28,7 @@ class WebMvpTests(unittest.TestCase):
             with self.subTest(panel_id=panel_id):
                 self.assertIn('id="' + panel_id + '"', self.html)
                 self.assertIn('href="#' + panel_id + '"', self.html)
-        self.assertIn("Não representa cobertura mundial de imprensa", self.html)
+        self.assertIn("não representa cobertura mundial de imprensa", self.html)
 
     def test_overview_embeds_manager_chat_and_keeps_guided_workflow_separate(self):
         overview_start = self.html.index('<section id="overview"')
