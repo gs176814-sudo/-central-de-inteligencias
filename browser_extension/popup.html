@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Controle do navegador</title>
+  <style>
+    body{font:14px system-ui,sans-serif;width:330px;margin:0;padding:16px;background:#101827;color:#edf3fb}
+    h1{font-size:16px;margin:0 0 8px}p{color:#aebed1;font-size:12px;line-height:1.45}
+    label{display:block;margin:12px 0 5px;color:#c9d5e3;font-size:12px}
+    input,textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #34465e;border-radius:7px;background:#0b1220;color:#fff}
+    textarea{min-height:58px;resize:vertical}
+    .actions{display:flex;gap:8px;margin-top:10px}
+    button{flex:1;padding:9px;border:1px solid #42698e;border-radius:7px;background:#204b73;color:white;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}
+    #status{margin-top:12px;padding:9px;border-radius:7px;background:#1a2a3d;min-height:18px;white-space:pre-wrap}
+    .warning{color:#f2cc78}
+  </style>
+</head>
+<body>
+  <h1>Central — Controle do navegador</h1>
+  <p>Prova de conceito local. Cada ação começa pelo seu clique nesta janela e atua somente na aba ativa.</p>
+  <label for="selector">Seletor CSS do elemento</label>
+  <input id="selector" placeholder="Ex.: input[name='q']" autocomplete="off">
+  <div class="actions">
+    <button id="click">Clicar</button>
+  </div>
+  <label for="value">Texto para digitar</label>
+  <textarea id="value" placeholder="Texto que será inserido no campo selecionado"></textarea>
+  <div class="actions">
+    <button id="type">Digitar</button>
+  </div>
+  <p class="warning">Não acessa senhas, não envia formulários e bloqueia controles reconhecidos como financeiros ou destrutivos.</p>
+  <div id="status" role="status" aria-live="polite">Aguardando comando.</div>
+  <script src="popup.js"></script>
+</body>
+</html>
