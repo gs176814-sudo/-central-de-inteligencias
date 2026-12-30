@@ -377,7 +377,9 @@ def build_router(configured_store, require_ceo) -> APIRouter:
         command = _find(store, "browser_command", record_id=body.command_id)
         if not command or command.get("device_id") != device["id"]:
             raise HTTPException(404, "Comando não encontrado para este dispositivo.")
-        if (command.get("status") != "leased"
+        lease_expires = command.get("lease_expires_at")
+        if (command.get("status") != "leased" or not lease_expires
+                or datetime.fromisoformat(lease_expires) <= now_utc()
                 or not hmac.compare_digest(command.get("lease_token_hash", ""), digest(body.lease_token))):
             raise HTTPException(409, "Reserva inválida, expirada ou já finalizada.")
         if datetime.fromisoformat(command["expires_at"]) <= now_utc():
