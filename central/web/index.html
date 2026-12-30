@@ -189,52 +189,52 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 </section>
 <section id="brokers" class="page">
 <div class="heading"><div><h2>Central de Corretoras</h2><p>Catálogo de plataformas, mercados e capacidades efetivamente disponíveis.</p></div></div>
-<div class="notice">A presença de uma plataforma neste catálogo não significa que a conta esteja conectada. Cada cartão separa dados de mercado, leitura de conta, análise guiada e simulação. Nenhuma plataforma envia ordens reais.</div><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
+<div class="notice">A presença de uma plataforma neste catálogo não significa que a conta esteja conectada. Cada cartão separa dados de mercado, leitura de conta, análise guiada e simulação. Nenhuma plataforma envia ordens reais.</div><nav class="market-subnav" aria-label="Plataformas disponíveis"><a href="#platform-binance-spot">Binance Spot</a><a href="#platform-binance-futures">Futures</a><a href="#platform-binance-options">Options</a><a href="#platform-binance-margin">Cross Margin</a><a href="#platform-mt5">MetaTrader 5</a><a href="#platform-iqoption">IQ Option</a><a href="#platform-quotex">Quotex</a><a href="#platform-other">Outras</a></nav><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
 <div class="broker-grid">
-<article class="broker-card">
+<article class="broker-card" id="platform-binance-spot">
 <div class="broker-head"><h3>Binance Spot</h3><span class="tag green">Dados públicos</span></div>
 <p>Fonte principal atual para candles, cotações, indicadores, livro de ofertas e análise multiagente. Paper trading disponível em Spot long-only.</p>
 <ul><li>Dados de mercado: disponíveis publicamente.</li><li>Conta privada: indisponível/condicional; HTTP 451 foi observado anteriormente.</li><li>Execução real: desativada.</li></ul>
 <button type="button" class="primary" data-broker-target="spotMarketPanel">Abrir mercado Spot</button>
 </article>
-<article class="broker-card">
+<article class="broker-card" id="platform-binance-futures">
 <div class="broker-head"><h3>Binance USD-M Futures</h3><span class="tag yellow">Contexto read-only</span></div>
 <p>Contexto público de funding, mark/index basis e open interest. Ainda não é um fluxo completo de análise e simulação de futuros.</p>
 <ul><li>Dados públicos: contexto de derivativos.</li><li>Conta, posições e margem: não disponíveis.</li><li>Paper trading específico: pendente.</li></ul>
 <button type="button" data-broker-target="futuresContextPanel">Abrir contexto Futures</button>
 </article>
-<article class="broker-card">
+<article class="broker-card" id="platform-binance-options">
 <div class="broker-head"><h3>Binance Options</h3><span class="tag yellow">Cadeia pública</span></div>
 <p>Consulta de contratos, volatilidade implícita e Greeks disponíveis na fonte. Payoff, risco por estratégia e simulação ainda não foram construídos.</p>
 <ul><li>Cadeia e Greeks: consulta pública.</li><li>Payoff e risco por estratégia: pendentes.</li><li>Execução: desativada.</li></ul>
 <button type="button" data-broker-target="optionsContextPanel">Abrir contexto Options</button>
 </article>
-<article class="broker-card">
+<article class="broker-card" id="platform-binance-margin">
 <div class="broker-head"><h3>Binance Cross Margin</h3><span class="tag yellow">Acesso condicional</span></div>
 <p>Contexto limitado, dependente de permissão MARKET_DATA. Não equivale à leitura completa da conta de margem.</p>
 <ul><li>Dívida, saldo, juros e nível de margem da conta: não disponíveis.</li><li>Gestão de risco de margem: pendente.</li><li>Empréstimos e ordens: desativados.</li></ul>
 <button type="button" data-broker-target="marginContextPanel">Abrir contexto Margin</button>
 </article>
-<article class="broker-card">
+<article class="broker-card" id="platform-mt5">
 <div class="broker-head"><h3>MetaTrader 5</h3><span class="tag yellow">Ponte local read-only</span></div>
 <p>Bridge local envia candles fechados e bid/ask do terminal. É uma exceção ao objetivo de uso inteiramente pelo navegador, pois exige Windows e terminal local.</p>
 <ul><li>Conta e posições: não lidas.</li><li>Tick volume não é volume negociado real.</li><li>Ativação local pelo CEO: pendente.</li></ul>
 <button type="button" data-broker-target="mt5BridgePanel">Abrir status MT5</button>
 </article>
-<article class="broker-card">
+<article class="broker-card" id="platform-iqoption">
 <div class="broker-head"><h3>IQ Option</h3><span class="tag yellow">CSV manual</span></div>
 <p>Importação de candles exportados pelo próprio usuário. Nenhuma API oficial varejista foi confirmada para integração direta.</p>
 <ul><li>Feed: depende do CSV enviado.</li><li>Preço de liquidação, payout e expiração: precisam ser validados na origem.</li><li>Automação de sessão/ordens: não permitida.</li></ul>
 <button type="button" data-broker-target="manualCsvPanel" data-broker-venue="IQ Option">Abrir importação CSV</button>
 </article>
-<article class="broker-card">
+<article class="broker-card" id="platform-quotex">
 <div class="broker-head"><h3>Quotex</h3><span class="tag yellow">CSV manual</span></div>
 <p>Importação manual de candles. Dados OTC e liquidação precisam corresponder à própria plataforma; candles de outra fonte não substituem esses dados.</p>
 <ul><li>Feed: depende do CSV enviado.</li><li>Payout e expiração: validação necessária.</li><li>Automação de sessão/ordens: não permitida.</li></ul>
 <button type="button" data-broker-target="manualCsvPanel" data-broker-venue="Quotex">Abrir importação CSV</button>
 </article>
 <article class="broker-card broker-card-planned">
-<div class="broker-head"><h3>Outras corretoras</h3><span class="tag">Em avaliação</span></div>
+<div class="broker-head"><h3 id="platform-other">Outras corretoras</h3><span class="tag">Em avaliação</span></div>
 <p>O catálogo pode crescer, mas cada conector exige API oficial, custo zero, disponibilidade regional, permissões mínimas, dados verificáveis e testes de falha.</p>
 <ul><li>Nenhuma corretora adicional está declarada como integrada.</li><li>Não serão usadas APIs não oficiais, scraping ou credenciais de sessão.</li></ul>
 </article>
