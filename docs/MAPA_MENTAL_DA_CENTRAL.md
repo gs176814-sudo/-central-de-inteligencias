@@ -976,3 +976,16 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **Contagem projetada corrigida:** 36 módulos / **447 métodos** (441 + 6). Não oficializar até validar o inventário e o CI.
 - Na última consulta ao HEAD da PR #192, GitHub Actions ainda não apresentava workflow run nem check run; status de commit sem checks. Portanto, a bateria completa dos quatro módulos selecionados ainda não foi executada no HEAD corrigido. Não integrar nem publicar até haver validação positiva.
 - Próxima ação operacional: obter execução CI no HEAD #192. Se o evento automático não iniciar, é necessário acionar manualmente “Run workflow” na aba Actions para `Python tests` com branch `ci/market-evidence-validation-v2`; o workflow_dispatch executa a suíte completa, conforme configuração do workflow. Após aprovação, integrar e publicar; se falhar, corrigir apenas os módulos afetados.
+
+
+### Dashboard atualizado e estado da validação — PR #193
+
+- A análise detalhada foi exposta também na interface principal do dashboard: volume relativo (último candle vs. média dos 20 anteriores), média dos últimos 5, volume cotado, contagem de negócios, taker-buy em base e cotação; spread, profundidade bid/ask nas bandas 0,1%, 0,5% e 1%, microprice, desequilíbrio; qualidade OHLC, timestamps, continuidade e lacunas; resultado e motivos dos gates.
+- A consulta do painel principal passa a solicitar livro de ofertas apenas para Binance Spot. Fontes MT5/CSV exibem explicitamente quando a liquidez passiva não está disponível. O radar guiado também exibe métricas ampliadas por candidato.
+- **Arquivos agora alterados (8):** `central/analysis_workflow.py`, `central/market_intelligence.py`, `central/web/index.html`, `tests/test_analysis_workflow.py`, `tests/test_central_web.py`, `tests/test_market_api.py`, `tests/test_market_intelligence.py`, `tests/test_order_book.py`.
+- **Novo teste de contrato da interface:** `test_market_analysis_displays_volume_liquidity_and_technical_evidence`; o módulo `test_central_web.py` passa a conter 32 métodos.
+- **Contagem projetada corrigida:** baseline de 441 + 6 novos testes de inteligência de mercado + 1 novo teste de interface = **448 métodos em 36 módulos**. A contagem permanece projetada até validação CI.
+- PRs de tentativa #189, #191 e #192 foram encerradas. PR ativa atual: **#193** — https://github.com/gs176814-sudo/-central-de-inteligencias/pull/193; branch `ci/market-evidence-dashboard-validation`; HEAD `e99bfd6407500a6c5cd48ea5d5c0d19f43a6575e`.
+- **CI atual:** não há run/check associado ao HEAD #193 na última consulta. O run antigo `52768217314` falhou apenas no teste de expectativa de status parcial, corrigido depois; não representa o código final. O workflow `Python tests` está ativo, mas a execução do HEAD atual ainda precisa ser acionada/confirmada.
+- **Escopo esperado do seletor:** `test_analysis_workflow.py`, `test_market_api.py`, `test_market_intelligence.py`, `test_order_book.py`, `test_central_web.py`.
+- Não integrar nem publicar até a execução desses módulos (ou suíte completa) passar. Se o evento automático continuar sem iniciar, acionar “Run workflow” manualmente na aba Actions com branch `ci/market-evidence-dashboard-validation`; workflow_dispatch força a suíte completa. Depois, corrigir falhas, atualizar a contagem oficial, integrar e publicar pelo Render com smoke checks.
