@@ -31,7 +31,7 @@
 
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #145 e #149–#180 integradas; Render live após PR #180  
+**Revisão:** 30/12/2026 — PRs #145 e #149–#182 integradas; Render live após PR #180  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -83,7 +83,7 @@
 
 ## Trabalho em andamento
 
-- [x] P0: reconciliação documental atualizada após PR #180 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 36 módulos/433 testes e protocolo incremental registrados.
+- [x] P0: reconciliação documental atualizada após PR #180 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 36 módulos/435 testes e protocolo incremental registrados.
 - [x] P1: fonte explícita e linhagem histórica concluídas para novas previsões. PR #149 define Binance Spot como padrão explícito nas rotas de análise/agentes; `source=auto` permanece opt-in legado; MT5/CSV não fazem fallback silencioso. PR #162 protege persistência do rótulo e agrupamento estatístico por fonte; PR #164 persiste `market_data_source` e usa o tipo estruturado no roteamento de avaliação. Registros antigos não são retroativamente preenchidos, mas mantêm fallback pelo campo `source`. Radar permanece Binance Spot-only por escopo.
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes) e publicação concluída em deploy posterior. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso registrado, sem afirmar conexão ativa.
 - [x] PR #174 integrou o chat do Gerente-Geral à Visão Geral; PR #175 agrupou os sete papéis; PR #176 organizou a Inteligência de Mercado; PR #178 melhorou a navegação mobile/tablet. [ ] Validar visualmente a experiência final em Android/desktop quando o CEO liberar; não confundir testes estáticos com aceite visual.
@@ -91,14 +91,14 @@
 - [x] PR #173 implementa cursor persistente para avaliação histórica: varredura cronológica em janelas de até 500, até três previsões maduras processadas por chamada, retomada após reload/restart e proteção contra sobrescrita concorrente. [ ] Avaliar apenas se houver necessidade um worker contínuo; hoje o processamento é acionado ao atualizar o histórico autenticado. PR #167 continua limitado a 999 candles fechados; isso não demonstra robustez estatística.
 - [ ] P2: ampliar amostras OOS além do teto atual de 999 candles e avaliar estabilidade em múltiplos regimes. PR #180 substituiu o retorno agregado in-sample pela mediana/proporção positiva de blocos internos; isso reduz sensibilidade a um único período, mas não elimina múltiplos testes nem sobreajuste.
 - [ ] P3: Futures, Options, Margin, MT5, IQ Option e Quotex permanecem com limites atuais; só ampliar após feed, risco, custos, payoff e paper trading específicos.
-- [x] PRs #173–#180 integradas; CI #180 aprovou 433 testes e Render está live. PR #181 foi fechada como duplicata sem código integrado. PR #182 está aberta para reduzir execução de testes redundantes; CI pendente. Não iniciar teste manual do CEO até autorização.
+- [x] PRs #173–#182 integradas; CI completo #180 aprovou 433 testes e Render está live. PR #181 foi fechada como duplicata sem código integrado. PR #182 aprovou 12 testes direcionados no run `52759765320`; catálogo atualizado para 36 módulos/435 testes. Não iniciar teste manual do CEO até autorização.
 
 ## Prioridades
 
 ### P0 — integridade e documentação
 1. Manter CI, PRs, estado de produção e limitações documentados com evidência.
 2. Reconciliar mensagens antigas de capacidade com conectores efetivamente disponíveis; nunca induzir credenciais nem contornar HTTP 451.
-5. Manter o catálogo de 36 módulos/433 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
+5. Manter o catálogo de 36 módulos/435 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
 3. Manter README, matriz, pendências do CEO, mapa mental e issues alinhados ao main e ao Render.
 4. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
