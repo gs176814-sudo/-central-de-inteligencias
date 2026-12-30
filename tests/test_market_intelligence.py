@@ -25,6 +25,9 @@ class MarketIntelligenceTests(unittest.TestCase):
         snapshot = {
             "freshness_status": "fresh",
             "freshness_reason": None,
+            "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
+            "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0},
+            "indicators": {"average_volume20": 10.0},
             "liquidity_status": "available",
             "liquidity": {
                 "spread_bps": 20.0,
@@ -58,17 +61,25 @@ class MarketIntelligenceTests(unittest.TestCase):
         }
         cases = [
             ("stale", {"freshness_status": "stale", "freshness_reason": "stale_candle",
-                       "liquidity_status": "available", "liquidity": valid_liquidity}),
-            ("missing_book", {"freshness_status": "fresh", "liquidity_status": "unavailable",
-                              "liquidity": None}),
-            ("reference_gap", {"freshness_status": "fresh", "liquidity_status": "available_with_reference_gap",
+                       "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"}, "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0},
+                       "indicators": {"average_volume20": 10}, "liquidity_status": "available", "liquidity": valid_liquidity}),
+            ("missing_book", {"freshness_status": "fresh", "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
+                              "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0}, "indicators": {"average_volume20": 10},
+                              "liquidity_status": "unavailable", "liquidity": None}),
+            ("reference_gap", {"freshness_status": "fresh", "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
+                               "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0}, "indicators": {"average_volume20": 10},
+                               "liquidity_status": "available_with_reference_gap",
                                "reference_consistency_warnings": ["desvio de referência"],
                                "liquidity": valid_liquidity}),
-            ("invalid_depth", {"freshness_status": "fresh", "liquidity_status": "available",
+            ("invalid_depth", {"freshness_status": "fresh", "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
+                               "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0}, "indicators": {"average_volume20": 10},
+                               "liquidity_status": "available",
                                "liquidity": {**valid_liquidity, "ask_depth_quote_1pct": 0}}),
             ("zero_total_depth", {"freshness_status": "fresh", "liquidity_status": "available",
                                   "liquidity": {**valid_liquidity, "bid_depth_quote_1pct": 0, "ask_depth_quote_1pct": 0, "depth_imbalance": 0}}),
-            ("unverified_timestamp", {"freshness_status": "fresh", "liquidity_status": "available",
+            ("unverified_timestamp", {"freshness_status": "fresh", "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
+                                      "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0}, "indicators": {"average_volume20": 10},
+                                      "liquidity_status": "available",
                                       "liquidity": {**valid_liquidity, "observed_at_source": "unknown"}}),
             ("inconsistent_spread", {"freshness_status": "fresh", "liquidity_status": "available",
                                      "liquidity": {**valid_liquidity, "spread_bps": 4.5}}),
@@ -119,6 +130,9 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["price_action"]["breakout_volume_threshold_note"][:4], "1,5x")
         self.assertGreater(result["indicators"]["sma20"], result["indicators"]["sma50"])
         self.assertIn("limitations", result)
+        self.assertEqual(result["technical_evidence"]["status"], "validated")
+        self.assertEqual(result["technical_evidence"]["continuity_status"], "continuous")
+        self.assertEqual(result["technical_evidence"]["gap_count"], 0)
         audit = result["calculation_audit"]
         self.assertEqual(len(audit["rsi14_gains"]), len(closes) - 1)
         self.assertEqual(len(audit["rsi14_losses"]), len(closes) - 1)
@@ -137,6 +151,76 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertAlmostEqual(result["indicators"]["rsi14"], round(expected_rsi, 2))
         self.assertNotIn("order", result)
 
+
+
+    def test_radar_gate_rejects_missing_volume_or_technical_evidence(self):
+        snapshot = {
+            "freshness_status": "fresh",
+            "liquidity_status": "available",
+            "liquidity": {
+                "spread_bps": 4.5, "mid_price": 100.0,
+                "bid_depth_quote_1pct": 1500.0, "ask_depth_quote_1pct": 1200.0,
+                "observed_at_source": "local_receipt_time",
+            },
+            "technical_evidence": {"status": "validated", "sample_size": 100, "ohlc_validation": "passed", "chronological_order": "strictly_increasing", "timestamp_validation": "passed"},
+            "volume_evidence": {"status": "available", "latest_closed_candle_volume": 10.0},
+            "indicators": {"average_volume20": 10.0},
+        }
+        for field, value in (
+            ("volume_evidence", {"status": "unavailable", "reason": "sem histórico", "latest_closed_candle_volume": 10.0}),
+            ("technical_evidence", {"status": "unverified"}),
+            ("indicators", {"average_volume20": 0}),
+        ):
+            candidate = {**snapshot, field: value}
+            with self.subTest(field=field):
+                result = evaluate_radar_data_gates(candidate)
+                self.assertEqual(result["status"], "rejected")
+                self.assertTrue(result["reasons"])
+
+    def test_volume_baseline_excludes_current_candle_and_reports_taker_buy(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles[-20:]:
+            row[5] = "10"
+            row[7] = "100"
+            row[8] = "10"
+            row[9] = "6"
+            row[10] = "60"
+        candles[-1][5] = "30"
+        candles[-1][7] = "300"
+        candles[-1][8] = "30"
+        candles[-1][9] = "18"
+        candles[-1][10] = "180"
+        result = analyze_klines("BTCUSDT", "1h", candles)
+        self.assertEqual(result["indicators"]["volume_vs_avg20"], 3.0)
+        self.assertEqual(result["indicators"]["average_volume20"], 10.0)
+        self.assertEqual(result["indicators"]["taker_buy_ratio_20"], 0.6)
+        self.assertEqual(result["indicators"]["taker_buy_quote_ratio_20"], 0.6)
+        self.assertEqual(result["indicators"]["quote_volume_20_sum"], 2200.0)
+        self.assertEqual(result["indicators"]["trade_count_20_sum"], 220)
+        self.assertEqual(result["volume_evidence"]["status"], "available")
+        self.assertEqual(result["technical_evidence"]["status"], "validated")
+
+
+    def test_does_not_infer_taker_flow_when_source_has_no_trade_count(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles:
+            row[8] = "0"
+            row[9] = "0"
+            row[10] = "0"
+        result = analyze_klines("EURUSD", "1h", candles)
+        self.assertIsNone(result["indicators"]["taker_buy_ratio_20"])
+        self.assertIsNone(result["indicators"]["taker_buy_quote_ratio_20"])
+
+
+    def test_volume_gate_baseline_preserves_small_asset_precision(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles:
+            row[5] = "0.0000000001"
+        candles[-1][5] = "0.0000000002"
+        result = analyze_klines("SHIBUSDT", "1h", candles)
+        self.assertEqual(result["indicators"]["average_volume20"], 0.0000000001)
+        self.assertEqual(result["indicators"]["volume_vs_avg20"], 2.0)
+        self.assertEqual(result["volume_evidence"]["status"], "available")
 
     def test_wilder_rsi_handles_flat_and_one_directional_series(self):
         from central.market_intelligence import _rsi
@@ -247,6 +331,26 @@ class MarketIntelligenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze_klines("BTCUSDT", "1h", make_candles([100] * 20))
 
+
+
+    def test_rejects_candle_duration_that_does_not_match_interval(self):
+        candles = make_candles([100.0] * 60)
+        candles[-1][6] -= 1_000
+        with self.assertRaisesRegex(ValueError, "Duração de candle"):
+            analyze_klines("BTCUSDT", "1h", candles)
+
+    def test_technical_evidence_reports_candle_gaps_without_fabricating_missing_bars(self):
+        candles = make_candles([100.0] * 60)
+        for row in candles[40:]:
+            row[0] += 3_600_000
+            row[6] += 3_600_000
+        result = analyze_klines("BTCUSDT", "1h", candles)
+        evidence = result["technical_evidence"]
+        self.assertEqual(evidence["status"], "validated")
+        self.assertEqual(evidence["continuity_status"], "gaps_detected")
+        self.assertEqual(evidence["gap_count"], 1)
+        self.assertEqual(evidence["gaps"][0]["missing_interval_estimate"], 1)
+        self.assertEqual(len(result["chart_candles"]), 60)
 
     def test_price_action_reports_structure_and_closed_candles_for_chart(self):
         closes = [100 + (index % 8) * 0.5 + index * 0.1 for index in range(80)]

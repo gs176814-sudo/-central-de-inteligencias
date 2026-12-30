@@ -5,6 +5,7 @@ not estimate calibrated probabilities, recommend trades, or place orders.
 """
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 
@@ -16,7 +17,42 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
     sma50 = float(indicators["sma50"])
     rsi = float(indicators["rsi14"])
     volume_ratio = indicators.get("volume_vs_avg20")
+    volume_evidence = snapshot.get("volume_evidence") or {}
+    technical_evidence = snapshot.get("technical_evidence") or {}
     liquidity = snapshot.get("liquidity") or {}
+    liquidity_status = snapshot.get("liquidity_status", "unavailable")
+    liquidity_required_fields = ("spread_bps", "best_bid", "best_ask", "bid_depth_quote_1pct", "ask_depth_quote_1pct", "depth_imbalance")
+    liquidity_numbers: dict[str, float] = {}
+    if isinstance(liquidity, dict):
+        for field in liquidity_required_fields:
+            try:
+                value = float(liquidity.get(field))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if isfinite(value):
+                liquidity_numbers[field] = value
+    liquidity_complete = (
+        liquidity_status == "available"
+        and len(liquidity_numbers) == len(liquidity_required_fields)
+        and 0 <= liquidity_numbers.get("spread_bps", -1) <= 1000
+        and liquidity_numbers.get("best_bid", 0) > 0
+        and liquidity_numbers.get("best_ask", 0) > liquidity_numbers.get("best_bid", 0)
+        and liquidity_numbers.get("bid_depth_quote_1pct", 0) > 0
+        and liquidity_numbers.get("ask_depth_quote_1pct", 0) > 0
+        and -1 <= liquidity_numbers.get("depth_imbalance", 2) <= 1
+    )
+    technical_sample_size = technical_evidence.get("sample_size")
+    try:
+        technical_sample_size = int(technical_sample_size)
+    except (TypeError, ValueError, OverflowError):
+        technical_sample_size = 0
+    technical_complete = (
+        technical_evidence.get("status") == "validated"
+        and technical_sample_size >= 50
+        and technical_evidence.get("ohlc_validation") == "passed"
+        and technical_evidence.get("chronological_order") == "strictly_increasing"
+        and technical_evidence.get("timestamp_validation") == "passed"
+    )
     macro = snapshot.get("macro") or {}
     official_news = snapshot.get("official_news") or {}
     macro_indicators = macro.get("indicators") or {}
@@ -38,13 +74,24 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         momentum = "RSI entre 30 e 70; sem extremo clássico pelo RSI"
 
     if volume_ratio is None:
-        volume_note = "volume relativo indisponível"
+        volume_note = "volume relativo indisponível ou sem base histórica positiva"
     elif volume_ratio >= 1.5:
-        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; atividade acima da referência"
+        volume_note = f"volume do último candle fechado {volume_ratio:.2f}x a média dos 20 candles anteriores; atividade acima da referência"
     elif volume_ratio <= 0.5:
-        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; atividade abaixo da referência"
+        volume_note = f"volume do último candle fechado {volume_ratio:.2f}x a média dos 20 candles anteriores; atividade abaixo da referência"
     else:
-        volume_note = f"volume do candle {volume_ratio:.2f}x a média de 20; próximo da referência"
+        volume_note = f"volume do último candle fechado {volume_ratio:.2f}x a média dos 20 candles anteriores; próximo da referência"
+    recent_volume_ratio = indicators.get("volume_sma5_vs_avg20")
+    if recent_volume_ratio is not None:
+        volume_note += f"; média dos últimos 5 candles = {recent_volume_ratio:.2f}x a média anterior de 20"
+    taker_buy_ratio = indicators.get("taker_buy_ratio_20")
+    taker_buy_quote_ratio = indicators.get("taker_buy_quote_ratio_20")
+    if taker_buy_ratio is not None:
+        volume_note += f"; taker-buy reportado = {taker_buy_ratio:.1%} do volume-base nos últimos 20 candles"
+    if taker_buy_quote_ratio is not None:
+        volume_note += f"; taker-buy cotado = {taker_buy_quote_ratio:.1%} do volume em moeda de cotação"
+    quote_volume = indicators.get("quote_volume_20_sum")
+    trade_count = indicators.get("trade_count_20_sum")
 
     macro_evidence = []
     for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda"), ("ibc_br", "IBC-Br")):
@@ -105,35 +152,48 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "agent": "Analista Técnico",
-            "status": "concluído",
+            "status": "concluído" if technical_complete else "dados insuficientes",
             "finding": f"{trend}. {momentum}. Viés descritivo informado pela análise-base: {snapshot.get('bias', 'indisponível')}.",
             "evidence": [
                 f"Preço: {price:.8g}; SMA20: {sma20:.8g}; SMA50: {sma50:.8g}; RSI14: {rsi:.2f}.",
                 f"Faixa observada nos últimos 20 candles: suporte {support:.8g}; resistência {resistance:.8g}.",
+                f"Validação técnica: {technical_evidence.get('status', 'não informada')}; amostra: {technical_evidence.get('sample_size', 'não informada')} candles; OHLC: {technical_evidence.get('ohlc_validation', 'não informado')}; ordem temporal: {technical_evidence.get('chronological_order', 'não informada')}; continuidade: {technical_evidence.get('continuity_status', 'não avaliada')}; lacunas: {technical_evidence.get('gap_count', 'não informado')}.",
+                *(technical_evidence.get("limitations", []) if technical_evidence else ["Metadados de validação técnica não fornecidos."]),
             ],
         },
         {
             "agent": "Volume e Liquidez",
-            "status": "parcial" if liquidity else "dados insuficientes",
+            "status": (
+                "concluído" if volume_evidence.get("status") == "available" and liquidity_complete
+                else "parcial" if volume_evidence.get("status") == "available" or liquidity_status in {"partial", "available_with_reference_gap", "available_consistency_unverified"}
+                else "dados insuficientes"
+            ),
             "finding": (
                 volume_note + ". " +
                 (
-                    f"Spread observado: {liquidity['spread_bps']:.4f} pontos-base; "
-                    f"{liquidity['depth_side_bias']} no livro. "
+                    f"Spread observado: {float(liquidity['spread_bps']):.4f} pontos-base; "
+                    f"{liquidity.get('depth_side_bias', 'desequilíbrio não informado')} no livro. "
                     "A leitura é momentânea e não confirma fluxo executado."
-                    if liquidity else "Livro de ofertas, spread e profundidade indisponíveis."
+                    if liquidity and liquidity.get("spread_bps") is not None else "Livro de ofertas, spread e profundidade indisponíveis."
                 )
             ),
             "evidence": [
-                "Volume do candle comparado à média dos últimos 20 candles.",
+                f"Qualidade do volume: {volume_evidence.get('status', 'não informada')}; tipo: {snapshot.get('volume_source', volume_evidence.get('volume_type', 'origem não especificada'))}.",
+                "Volume do último candle comparado à média dos 20 candles anteriores; média dos últimos 5 comparada à mesma referência.",
+                *([f"Volume cotado acumulado nos últimos 20 candles: {quote_volume:.8g}."] if quote_volume is not None else ["Volume cotado não disponibilizado pela fonte selecionada."]),
+                *([f"Quantidade de negócios reportada nos últimos 20 candles: {trade_count}."] if trade_count is not None else ["Contagem de negócios não disponibilizada pela fonte selecionada."]),
+                *([f"Proporção taker-buy em volume-base: {taker_buy_ratio:.4f}; não é inferência de fluxo institucional."] if taker_buy_ratio is not None else ["Fluxo agressor taker-buy não disponibilizado ou não validável pela fonte."]),
+                *([f"Proporção taker-buy em volume cotado: {taker_buy_quote_ratio:.4f}."] if taker_buy_quote_ratio is not None else []),
                 *(
                     [
-                        f"Melhor compra: {liquidity['best_bid']:.8g}; melhor venda: {liquidity['best_ask']:.8g}.",
-                        f"Profundidade nocional até 1%: compra {liquidity['bid_depth_quote_1pct']:.8g}; venda {liquidity['ask_depth_quote_1pct']:.8g}.",
-                        f"Desequilíbrio de profundidade: {liquidity['depth_imbalance']:.4f} (-1 vendedor; +1 comprador).",
+                        f"Melhor compra: {liquidity.get('best_bid', 'n/d')}; melhor venda: {liquidity.get('best_ask', 'n/d')}.",
+                        f"Profundidade nocional até 0,1%: compra {liquidity.get('bid_depth_quote_0_1pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_0_1pct', 'n/d')}.",
+                        f"Profundidade nocional até 0,5%: compra {liquidity.get('bid_depth_quote_0_5pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_0_5pct', 'n/d')}.",
+                        f"Profundidade nocional até 1%: compra {liquidity.get('bid_depth_quote_1pct', 'n/d')}; venda {liquidity.get('ask_depth_quote_1pct', 'n/d')}.",
+                        f"Desequilíbrio de profundidade: {liquidity.get('depth_imbalance', 'n/d')} (-1 vendedor; +1 comprador).",
                         liquidity.get("spread_calculation", "Fórmula do spread não fornecida pela fonte."),
                         liquidity.get("depth_calculation", "Fórmula de profundidade não fornecida pela fonte."),
-                        f"Origem do horário do livro: {liquidity.get('observed_at_source', 'não informada')}; diferença temporal é entre fechamento do candle e recebimento local do snapshot.",
+                        f"Origem do horário do livro: {liquidity.get('observed_at_source', 'não informada')}; diferença temporal entre fechamento do candle e recebimento local do snapshot.",
                         *liquidity.get("limitations", []),
                     ] if liquidity else ["Livro de ofertas, spread e profundidade indisponíveis ou inválidos nesta consulta."]
                 ),
@@ -182,7 +242,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "stance": "sem_sinal_operacional",
             "probability": None,
             "confidence": "não calculada",
-            "reason": "A revisão é descritiva; o contexto macro/notícias tem cobertura delimitada e pode conter fontes indisponíveis, e faltam parâmetros individuais de risco. O livro de ofertas é apenas uma fotografia momentânea.",
+            "reason": "A revisão é descritiva; a qualidade técnica e de volume é explicitada por fonte, o contexto macro/notícias tem cobertura delimitada e pode conter fontes indisponíveis, e faltam parâmetros individuais de risco. O livro de ofertas é apenas uma fotografia momentânea e não comprova fluxo executado.",
             "order_execution": "disabled",
         },
         "disclaimer": "Ciclo determinístico de sete papéis; não são sete modelos de IA autônomos. Dados públicos Spot, somente leitura. Nenhuma ordem é criada ou enviada.",
