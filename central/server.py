@@ -2625,7 +2625,7 @@ def decide_market_proposal(
 
 @app.get("/api/market/forecasts")
 def list_market_forecasts(
-    limit: int = Query(default=50, ge=1, le=500),
+    limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0, le=1000000),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
@@ -2643,6 +2643,7 @@ def list_market_forecasts(
         "performance_summary": summarize_forecast_performance(window),
         "summary": {
             "total": total,
+            "page_count": len(items),
             "window_records": len(window),
             "proposals": sum(x.get("decision_status") == "proposta" for x in window),
             "no_entry": sum(x.get("decision_status") == "sem_entrada" for x in window),
