@@ -1,4 +1,4 @@
-> ## Estado confirmado — 30/12/2026 (após PR #167)
+> ## Estado confirmado — 30/12/2026 (após PR #170)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -30,7 +30,7 @@
 
 ## Estado de referência
 
-- Main contém PRs #127–#167 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
+- Main contém PRs #127–#170 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcqdq3flk1mc73auq8b0`, status `live`, commit `11d09ab37349653dd9dbeda7c43ef1342765ae84`; logs confirmam `Application startup complete`, `GET /` HTTP 200 e `GET /health` HTTP 200.
 - AutoDeploy Render desligado; publicação é manual. PRs #145, #149, #153–#156 e #167 estão publicadas; PRs #162–#166 são testes/documentação e não exigem runtime adicional.
