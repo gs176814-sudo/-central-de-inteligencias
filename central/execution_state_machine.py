@@ -180,9 +180,16 @@ class SimulatedExecutionGateway:
         self.state_machine = ExecutionStateMachine()
 
     def submit(self, *, client_order_id: str, payload_hash: str, quantity: Any,
-               dry_run_ready: bool) -> dict[str, Any]:
-        if dry_run_ready is not True:
-            raise StateTransitionError("Gateway bloqueado: dry-run não aprovado.")
+               dry_run_result: dict[str, Any]) -> dict[str, Any]:
+        if (
+            not isinstance(dry_run_result, dict)
+            or dry_run_result.get("state") != "dry_run_ready"
+            or dry_run_result.get("payload_hash") != payload_hash
+            or dry_run_result.get("execution_enabled") is not False
+            or dry_run_result.get("broker_request_sent") is not False
+            or dry_run_result.get("live_execution_available") is not False
+        ):
+            raise StateTransitionError("Gateway bloqueado: resultado dry-run ausente, inválido ou divergente.")
         existing = next(
             (item for item in self.state_machine.all_orders()
              if item["client_order_id"] == client_order_id),
