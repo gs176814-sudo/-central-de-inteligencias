@@ -17,7 +17,8 @@ def select_test_files(
         return None
 
     available = set(available_test_files)
-    changed = sorted({(path.replace("\\", "/")[2:] if path.replace("\\", "/").startswith("./") else path.replace("\\", "/")) for path in changed_paths})
+    normalized = (path.replace("\\", "/") for path in changed_paths)
+    changed = sorted({path[2:] if path.startswith("./") else path for path in normalized})
     if not changed:
         return None
 
@@ -33,6 +34,17 @@ def select_test_files(
             or path in {"pyproject.toml", "setup.cfg", "tox.ini", "pytest.ini"}
         ):
             return None
+
+        # Documentation is not executable; ignore it when a PR also changes code.
+        if path.endswith((".md", ".rst", ".adoc")):
+            continue
+
+        # The selector's own logic is validated by its dedicated unit module.
+        if path == "ci_test_selection.py":
+            if "test_ci_test_selection.py" not in available:
+                return None
+            selected.add("test_ci_test_selection.py")
+            continue
 
         if path.startswith("tests/"):
             if not (name.startswith("test_") and name.endswith(".py")):
