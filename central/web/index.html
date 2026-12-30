@@ -730,7 +730,7 @@ learning.innerHTML='<h3>Aprendizado com resultados</h3><p class="muted small">A 
 reportPanel.insertAdjacentElement('afterend',learning);
 const forecastHistory=document.createElement('section');
 forecastHistory.id='forecastHistoryPanel';forecastHistory.className='panel';
-forecastHistory.innerHTML='<h3>Histórico de decisões da IA</h3><p class="muted small">Cada execução do painel é registrada para avaliação posterior. O histórico não representa desempenho comprovado enquanto as janelas não forem avaliadas.</p><div id="forecastHistorySummary" class="notice">Carregando histórico...</div><div id="forecastPerformanceSummary" class="notice" style="margin-top:10px">Aguardando amostra avaliada...</div><div id="forecastHistoryList" class="list"></div><button type="button" id="refreshForecastHistory">Atualizar histórico</button>';
+forecastHistory.innerHTML='<h3>Histórico de decisões da IA</h3><p class="muted small">Cada execução do painel é registrada para avaliação posterior. O histórico não representa desempenho comprovado enquanto as janelas não forem avaliadas.</p><div id="forecastHistorySummary" class="notice">Carregando histórico...</div><div id="forecastPerformanceSummary" class="notice" style="margin-top:10px">Aguardando amostra avaliada...</div><div id="forecastHistoryList" class="list"></div><button type="button" id="loadMoreForecastHistory" hidden>Carregar mais registros</button><button type="button" id="refreshForecastHistory">Atualizar histórico</button>';
 learning.insertAdjacentElement('afterend',forecastHistory);
 const fh=s=>forecastHistory.querySelector(s);
 const $=s=>learning.querySelector(s);
@@ -745,12 +745,30 @@ async function refresh(){
   $('#learningOpen').innerHTML=open.map(x=>'<article class="item"><strong>'+esc(x.symbol)+' • '+esc(x.interval)+' • '+(x.expected_direction==='up'?'Alta':'Baixa')+'</strong><p>'+esc(x.thesis)+'</p><p class="small">Preço de referência: '+esc(x.entry_price)+' • Confiança: '+esc(x.confidence)+'</p><label>Preço observado no encerramento</label><input type="number" step="any" min="0" data-realized="'+esc(x.id)+'" placeholder="Informe o preço atual/observado"><button type="button" class="primary" data-resolve="'+esc(x.id)+'" style="margin-top:8px">Encerrar e avaliar</button></article>').join('')||'<div class="empty">Nenhuma hipótese em aberto.</div>';
  }catch(e){$('#learningSummary').textContent=e.message;}
 }
+let forecastHistoryItems=[],forecastHistoryOffset=0,forecastHistoryHasMore=false;
+function renderForecastHistoryList(){
+ const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:8});
+ fh('#forecastHistoryList').innerHTML=forecastHistoryItems.map(x=>{
+  const d=x.decision||{};
+  const title=esc(x.symbol)+' • '+esc(x.interval)+' • '+(x.decision_status==='proposta'?'PROPOSTA':'SEM ENTRADA');
+  const levels=x.decision_status==='proposta'?'<p>Direção: '+esc(d.direction)+' • Entrada: '+fmt(d.entry)+' • Stop: '+fmt(d.stop_loss)+' • Alvo: '+fmt(d.take_profit)+' • R:R 1:'+fmt(d.risk_reward)+'</p>':'<p>'+esc(d.reason||'Nenhuma entrada validada.')+'</p>';
+  const outcomes=Object.entries(x.evaluation||{}).map(([h,v])=>h+': '+(v.status==='evaluated'?fmt(v.return_pct)+'%'+(v.direction_correct===null?'':' ('+(v.direction_correct?'acerto':'erro')+')'):esc(v.status||'pendente'))).join(' • ');
+  return '<article class="item"><strong>'+title+'</strong><p class="small muted">Observado: '+esc(x.observed_at||'')+' • Registro: '+esc(x.id||'')+'</p>'+levels+'<p class="small">Resultado por horizonte (variação bruta, sem custos): '+esc(outcomes||'Aguardando avaliação')+'</p><p class="small muted">Avaliação: '+esc(x.evaluation_status||'pending')+' • '+esc(x.provider||'')+' / '+esc(x.model||'')+'</p></article>';
+ }).join('')||'<div class="empty">Nenhuma decisão registrada ainda. Execute uma análise pelo painel de IA para iniciar o histórico.</div>';
+ const more=fh('#loadMoreForecastHistory');
+ more.hidden=!forecastHistoryHasMore;
+ more.textContent='Carregar mais 50 registros';
+}
 async function refreshForecasts(){
  try{
   const evaluationRun=await api('/api/market/forecasts/evaluate?limit=3',{method:'POST'}).catch(e=>({errors:[{detail:e.message}]}));
-  const data=await api('/api/market/forecasts?limit=500');
+  const data=await api('/api/market/forecasts?limit=50&offset=0');
+  forecastHistoryItems=data.items||[];
+  forecastHistoryOffset=forecastHistoryItems.length;
+  forecastHistoryHasMore=Boolean(data.has_more);
+  renderForecastHistoryList();
   const s=data.summary||{};
-  fh('#forecastHistorySummary').innerHTML='<strong>Registros:</strong> '+(s.total??0)+' • <strong>Propostas:</strong> '+(s.proposals??0)+' • <strong>Sem entrada:</strong> '+(s.no_entry??0)+' • <strong>Concluídas:</strong> '+(s.completed_evaluation??0)+' • <strong>Parciais:</strong> '+(s.partial_evaluation??0)+' • <strong>Pendentes:</strong> '+(s.pending_evaluation??0)+' • <strong>Atualizados agora:</strong> '+(evaluationRun.updated??0)+(evaluationRun.errors?.length?' • <strong>Avisos:</strong> '+evaluationRun.errors.length:'');
+  fh('#forecastHistorySummary').innerHTML='<strong>Registros totais:</strong> '+(data.total_count??s.total??0)+' • <strong>Janela estatística:</strong> '+(s.window_records??0)+' • <strong>Propostas na janela:</strong> '+(s.proposals??0)+' • <strong>Sem entrada:</strong> '+(s.no_entry??0)+' • <strong>Concluídas:</strong> '+(s.completed_evaluation??0)+' • <strong>Parciais:</strong> '+(s.partial_evaluation??0)+' • <strong>Pendentes:</strong> '+(s.pending_evaluation??0)+' • <strong>Atualizados agora:</strong> '+(evaluationRun.updated??0)+(evaluationRun.errors?.length?' • <strong>Avisos:</strong> '+evaluationRun.errors.length:'');
   const perf=data.performance_summary||{};
   const groups=(perf.groups||[]).slice(0,10);
   const performanceRows=groups.map(g=>{
@@ -759,17 +777,22 @@ async function refreshForecasts(){
    return '<tr><td>'+esc(g.symbol)+'</td><td>'+esc(g.interval)+'</td><td>'+esc(g.horizon)+'</td><td>'+esc(g.source)+'</td><td>'+esc(g.regime)+'</td><td>'+esc(g.direction)+'</td><td>'+esc(g.n)+'</td><td>'+esc(g.sample_status)+'</td><td>'+esc(accuracy)+'</td><td>'+esc(g.mean_directional_return_pct==null?'—':g.mean_directional_return_pct+'%')+'</td></tr>';
   }).join('');
   fh('#forecastPerformanceSummary').innerHTML='<strong>Desempenho direcional por grupo</strong><p class="small muted">Janela dos últimos '+esc(perf.records_in_window??0)+' registros • '+esc(perf.evaluated_horizons??0)+' horizontes avaliados • '+esc(perf.neutral_outcomes??0)+' neutros • '+esc(perf.non_directional_outcomes??0)+' sem direção • '+esc(perf.invalid_outcomes??0)+' inválidos • '+esc(perf.insufficient_sample_groups??0)+' grupos abaixo de n='+esc(perf.min_samples_for_metrics??30)+'. Métricas ocultas em amostras pequenas.</p>'+(groups.length?'<div class="table-wrap"><table><thead><tr><th>Ativo</th><th>Timeframe</th><th>Horizonte</th><th>Fonte</th><th>Regime</th><th>Direção</th><th>n</th><th>Estado da amostra</th><th>Acurácia / IC95%</th><th>Retorno direcional médio bruto</th></tr></thead><tbody>'+performanceRows+'</tbody></table></div>':'<div class="empty">Ainda não há amostra direcional avaliada suficiente para formar grupos.</div>')+'<p class="small muted">Acurácia só aparece com n mínimo de 30; IC95% Wilson. Mesmo n ≥ 100 continua descritivo, não calibrado. Retornos brutos excluem taxas, spread, slippage e funding.</p>';
-  const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:8});
-  fh('#forecastHistoryList').innerHTML=(data.items||[]).slice(0,10).map(x=>{
-   const d=x.decision||{};
-   const title=esc(x.symbol)+' • '+esc(x.interval)+' • '+(x.decision_status==='proposta'?'PROPOSTA':'SEM ENTRADA');
-   const levels=x.decision_status==='proposta'?'<p>Direção: '+esc(d.direction)+' • Entrada: '+fmt(d.entry)+' • Stop: '+fmt(d.stop_loss)+' • Alvo: '+fmt(d.take_profit)+' • R:R 1:'+fmt(d.risk_reward)+'</p>':'<p>'+esc(d.reason||'Nenhuma entrada validada.')+'</p>';
-   const outcomes=Object.entries(x.evaluation||{}).map(([h,v])=>h+': '+(v.status==='evaluated'?fmt(v.return_pct)+'%'+(v.direction_correct===null?'':' ('+(v.direction_correct?'acerto':'erro')+')'):esc(v.status||'pendente'))).join(' • ');
-   return '<article class="item"><strong>'+title+'</strong><p class="small muted">Observado: '+esc(x.observed_at||'')+' • Registro: '+esc(x.id||'')+'</p>'+levels+'<p class="small">Resultado por horizonte (variação bruta, sem custos): '+esc(outcomes||'Aguardando avaliação')+'</p><p class="small muted">Avaliação: '+esc(x.evaluation_status||'pending')+' • '+esc(x.provider||'')+' / '+esc(x.model||'')+'</p></article>';
-  }).join('')||'<div class="empty">Nenhuma decisão registrada ainda. Execute uma análise pelo painel de IA para iniciar o histórico.</div>';
+
  }catch(e){fh('#forecastHistorySummary').textContent=e.message;}
 }
 window.centralRefreshForecasts=refreshForecasts;
+fh('#loadMoreForecastHistory').addEventListener('click',async()=>{
+ const button=fh('#loadMoreForecastHistory');button.disabled=true;
+ try{
+  const page=await api('/api/market/forecasts?limit=50&offset='+forecastHistoryOffset);
+  const seen=new Set(forecastHistoryItems.map(item=>item.id));
+  forecastHistoryItems=forecastHistoryItems.concat((page.items||[]).filter(item=>!seen.has(item.id)));
+  forecastHistoryOffset=Number(page.offset||0)+(page.items||[]).length;
+  forecastHistoryHasMore=Boolean(page.has_more);
+  renderForecastHistoryList();
+ }catch(e){fh('#forecastHistorySummary').textContent=e.message;}
+ finally{button.disabled=false;}
+});
 fh('#refreshForecastHistory').addEventListener('click',refreshForecasts);
 $('#saveHypothesis').addEventListener('click',async()=>{
  const d=window.centralLastReport;
