@@ -64,7 +64,7 @@
 
 ## Pendências atuais de engenharia
 
-- [ ] P0: manter README, matriz, Roadmap, este arquivo, mapa mental e issue #29 reconciliados com main e Render; remover estados antigos que contradigam evidências recentes.
+- [x] P0: reconciliação documental executada em 30/12/2026 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental e issue #29 atualizados com PRs #127–#142 e Render live.
 - [ ] P1: concluir auditoria de seleção de fonte e estados de conectores/frescor/cobertura por plataforma. Não confundir capacidade declarada com conexão ativa.
 - [ ] P1: validação visual/mobile/desktop e E2E permanece adiada a pedido do CEO.
 - [ ] P2: paper trade mantém o spread observado na entrada como premissa de saída; spread histórico de saída e impacto de mercado não são observados.
