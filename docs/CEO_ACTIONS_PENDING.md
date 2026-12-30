@@ -1,14 +1,14 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PRs #173–#182.  
+**Revisão:** 30/12/2026 após PRs #173–#184.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, issues ou repositório.
 
 ## Estado atual — evidência técnica
 
-- Main contém PRs #145 e #149–#182 integradas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
-- **Render:** deploy mais recente `dep-dcqgdd3l550s73bnr41g` está `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`, inclui a PR #180. Build/deploy succeeded; logs confirmam startup, `GET /` 200 e `GET /health` 200. AutoDeploy desligado.
-- **CI completo mais recente:** PR #180, run `52758998383`, 433 testes, resultado `OK` em 6,809s. O catálogo completo está no mapa mental (36 módulos). Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
+- Main contém PRs #145 e #149–#184 integradas; PRs #181 e #183 encerradas como duplicatas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
+- **Render:** deploy atualmente live `dep-dcqgdd3l550s73bnr41g`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`, inclui PR #180. PR #184 já está integrada e altera runtime/UI; aguarda novo deploy manual. AutoDeploy desligado.
+- **CI completo mais recente:** PR #184, run `52761015620`, 440 testes, resultado `OK` em 7,429s. O catálogo completo está no mapa mental (36 módulos/440 testes). Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
 - Neon não foi alterado manualmente nesta continuidade. Nenhuma credencial foi publicada, nenhuma permissão de trading foi habilitada e nenhuma ordem real foi enviada.
 
 ## Entregas recentes confirmadas
@@ -21,13 +21,13 @@
 - **PR #178:** navegação mobile/tablet mantém os sete rótulos de grupo, scroll-snap e alvos de toque de 40–42 px.
 - **PR #179:** CI por impacto; mudanças localizadas executam testes afetados e regressões relevantes, com suíte completa em alterações transversais ou por execução manual.
 - **PR #180:** walk-forward seleciona por mediana e estabilidade de blocos internos; CI completo aprovou 433 testes e deploy Render `dep-dcqgdd3l550s73bnr41g` está `live`.
-- **PR #182:** ajuste de eficiência do seletor CI integrado; run `52759765320` aprovou 12 testes direcionados em 0,001s. Nenhuma mudança de runtime ou deploy.
-- **Mapa mental:** catálogo completo de 36 módulos/435 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
+- **PR #182:** ajuste de eficiência do seletor CI integrado; run `52759765320` aprovou 12 testes direcionados em 0,001s. Nenhuma mudança de runtime ou deploy.\n- **PR #184:** provenance do spread automático integrada; run `52761015620` aprovou 440 testes; deploy Render manual pendente.
+- **Mapa mental:** catálogo completo de 36 módulos/440 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
 
 ## Pendências de engenharia que permanecem
 
 - [ ] **Avaliação automática:** cursor persistente concluído; a cada chamada são examinadas até 500 linhas e processadas até três previsões maduras. Não existe cron/worker permanente; o processamento é disparado pela atualização autenticada do histórico. Se for necessário processamento contínuo sem abrir o painel, planejar worker gratuito apenas após análise de limites/custos.
-- [ ] **Walk-forward e seleção:** PR #180 usa validação interna por mediana e proporção positiva antes do OOS externo. Permanece pendente ampliar amostras OOS além de 999 candles e avaliar estabilidade por regime; a nova seleção não elimina múltiplos testes nem sobreajuste.
+- [ ] **Walk-forward e seleção:** PR #180 usa validação interna por mediana e proporção positiva antes do OOS externo. Permanece pendente ampliar amostras OOS além de 999 candles e avaliar estabilidade por regime; a nova seleção não elimina múltiplos testes nem sobreajuste.\n- [x] **Spread de saída automática:** PR #184 usa snapshot do livro Spot apenas na janela -5s/+30s do candle gatilho, grava origem/defasagem e usa fallback explícito fora dela. Histórico bid-ask exato não é fornecido pela API depth.
 - [ ] **Spread de saída automático:** fechamento manual consulta o livro atual; o monitor automático ainda não tem histórico bid-ask sincronizado com o candle de gatilho.
 - [ ] **Plataformas adicionais:** Futures/Options/Margin seguem contexto público read-only; MT5 depende da ponte local; IQ Option/Quotex usam CSV manual. Não usar scraping ou automação de sessão.
 - [ ] **UX completa:** código recebeu as melhorias #174–#178, mas redesign completo, acessibilidade e responsividade real em Android/desktop ainda não foram validados visualmente.
