@@ -37,7 +37,7 @@ from central.binance_options import OptionsDataError, fetch_options_context
 from central.binance_margin import MarginDataError, fetch_margin_context
 from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 from central.global_news import fetch_global_central_bank_news
-from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
+from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, resolve_automatic_exit_spread, summarize_paper_trades
 from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient, _snapshot_freshness_reason
 from central.ai_providers import call_compatible, provider_model, resolve_provider
@@ -1833,6 +1833,7 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
     checked = closed = 0
     results: list[dict[str, Any]] = []
     cache: dict[tuple[str, str], list[list]] = {}
+    order_book_cache: dict[str, dict[str, Any] | None] = {}
     for trade in open_trades[:20]:
         symbol = str(trade.get("symbol", "")).upper()
         interval = str(trade.get("interval") or "")
@@ -1847,11 +1848,21 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
             outcome = evaluate_stop_target(trade, cache[key], trade.get("created_at"))
             checked += 1
             if outcome["status"] == "triggered":
+                if symbol not in order_book_cache:
+                    try:
+                        order_book_cache[symbol] = analyze_order_book(
+                            fetch_order_book(symbol, limit=5)
+                        )
+                    except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
+                        order_book_cache[symbol] = None
+                spread_details = resolve_automatic_exit_spread(
+                    order_book_cache[symbol], outcome["exit_observed_at"]
+                )
                 updated = close_paper_trade(
                     trade, outcome["exit_price"],
                     "Binance Spot public klines • monitor automático",
                     outcome["exit_observed_at"], outcome["exit_reason"],
-                    outcome["trigger_candle"],
+                    outcome["trigger_candle"], **spread_details,
                 )
                 saved = store.update_paper_trade_if_unchanged(trade["id"], trade, updated)
                 if saved:
@@ -1862,6 +1873,11 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
                         "trigger_price": outcome["trigger_price"],
                         "exit_price": saved.get("exit_price"),
                         "net_pnl": saved.get("net_pnl"),
+                        "exit_spread_bps": saved.get("exit_spread_bps"),
+                        "exit_spread_source": saved.get("exit_spread_source"),
+                        "exit_spread_observed_at": saved.get("exit_spread_observed_at"),
+                        "exit_spread_observed_at_source": saved.get("exit_spread_observed_at_source"),
+                        "exit_spread_lag_seconds": saved.get("exit_spread_lag_seconds"),
                         "candle_close_at": outcome["exit_observed_at"],
                     })
                 else:
@@ -1880,7 +1896,7 @@ def monitor_paper_trades(_: str = Depends(require_ceo)) -> dict[str, Any]:
         "checked": checked, "closed": closed,
         "open_positions": len(open_trades), "not_checked_limit": remaining,
         "results": results,
-        "warning": "Monitoramento por candles fechados da Binance Spot. A verificação ocorre quando o painel está aberto; não é vigilância 24/7. A vela que já estava em formação ao abrir a posição é ignorada para não usar máximas/mínimas anteriores à entrada. Se stop e alvo forem tocados no mesmo candle, o simulador assume stop primeiro.",
+        "warning": "Monitoramento por candles fechados da Binance Spot; ocorre quando o painel está aberto, não é vigilância 24/7. O spread de saída usa snapshot público do livro somente se o horário local de recebimento estiver entre 5s antes e 30s depois do fechamento do candle gatilho; fora dessa janela ou em falha, usa o spread de entrada e registra o fallback. A API depth não fornece histórico bid-ask do instante do gatilho; o snapshot é uma aproximação temporal, não um fill nem um book histórico. A vela que já estava em formação ao abrir a posição é ignorada. Se stop e alvo forem tocados no mesmo candle, o simulador assume stop primeiro.",
     }
 
 
@@ -2019,6 +2035,7 @@ def close_paper_trade_endpoint(
         exit_spread_bps = None
         exit_spread_source = "entry_spread_fallback"
         exit_spread_observed_at = None
+        exit_spread_observed_at_source = None
         try:
             order_book = analyze_order_book(fetch_order_book(trade["symbol"], limit=5))
             candidate_spread_bps = float(order_book["spread_bps"])
@@ -2027,6 +2044,7 @@ def close_paper_trade_endpoint(
             exit_spread_bps = candidate_spread_bps
             exit_spread_source = "Binance Spot public order book at manual close"
             exit_spread_observed_at = order_book.get("observed_at")
+            exit_spread_observed_at_source = order_book.get("observed_at_source")
         except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
             # A manual paper close remains possible; provenance records the entry-spread fallback.
             pass
@@ -2035,6 +2053,7 @@ def close_paper_trade_endpoint(
             exit_spread_bps=exit_spread_bps,
             exit_spread_source=exit_spread_source,
             exit_spread_observed_at=exit_spread_observed_at,
+            exit_spread_observed_at_source=exit_spread_observed_at_source,
         )
         result = store.update_paper_trade_if_unchanged(trade_id, trade, updated)
         if result is None:
