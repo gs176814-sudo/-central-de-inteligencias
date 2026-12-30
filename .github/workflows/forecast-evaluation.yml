@@ -25,10 +25,10 @@ jobs:
         run: |
           if [[ -n "${CENTRAL_CEO_TOKEN}" ]]; then
             if [[ ${#CENTRAL_CEO_TOKEN} -lt 32 ]]; then
-    echo "::error title=Invalid CENTRAL_CEO_TOKEN::The secret must contain at least 32 characters."
-    exit 1
-  fi
-  echo "configured=true" >> "$GITHUB_OUTPUT"
+              echo "::error title=Invalid CENTRAL_CEO_TOKEN::The secret must contain at least 32 characters."
+              exit 1
+            fi
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
