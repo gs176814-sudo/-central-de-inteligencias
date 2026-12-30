@@ -39,14 +39,15 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
     try:
         fee_bps = float(data.get("fee_bps", 10))
         slippage_bps = float(data.get("slippage_bps", 0))
+        spread_bps = float(data.get("spread_bps", 0))
     except (TypeError, ValueError) as exc:
         raise ValueError("Taxa ou slippage inválidos.") from exc
     if not _SYMBOL.fullmatch(symbol):
         raise ValueError("Símbolo inválido.")
-    if not all(isfinite(x) for x in (fee_bps, slippage_bps)):
+    if not all(isfinite(x) for x in (fee_bps, slippage_bps, spread_bps)):
         raise ValueError("Taxas devem ser finitas.")
-    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100:
-        raise ValueError("Taxa e slippage devem ficar entre 0 e 100 bps.")
+    if not 0 <= fee_bps <= 100 or not 0 <= slippage_bps <= 100 or not 0 <= spread_bps <= 1000:
+        raise ValueError("Taxa e slippage devem ficar entre 0 e 100 bps; spread entre 0 e 1000 bps.")
 
     stop = _positive_number(data["stop_price"], "Stop") if data.get("stop_price") is not None else None
     target = _positive_number(data["target_price"], "Alvo") if data.get("target_price") is not None else None
@@ -65,9 +66,10 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
     if len(source) > 160 or len(thesis) > 2000 or len(invalidation) > 1000:
         raise ValueError("Metadados excedem o tamanho permitido.")
 
-    entry = entry_reference * (1 + slippage_bps / 10000)
+    half_spread = spread_bps / 20000
+    entry = entry_reference * (1 + slippage_bps / 10000 + half_spread)
     notional = entry * quantity
-    stop_effective = stop * (1 - slippage_bps / 10000) if stop is not None else None
+    stop_effective = stop * (1 - slippage_bps / 10000 - half_spread) if stop is not None else None
     risk_per_unit = max(entry - stop_effective, 0) if stop_effective is not None else None
     origin = str(data.get("origin") or "manual_unlinked")
     if origin not in {"manual_unlinked", "approved_proposal"}:
@@ -86,6 +88,7 @@ def open_paper_trade(data: dict[str, Any]) -> dict[str, Any]:
         "price_drift_from_approval_pct": data.get("price_drift_from_approval_pct") if origin == "approved_proposal" else None,
         "entry_reference_price": entry_reference, "entry_price": entry,
         "quantity": quantity, "fee_bps": fee_bps, "slippage_bps": slippage_bps,
+        "spread_bps": spread_bps,
         "entry_notional": round(notional, 8),
         "entry_fee": round(notional * fee_bps / 10000, 8),
         "source": source or None, "observed_at": observed_at,
@@ -193,11 +196,12 @@ def close_paper_trade(
         quantity = _positive_number(trade["quantity"], "Quantidade")
         fee_bps = float(trade["fee_bps"])
         slippage_bps = float(trade.get("slippage_bps", 0))
+        spread_bps = float(trade.get("spread_bps", 0))
     except (TypeError, ValueError, KeyError) as exc:
         raise ValueError("Dados da operação inválidos.") from exc
-    if not all(isfinite(x) for x in (fee_bps, slippage_bps)):
+    if not all(isfinite(x) for x in (fee_bps, slippage_bps, spread_bps)):
         raise ValueError("Custos devem ser finitos.")
-    exit_effective = reference * (1 - slippage_bps / 10000)
+    exit_effective = reference * (1 - slippage_bps / 10000 - spread_bps / 20000)
     gross = (exit_effective - entry) * quantity
     exit_fee = exit_effective * quantity * fee_bps / 10000
     entry_fee = entry * quantity * fee_bps / 10000
