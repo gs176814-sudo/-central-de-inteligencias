@@ -44,7 +44,7 @@
 - PR #131 integrada e CI verde; publicação manual concluída no deploy `dep-dcq5r53rjlhs73f83e0g`, status `live`; AutoDeploy desligado.
 - PR #132 e PR #133 integradas; CI pós-merge da #132 aprovado; deploy manual `dep-dcq5ub59el5s73futs10` iniciado. Confirmar `live` e health checks.
 - **PR #135 — curva completa do backtest:** integrada por squash em `6e26ebcb760cfd6775b651bc3d10f76923b68ea0`; CI PR `52655433681` concluído com sucesso (`unit-tests`). Remove truncamento de 200 observações da equity curve; limite de entrada permanece em 500 candles. Teste regressivo com 500 candles reconstrói max drawdown a partir da curva retornada. Publicada no Render no deploy `dep-dcq5vcd9el5s73fv1hd0`, commit `6bd4174af69d4ba5b02c1934d891b7fb895ba769`, status `live`; logs confirmam inicialização, `/` HTTP 200 e `/health` HTTP 200.
-- **PR #136 — integridade OHLCV no backtest:** aberta em https://github.com/gs176814-sudo/-central-de-inteligencias/pull/136. Adiciona validação de OHLC finito/positivo, coerência high/low com open/close e volume finito/não negativo; inclui testes regressivos. CI run `52655841606` queued na última consulta; não integrada nem publicada.
+- **PR #136 — integridade OHLCV no backtest:** integrada por squash em `a017dac8b403317ad0a8b5582a620e7cf41c8bd0`; CI PR `52655841606` concluído com sucesso (`unit-tests`). Valida OHLC finito/positivo, coerência high/low com open/close e volume finito/não negativo; testes regressivos adicionados. Deploy Render pendente.
 - Auditoria histórica contínua de requisitos de produto, UX, tema, navegação, agentes e corretoras. Não declarar o escopo histórico completo.
 
 ## Prioridades
