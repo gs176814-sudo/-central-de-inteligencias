@@ -556,6 +556,37 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(walk_forward.call_args.kwargs["test_window"], 100)
         fetch.assert_called_once()
 
+    @patch("central.server.fetch_klines", return_value=[["candle-1"], ["candle-2"]])
+    @patch("central.server.fetch_futures_context", return_value={
+        "status": "partial", "mark_price": 100.0, "open_interest_contracts": None,
+    })
+    @patch("central.server.fetch_options_context", return_value={
+        "status": "available", "active_contract_count": 12, "selected_contract_count": 1,
+    })
+    def test_connector_status_checks_public_feeds_without_private_margin_access(
+        self, options, futures, spot
+    ):
+        response = self.client.get("/api/connectors/status?symbol=BTCUSDT", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        platforms = {item["id"]: item for item in response.json()["platforms"]}
+        self.assertEqual(platforms["binance_spot"]["status"], "available")
+        self.assertEqual(platforms["binance_futures"]["status"], "partial")
+        self.assertTrue(platforms["binance_futures"]["mark_price_available"])
+        self.assertEqual(platforms["binance_options"]["status"], "available")
+        self.assertEqual(platforms["binance_options"]["active_contract_count"], 12)
+        self.assertEqual(platforms["binance_margin"]["status"], "not_checked")
+        self.assertEqual(platforms["mt5"]["status"], "not_seen")
+        self.assertEqual(platforms["iq_option"]["status"], "manual_csv_only")
+        self.assertEqual(platforms["quotex"]["status"], "manual_csv_only")
+        self.assertTrue(all(item["execution_enabled"] is False for item in platforms.values()))
+        spot.assert_called_once_with("BTCUSDT", "1h", 2)
+        futures.assert_called_once_with("BTCUSDT")
+        options.assert_called_once_with("BTCUSDT", 1)
+
+    def test_connector_status_rejects_invalid_symbol_before_network_checks(self):
+        response = self.client.get("/api/connectors/status?symbol=BTC/USDT", headers=self.headers)
+        self.assertEqual(response.status_code, 422)
+
     @patch("central.server.fetch_margin_context", return_value={
         "status": "available", "symbol": "BTCUSDT",
         "market": "Binance Cross Margin", "cross_margin_pair_available": True,
