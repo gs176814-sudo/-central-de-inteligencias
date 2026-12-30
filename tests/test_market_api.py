@@ -824,6 +824,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["checked"], 1)
         self.assertEqual(evaluate.call_args.args[0]["id"], old_created["id"])
 
+    @patch("central.server.evaluate_market_forecast")
     def test_forecast_evaluation_cursor_reaches_records_beyond_first_500(self, evaluate):
         from datetime import datetime, timedelta, timezone
         from central.server import configured_store
