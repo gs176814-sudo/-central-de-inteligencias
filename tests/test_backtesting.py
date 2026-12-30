@@ -41,7 +41,14 @@ class BacktestTests(unittest.TestCase):
         result = run_sma_backtest(make_candles(closes), fee_bps=10, slippage_bps=5)
         self.assertGreater(result["trades"], 0)
         self.assertAlmostEqual(result["equity_curve"][-1]["equity"], result["final_equity"], places=7)
-        self.assertGreaterEqual(result["max_drawdown_pct"], 0)
+        peak = result["initial_capital"]
+        expected_drawdown = 0.0
+        for point in result["equity_curve"]:
+            peak = max(peak, point["equity"])
+            if peak > 0:
+                expected_drawdown = max(expected_drawdown, (peak - point["equity"]) / peak * 100)
+        self.assertAlmostEqual(result["max_drawdown_pct"], round(expected_drawdown, 6), places=6)
+        self.assertGreater(result["max_drawdown_pct"], 0)
 
     def test_rejects_unsorted_candles(self):
         candles = make_candles([100.0] * 80)
