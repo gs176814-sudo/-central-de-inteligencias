@@ -76,7 +76,8 @@ class BrowserControlApiTests(unittest.TestCase):
             "origin": "https://example.test", "idempotency_key": "inspect-test-000002",
         }).json()["command"]
         device_headers = {"Authorization": "Bearer " + device["device_token"]}
-        self.client.get("/api/browser/device/next", headers=device_headers)
+        claimed = self.client.get("/api/browser/device/next", headers=device_headers)
+        self.assertEqual(claimed.status_code, 200, claimed.text)
         payload = {"command_id": created["id"], "lease_token": claimed.json()["command"]["lease_token"], "status": "completed",
                    "result": {"ok": True, "title": "Fixture", "text": "Página de teste"}}
         result = self.client.post("/api/browser/device/result", headers=device_headers, json=payload)
