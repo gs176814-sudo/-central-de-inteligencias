@@ -5,7 +5,8 @@
 - Implementação local/in-memory, exclusivamente simulada.
 - Sem HTTP, WebSocket, SDK de corretora, credenciais ou adaptador externo.
 - `execution_enabled` é sempre `false`; construtores rejeitam `true`.
-- O gateway exige resultado `dry_run_ready` do simulador anterior.
+- O gateway exige resultado `dry_run_ready` do simulador anterior, hash idêntico ao payload e flags explícitas de não execução.
+- O gateway exige `kill_switch_active=False`; kill switch ativo ou indisponível bloqueia em fail-closed.
 - O ID de cliente e o hash do payload são usados para idempotência.
 - O módulo não reserva saldo, não envia ordens e não representa execução em mercado.
 
