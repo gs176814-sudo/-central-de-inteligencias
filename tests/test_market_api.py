@@ -32,6 +32,7 @@ def market_snapshot():
         "technical_evidence": {
             "status": "validated", "sample_size": 100,
             "ohlc_validation": "passed", "chronological_order": "strictly_increasing",
+            "timestamp_validation": "passed",
         },
         "indicators": {
             "sma20": 98.0,
