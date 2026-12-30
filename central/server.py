@@ -2661,7 +2661,9 @@ def evaluate_market_forecasts(
             errors.append({"symbol": str(item.get("symbol", ""))[:20], "detail": str(exc)[:200]})
     for item in eligible[:limit]:
         try:
-            if item.get("source") == "MetaTrader5 local bridge":
+            market_data_source = str(item.get("market_data_source") or "")
+            recorded_source = str(item.get("source") or "")
+            if market_data_source == "MetaTrader5" or recorded_source == "MetaTrader5 local bridge":
                 mt5_data = store.get_mt5_snapshot(item.get("symbol", ""), item.get("interval", ""))
                 if not mt5_data:
                     errors.append({
@@ -2673,8 +2675,9 @@ def evaluate_market_forecasts(
                 evaluated = apply_forecast_evaluation(
                     item, candles, source_label="MetaTrader 5 closed candle"
                 )
-            elif str(item.get("source", "")).startswith("Manual CSV:"):
-                venue = str(item.get("source", "")).split(":", 1)[1].strip()
+            elif market_data_source.startswith("Manual CSV:") or recorded_source.startswith("Manual CSV:"):
+                csv_source = market_data_source if market_data_source.startswith("Manual CSV:") else recorded_source
+                venue = csv_source.split(":", 1)[1].strip()
                 manual_data = store.get_manual_market_snapshot(
                     venue, item.get("symbol", ""), item.get("interval", "")
                 )
