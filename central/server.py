@@ -34,7 +34,7 @@ from central.forecast_evaluation import apply_forecast_evaluation, evaluate_mark
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
 from central.binance_margin import MarginDataError, fetch_margin_context
-from central.backtesting import run_sma_backtest
+from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, summarize_paper_trades
 from central.risk_engine import calculate_long_spot_size
@@ -334,6 +334,18 @@ class BacktestInput(BaseModel):
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
     spread_bps: float = Field(ge=0, le=1000)
+
+
+class BacktestWalkForwardInput(BaseModel):
+    symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
+    interval: str = "1h"
+    limit: int = Field(default=500, ge=300, le=500)
+    initial_capital: float = Field(default=1000.0, gt=0)
+    fee_bps: float = Field(default=10.0, ge=0, le=100)
+    slippage_bps: float = Field(default=5.0, ge=0, le=100)
+    spread_bps: float = Field(ge=0, le=1000)
+    train_window: int = Field(default=200, ge=200, le=400)
+    test_window: int = Field(default=100, ge=50, le=200)
 
 
 class LearningObservationInput(BaseModel):
@@ -1963,6 +1975,28 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
             spread_bps=payload.spread_bps,
+        )
+        result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/market/backtest/walk-forward")
+def historical_walk_forward_backtest(
+    payload: BacktestWalkForwardInput, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    """Run expanding-window in-sample selection and later out-of-sample tests."""
+    try:
+        symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
+        candles = fetch_klines(symbol, interval, limit)
+        result = run_walk_forward_backtest(
+            candles, initial_capital=payload.initial_capital,
+            fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
+            spread_bps=payload.spread_bps,
+            train_window=payload.train_window, test_window=payload.test_window,
         )
         result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
         return result
