@@ -24,9 +24,11 @@ A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `G
 ## Walk-forward expanding-window
 
 - Parâmetros candidatos: SMA rápida 10/20/30 e lenta 40/50/60.
-- Em cada fold, seleção é feita apenas com dados anteriores ao bloco de teste.
-- Seleção in-sample prioriza retorno líquido; desempate por menor drawdown e maior número de trades.
-- Bloco OOS vem depois do treino, sem usar candles futuros na seleção.
+- Em cada fold externo, o bloco OOS vem depois do treino e não participa da seleção.
+- Dentro do treino, cada candidato SMA é avaliado em blocos internos sequenciais de 50 candles, com 100 candles iniciais de histórico antes da primeira validação.
+- A seleção prioriza a mediana do retorno líquido dos blocos internos; desempata por proporção de blocos positivos, mediana do drawdown e número de trades.
+- O retorno do período completo de treino continua exibido apenas como métrica descritiva; não é mais o objetivo principal de seleção.
+- As janelas internas usam somente dados anteriores ao teste OOS externo. Isso reduz a dependência de um único retorno agregado in-sample, mas não elimina sobreajuste, múltiplos testes nem a necessidade de amostras maiores.
 - Cada fold começa com capital inicial próprio; o retorno agregado é composto entre folds. Não representa uma única carteira contínua com posições carregadas.
 - Com limite 999 e janelas padrão 200/100, podem existir até sete folds completos, dependendo do tamanho efetivo da amostra.
 

@@ -7,6 +7,7 @@ This is an educational simulation, not a live strategy or a performance promise.
 from __future__ import annotations
 
 from math import isfinite
+from statistics import median
 from typing import Any
 
 
@@ -176,7 +177,7 @@ def run_walk_forward_backtest(
     fee_bps: float = 10.0, slippage_bps: float = 5.0, spread_bps: float = 0.0,
     train_window: int = 200, test_window: int = 100,
 ) -> dict[str, Any]:
-    """Expanding-window parameter selection with strictly later OOS test windows."""
+    """Select parameters on inner validation blocks, then evaluate on a later outer OOS block."""
     if not isinstance(candles, list) or len(candles) > 999:
         raise ValueError("Walk-forward aceita no máximo 999 candles.")
     if (not isinstance(train_window, int) or not isinstance(test_window, int)
@@ -187,6 +188,8 @@ def run_walk_forward_backtest(
 
     fast_candidates = (10, 20, 30)
     slow_candidates = (40, 50, 60)
+    inner_initial_train = 100
+    inner_validation_window = 50
     folds: list[dict[str, Any]] = []
     compounded_equity = float(initial_capital)
     train_end = train_window
@@ -198,22 +201,56 @@ def run_walk_forward_backtest(
             for slow in slow_candidates:
                 if fast >= slow:
                     continue
-                result = run_sma_backtest(
+                in_sample = run_sma_backtest(
                     training, initial_capital=initial_capital,
                     fee_bps=fee_bps, slippage_bps=slippage_bps,
                     spread_bps=spread_bps, fast_period=fast, slow_period=slow,
                 )
-                candidates.append(result)
+                inner_results = []
+                for inner_train_end in range(
+                    inner_initial_train,
+                    train_end - inner_validation_window + 1,
+                    inner_validation_window,
+                ):
+                    inner_test_end = inner_train_end + inner_validation_window
+                    inner_result = run_sma_backtest(
+                        training[:inner_test_end], initial_capital=initial_capital,
+                        fee_bps=fee_bps, slippage_bps=slippage_bps,
+                        spread_bps=spread_bps, fast_period=fast, slow_period=slow,
+                        evaluation_start_index=inner_train_end - 1,
+                    )
+                    inner_results.append(inner_result)
+                if not inner_results:
+                    raise ValueError("Treino não contém blocos suficientes para validação interna.")
+
+                inner_returns = [float(item["net_return_pct"]) for item in inner_results]
+                inner_drawdowns = [float(item["max_drawdown_pct"]) for item in inner_results]
+                positive_ratio = (
+                    sum(value > 0 for value in inner_returns) / len(inner_returns) * 100.0
+                )
+                candidates.append({
+                    **in_sample,
+                    "training_validation_folds_count": len(inner_results),
+                    "training_validation_median_net_return_pct": median(inner_returns),
+                    "training_validation_positive_fold_ratio_pct": positive_ratio,
+                    "training_validation_median_drawdown_pct": median(inner_drawdowns),
+                    "training_validation_total_trades": sum(
+                        int(item["trades"]) for item in inner_results
+                    ),
+                })
+
         if not candidates:
             raise ValueError("Nenhuma combinação SMA válida para a janela de treino.")
         selected = max(
             candidates,
             key=lambda item: (
-                item["net_return_pct"],
-                -item["max_drawdown_pct"],
-                item["trades"],
+                item["training_validation_median_net_return_pct"],
+                item["training_validation_positive_fold_ratio_pct"],
+                -item["training_validation_median_drawdown_pct"],
+                item["training_validation_total_trades"],
             ),
         )
+
         test_end = train_end + test_window
         out_of_sample = run_sma_backtest(
             candles[:test_end], initial_capital=initial_capital,
@@ -234,6 +271,17 @@ def run_walk_forward_backtest(
             "selected_fast_period": selected["fast_period"],
             "selected_slow_period": selected["slow_period"],
             "training_net_return_pct": selected["net_return_pct"],
+            "training_validation_folds_count": selected["training_validation_folds_count"],
+            "training_validation_median_net_return_pct": round(
+                selected["training_validation_median_net_return_pct"], 6
+            ),
+            "training_validation_positive_fold_ratio_pct": round(
+                selected["training_validation_positive_fold_ratio_pct"], 6
+            ),
+            "training_validation_median_drawdown_pct": round(
+                selected["training_validation_median_drawdown_pct"], 6
+            ),
+            "training_validation_total_trades": selected["training_validation_total_trades"],
             "out_of_sample_net_return_pct": out_of_sample["net_return_pct"],
             "out_of_sample_buy_hold_return_pct": out_of_sample["buy_hold_return_pct"],
             "out_of_sample_max_drawdown_pct": out_of_sample["max_drawdown_pct"],
@@ -243,7 +291,13 @@ def run_walk_forward_backtest(
 
     return {
         "method": "expanding_window_walk_forward",
-        "parameter_selection": "Maior retorno líquido in-sample; desempate por menor drawdown e maior número de trades.",
+        "parameter_selection": (
+            "Mediana do retorno líquido em blocos internos sequenciais do treino; "
+            "desempate por proporção de blocos positivos, mediana do drawdown e trades."
+        ),
+        "parameter_selection_method": "inner_expanding_validation_median_return",
+        "inner_validation_initial_train_candles": inner_initial_train,
+        "inner_validation_window_candles": inner_validation_window,
         "initial_capital_per_fold": round(initial_capital, 8),
         "out_of_sample_compounded_final_equity": round(compounded_equity, 8),
         "out_of_sample_compounded_return_pct": round((compounded_equity / initial_capital - 1) * 100, 6),
@@ -257,8 +311,9 @@ def run_walk_forward_backtest(
             "quoted_spread_bps": spread_bps,
         },
         "limitations": [
-            "Janela expansiva: cada fold seleciona parâmetros somente com candles anteriores ao teste.",
-            "Grade pequena SMA10/20/30 × SMA40/50/60; seleção pelo retorno líquido in-sample pode sobreajustar.",
+            "Cada fold usa blocos internos sequenciais, todos anteriores ao bloco OOS externo, para selecionar parâmetros.",
+            "A mediana e a proporção de blocos positivos reduzem a dependência de um único retorno agregado do treino, mas não eliminam múltiplos testes nem sobreajuste.",
+            "Grade pequena SMA10/20/30 × SMA40/50/60; resultados dependem da amostra e dos custos informados.",
             "Cada janela OOS é simulada com capital inicial próprio; retorno agregado é composto entre folds, não uma carteira contínua com posições carregadas.",
             "OHLC é proxy mid/indicativo; spread é premissa do usuário, não histórico bid-ask.",
             "Não inclui profundidade, impacto de mercado, latência, funding, margem ou execução parcial.",
