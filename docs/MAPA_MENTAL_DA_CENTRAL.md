@@ -1275,3 +1275,13 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **Limite de acesso:** a integração Render consegue listar nomes de variáveis, mas não lê valores; a integração GitHub não permite consultar o valor nem confirmar a presença do secret diretamente. O log do workflow é a evidência operacional disponível para confirmar que o secret foi injetado.
 - Nenhuma variável foi alterada, nenhum deploy foi disparado e nenhum segredo foi lido ou exposto nesta auditoria. Execução financeira continua desabilitada; nenhuma ordem foi enviada.
 - **Status:** variável Render `CENTRAL_API_TOKEN` presente — confirmado; secret GitHub `CENTRAL_CEO_TOKEN` — não configurado/injetado no run auditado; workflow protegido — executou com sucesso, avaliação ignorada; validação operacional após cadastrar secret — pendente.
+
+
+## Reconciliação com a conversa paralela — PR #198 — 30/12/2026
+
+- Recuperado do histórico: a PR #198 foi criada para substituir a branch divergente da PR #193, reconciliando o painel de evidências de mercado diretamente sobre a `main`.
+- **Estado confirmado na consulta atual:** PR #198 aberta, não integrada; branch `reconcile/market-evidence-dashboard-main`; HEAD `17b1ac22d4c369f8db304e6ddd89c6c15b6a13ee`; 2 commits, 8 arquivos, +516/-71 linhas. URL: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/198
+- Escopo declarado: preservar validações recentes de volume/liquidez e integrar evidências agregadas de 20 candles, qualidade OHLC, continuidade, profundidade multi-faixa e gates do radar. A PR declara substituir a #193 após validação CI.
+- **CI:** o histórico da conversa registra um primeiro CI reprovado por formatação do spread (`2.5` versus `2.5000`) e uma correção aplicada; o segundo CI estava em execução naquele momento. A consulta atual confirmou estado da PR, mas não confirmou conclusão verde do CI. Portanto, aprovação, merge e deploy permanecem não comprovados nesta atualização.
+- **Reconciliação da PR #193:** não marcar como concluída nem encerrada como substituída até confirmar CI verde e integração da PR #198; após isso, registrar encerramento da #193, deploy manual Render (AutoDeploy desligado) e validação funcional do painel.
+- Esta seção complementa a auditoria do secret GitHub/Render registrada acima. A pendência `CENTRAL_CEO_TOKEN` continua independente da PR #198.
