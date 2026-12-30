@@ -420,6 +420,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
         latest_taker_buy_quote / latest_quote_volume
         if has_exchange_trade_evidence else None
     )
+    price_action = _analyze_price_action(opens, highs, lows, closes, volumes, open_times, volume_ratio)
 
     if price > sma20 > sma50 and 50 <= rsi14 < 70:
         bias = "altista"
