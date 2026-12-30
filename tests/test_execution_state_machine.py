@@ -8,6 +8,13 @@ from central.execution_state_machine import (
 
 
 HASH = "a" * 64
+DRY_RUN = {
+    "state": "dry_run_ready",
+    "payload_hash": HASH,
+    "execution_enabled": False,
+    "broker_request_sent": False,
+    "live_execution_available": False,
+}
 
 
 class ExecutionStateMachineTests(unittest.TestCase):
@@ -138,7 +145,7 @@ class ExecutionStateMachineTests(unittest.TestCase):
     def test_gateway_requires_dry_run_approval(self):
         gateway = SimulatedExecutionGateway()
         with self.assertRaises(StateTransitionError):
-            gateway.submit(client_order_id="g-1", payload_hash=HASH, quantity="1", dry_run_ready=False)
+            gateway.submit(client_order_id="g-1", payload_hash=HASH, quantity="1", dry_run_result={"state": "rejected"})
 
     def test_gateway_is_local_only_and_live_execution_cannot_be_enabled(self):
         gateway = SimulatedExecutionGateway()
@@ -148,7 +155,7 @@ class ExecutionStateMachineTests(unittest.TestCase):
 
     def test_gateway_submit_creates_only_simulated_acknowledgement(self):
         gateway = SimulatedExecutionGateway()
-        result = gateway.submit(client_order_id="g-2", payload_hash=HASH, quantity="1", dry_run_ready=True)
+        result = gateway.submit(client_order_id="g-2", payload_hash=HASH, quantity="1", dry_run_result=DRY_RUN)
         self.assertEqual(result["state"], "acknowledged")
         self.assertEqual(result["external_order_id"], "sim-g-2")
         self.assertFalse(gateway.execution_enabled)
