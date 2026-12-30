@@ -40,7 +40,15 @@ class IntegratedWorkflowTests(unittest.TestCase):
     def test_marks_missing_macro_and_order_book_data(self):
         report = build_integrated_report(self.snapshot)
         self.assertEqual(report["roles"][1]["status"], "dados insuficientes")
-        self.assertEqual(report["roles"][3]["status"], "dados insuficientes")
+        self.assertEqual(report["roles"][3]["status"], "parcial")
+        self.assertIn("Livro de ofertas", report["roles"][3]["finding"])
+        no_volume_or_book = dict(self.snapshot)
+        no_volume_or_book["volume_evidence"] = {"status": "unavailable"}
+        no_volume_or_book["liquidity_status"] = "unavailable"
+        self.assertEqual(
+            build_integrated_report(no_volume_or_book)["roles"][3]["status"],
+            "dados insuficientes",
+        )
 
     def test_reports_official_macro_values_when_available(self):
         snapshot = dict(self.snapshot)
