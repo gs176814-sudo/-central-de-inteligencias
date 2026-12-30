@@ -2119,7 +2119,7 @@ def connector_status(
                 "name": "IQ Option",
                 "status": "manual_csv_only",
                 "last_used": latest_source_use(("iq option",)),
-                "detail": "Último uso de CSV, se houver; não existe conexão ativa nem API varejista oficial confirmada.",
+                "detail": "Última previsão registrada com origem CSV, se houver; não verifica uploads nem conexão ativa.",
                 "execution_enabled": False,
             },
             {
@@ -2127,7 +2127,7 @@ def connector_status(
                 "name": "Quotex",
                 "status": "manual_csv_only",
                 "last_used": latest_source_use(("quotex",)),
-                "detail": "Último uso de CSV, se houver; não existe conexão ativa nem automação de sessão/ordens.",
+                "detail": "Última previsão registrada com origem CSV, se houver; não verifica uploads nem conexão ativa.",
                 "execution_enabled": False,
             },
         ],
