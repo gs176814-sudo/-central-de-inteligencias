@@ -866,6 +866,28 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["execution"], "disabled")
         fetch.assert_called_once_with("BTCUSDT")
 
+    def test_market_forecast_history_endpoint_paginates_and_reports_total(self):
+        store = configured_store()
+        for index in range(3):
+            store.create_market_forecast({
+                "kind": "market_forecast", "symbol": f"BTCUSDT{index}", "interval": "1h",
+                "decision_status": "sem_entrada", "evaluation_status": "pending", "evaluation": {},
+            })
+        first = self.client.get(
+            "/api/market/forecasts?limit=2&offset=0", headers=self.headers
+        )
+        second = self.client.get(
+            "/api/market/forecasts?limit=2&offset=2", headers=self.headers
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json()["total_count"], 3)
+        self.assertTrue(first.json()["has_more"])
+        self.assertFalse(second.json()["has_more"])
+        self.assertEqual(len(first.json()["items"]), 2)
+        self.assertEqual(len(second.json()["items"]), 1)
+        self.assertEqual(first.json()["summary"]["window_records"], 3)
+
     def test_market_forecast_history_requires_ceo_authentication(self):
         response = self.client.get("/api/market/forecasts")
         self.assertEqual(response.status_code, 401)
