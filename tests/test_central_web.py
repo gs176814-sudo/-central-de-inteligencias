@@ -278,6 +278,8 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("/api/market/forecasts?limit=1", self.html)
         self.assertIn("Não é monitoramento em tempo real", self.html)
         self.assertIn("Provedor:", self.html)
+        self.assertIn("Provedor IA", self.html)
+        self.assertIn("g.provider", self.html)
         self.assertIn("Modelo:", self.html)
         self.assertIn("Latência:", self.html)
         self.assertIn("Fallback de:", self.html)
