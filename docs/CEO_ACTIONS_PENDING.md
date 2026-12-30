@@ -1,6 +1,6 @@
 # Pendências da Central de Inteligências
 
-**Revisão:** 30/12/2026 — PR #130 CI aprovado; aguardando integração  
+**Revisão:** 30/12/2026 — PR #130 integrada; CI pós-merge pendente  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, em issues ou no repositório. Inserir credenciais somente nos painéis oficiais.
 
 ## Estado publicado — evidência técnica
@@ -12,7 +12,7 @@
 - PR #120 integrada: atalhos IQ Option/Quotex abrem importação CSV com origem pré-selecionada.
 - CI PR #127: run `52644313794` e pós-merge `52644538387`, ambos sucesso, 369 testes.
 - PR #128 integrada: run `52646807121` sucesso; corrige rótulo do provedor no painel dos sete agentes para refletir o provedor efetivo. Main commit `3aff5bb8e0ca30579c2211b09c7887b8aa89c996`; publicação Render pendente.
-- PR #129 foi encerrada sem merge como substituída pela PR #130 após a reconciliação segura. A branch original `fix/order-book-snapshot-integrity` e seu histórico foram preservados. PR #130 (`fix/order-book-integrity-mainline`) está aberta, baseada exatamente na main `018688551bc36b456d4e057387775216d4ce6f2a`, com HEAD `5c0e64120bab1113f6fd87381ec171209a40dfd8`; comparação 2 commits à frente/0 atrás, merge-base igual à main. CI run `52649759415` concluiu com sucesso (`unit-tests`, workflow `Python tests`). GitHub reporta `mergeable=true`. Não houve merge nem deploy; PR #130 aguarda decisão de integração. PR #130: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/130. Não houve merge nem publicação no Render.
+- PR #130 foi integrada por squash em 30/12/2026, commit `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e` (atual `main`). PR #129 permanece encerrada sem merge como substituída, com branch/histórico preservados. O CI pós-merge `52650411321` foi disparado para o commit de merge e está queued na última consulta; o CI pré-merge `52649759415` havia passado (`unit-tests`). Nenhum deploy Render foi iniciado; AutoDeploy está desligado. Próximo gate: CI pós-merge verde, então deploy manual aprovado pelo CEO e validação /health e /.
 - Render: deploy `dep-dcq4v8o473hc739s2b80` live; logs pós-deploy confirmaram inicialização, `GET /health` HTTP 200 e `GET /` HTTP 200.
 - A evidência acima não substitui teste funcional visual pelo CEO nem E2E autenticado.
 
@@ -31,7 +31,9 @@
 - [ ] Publicar PR #128 no Render e confirmar `/` e `/health` HTTP 200.
 - [x] Reaplicar o escopo da PR #129 sobre a main atual em branch nova, sem force-push/rebase da branch original: PR #130 criada a partir de `018688551bc36b456d4e057387775216d4ce6f2a`; comparação 2 à frente/0 atrás.
 - [x] CI `52649759415` da PR #130 aprovado (`unit-tests`); diff limitado a `central/market_intelligence.py` e `tests/test_order_book.py`, comparação 2 à frente/0 atrás e GitHub `mergeable=true`.
-- [ ] Decisão do CEO sobre integrar PR #130 na main. PR #129 encerrada sem merge como substituída; branch e histórico originais preservados. Não houve deploy.
+- [x] CEO autorizou e PR #130 foi integrada por squash em `25a1d1f06d1d181ad4b9402f3bde4c33c8e5698e`; PR #129 encerrada como substituída, branch/histórico preservados.
+- [ ] Aguardar CI pós-merge `52650411321` concluir e aprovar.
+- [ ] Após CI verde, obter autorização do CEO para deploy manual no Render; AutoDeploy permanece desligado.
 - [x] Publicar o novo main no Render; deploy `dep-dcq4v8o473hc739s2b80` live e endpoints básicos respondendo HTTP 200. AutoDeploy continua desligado.
 - [x] **PR #122 — seleção explícita de fonte:** integrada no commit `323991f20ca6928b5694ceb88b86e3b434a96e1a`. CI PR `52637263281` e pós-merge `52637496215` aprovados. Render deploy `dep-dcq4683rjlhs73f2kmhg` live; `/` e `/health` responderam HTTP 200. PRs #117 e #121 encerradas como branches obsoletas.
 - [x] **PR #111 — ordenação do endpoint de auditoria:** fechada como redundante após confirmar que main já espera `updated` antes de `created`; o diff da PR alterava somente essa expectativa.
