@@ -53,6 +53,14 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("SESSÃO EXPIRADA • CLIQUE EM CONECTAR BANCO", self.html)
         self.assertIn("central-session-expired", self.html)
 
+    def test_paper_risk_and_manual_trade_include_quoted_spread(self):
+        self.assertIn('id="paperSpread"', self.html)
+        self.assertIn("Informe 0 se desconhecido", self.html)
+        self.assertIn("Informe o spread total em bps", self.html)
+        self.assertIn("spread_bps:n('paperSpread')", self.html)
+        self.assertIn("spread_bps:Number($('#paperSpread').value)", self.html)
+        self.assertIn("d.quoted_spread_bps", self.html)
+
     def test_paper_trading_uses_restored_http_only_session_without_token(self):
         start = self.html.index("const panel=document.getElementById('paperTradingPanel')")
         end = self.html.index("</script>", start)
