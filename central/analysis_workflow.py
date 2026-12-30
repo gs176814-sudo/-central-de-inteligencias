@@ -171,7 +171,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             "finding": (
                 volume_note + ". " +
                 (
-                    f"Spread observado: {liquidity.get('spread_bps', 'n/d')} pontos-base; "
+                    f"Spread observado: {float(liquidity['spread_bps']):.4f} pontos-base; "
                     f"{liquidity.get('depth_side_bias', 'desequilíbrio não informado')} no livro. "
                     "A leitura é momentânea e não confirma fluxo executado."
                     if liquidity and liquidity.get("spread_bps") is not None else "Livro de ofertas, spread e profundidade indisponíveis."
