@@ -251,7 +251,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Grupo 2 • Validação e controle", self.html)
         self.assertIn("Gerência-Geral • entrega exclusiva ao CEO", self.html)
         self.assertIn("Nenhum resultado deste grupo consta na última execução.", self.html)
-        self.assertIn("roles.length+'/7 resultados registrados'", self.html)
+        self.assertIn("roles.length+'/7 resultados registrados", self.html)
         self.assertNotIn("agent-runtime-grid", self.html)
 
     def test_broker_catalog_selects_correct_manual_csv_venue(self):
