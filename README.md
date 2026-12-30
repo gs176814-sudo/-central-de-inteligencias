@@ -32,6 +32,7 @@ Plataforma web em evolução, especializada em inteligência de mercado e tradin
 - PR #180 integrada: walk-forward seleciona parâmetros pela mediana e estabilidade dos blocos internos anteriores ao OOS; CI run `52758998383` aprovou 433 testes em 6,809s. Publicada no Render: deploy `dep-dcqgdd3l550s73bnr41g` `live`, commit `59b4d9af04bbb8ea769c7a90e01fec0f04b58c40`; logs confirmam startup e HTTP 200 em `/` e `/health`.
 - PR #182 integrada: seletor ignora Markdown/RST/AsciiDoc conhecido em diffs mistos e executa a suíte dedicada ao próprio seletor; CI run `52759765320` aprovou 12 testes direcionados. PR #182 não altera runtime e não exige deploy. PR #183 foi encerrada como duplicata da #182.
 - PR #185 integrada em `cb359ed4ae5a6256d85702fb82456388e42c4902`: workflow GitHub Actions agenda avaliação de previsões a cada 15 minutos e aceita execução manual, com limite de três por chamada e sem ordens. CI run `52761854283` aprovou 440 testes em 3,893s. Ativação depende do secret Actions `CENTRAL_CEO_TOKEN` com o mesmo valor do `CEO_TOKEN` do Render; sem o secret, o workflow não chama a API.
+- PR #186 integrada em `bb5ecb502f7a11ac1d93d06fff4ebb81b44fbf95`: resumo de performance histórica agora separa provedores de IA e mostra a dimensão na UI. CI direcionado `52763220741` aprovado (142 testes selecionados); catálogo atual 36 módulos/441 testes. Deploy Render manual pendente.
 - PR #184 integrada: monitor automático de paper trades usa spread do livro Spot somente quando o snapshot local chega entre -5s e +30s do candle gatilho; fora da janela registra fallback para spread de entrada. CI run `52761015620` aprovou 440 testes em 7,429s. Publicada no Render `dep-dcqgimnb9u1s73cnd250` `live`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`; logs confirmam startup e HTTP 200.
 - Catálogo atual: 36 módulos e 435 métodos de teste. Última suíte completa: #180 com 433 testes; validação posterior do seletor: #182 com 12 testes específicos. Não repetir suíte completa sem novo impacto técnico.
 
@@ -95,6 +96,8 @@ Funcionalidades já implementadas no código:
 - PR #140 foi encerrada sem merge e substituída pela PR #141.
 
 **Ação pendente para ativar a avaliação agendada:** adicionar `CENTRAL_CEO_TOKEN` em GitHub → Settings → Secrets and variables → Actions, com o mesmo valor do `CEO_TOKEN` do Render. Não envie o token pelo chat.
+
+**Última publicação Render atualmente live:** deploy `dep-dcqgimnb9u1s73cnd250` (commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`), inclui PR #184. PR #186 altera API/UI e aguarda publicação manual; AutoDeploy desligado.
 
 **Última publicação Render:** deploy `dep-dcqgimnb9u1s73cnd250`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`, inclui PR #184. Build/deploy succeeded; logs confirmam `Application startup complete`, `/health` 200, `/` 200, `/api/session/status` 200 e `POST /api/paper/trades/monitor` 200. AutoDeploy desligado.
 
