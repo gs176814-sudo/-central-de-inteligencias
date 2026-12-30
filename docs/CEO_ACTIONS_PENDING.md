@@ -1,14 +1,14 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PRs #173–#187; PRs #186/#187 aguardam deploy; cron depende do secret CEO.  
+**Revisão:** 30/12/2026 após PRs #173–#188; deploy #186/#187 em andamento; PR #188 aguarda próximo deploy; cron depende do secret CEO.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, issues ou repositório.
 
 ## Estado atual — evidência técnica
 
 - Main contém PRs #145 e #149–#184 integradas; PRs #181 e #183 encerradas como duplicatas. PRs #146–#148 foram encerradas/substituídas; PR #149 é a fonte explícita padrão.
-- **Render:** deploy live `dep-dcqgimnb9u1s73cnd250`, commit `f4faf28708f83ef7d12b0bb69d10a129d1d96289`, inclui PR #184. PRs #186/#187 aguardam deploy manual conjunto. AutoDeploy desligado.
-- **CI completo mais recente:** PR #185, run `52761854283`, 440 testes, resultado `OK` em 3,893s. PR #186 run `52763220741` aprovou 142 testes e PR #187 run `52764202262` aprovou 74 testes direcionados. Catálogo completo: 36 módulos/441 testes. Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
+- **Render:** deploy `dep-dcqgs07b9u1s73cobg80` para commit `820ee3033aeb6f249413bb194de64aa543773722` está `update_in_progress`; build/startup e HTTP 200 observados. Deploy duplicado `dep-dcqgs8ol691s73aa28n0` está queued. PR #188 ainda não está publicado. AutoDeploy desligado.
+- **CI completo mais recente:** PR #188, run `52765470290`, 445 testes, resultado `OK` em 5,106s. PR #186 aprovou 142 testes e PR #187 aprovou 74 testes direcionados. Catálogo completo: 36 módulos/445 testes. Não repetir a suíte inteira sem mudança de código, falha/cancelamento ou razão técnica documentada.
 - Neon não foi alterado manualmente nesta continuidade. Nenhuma credencial foi publicada, nenhuma permissão de trading foi habilitada e nenhuma ordem real foi enviada.
 
 ## Entregas recentes confirmadas
@@ -25,8 +25,9 @@
 - **PR #185:** workflow GitHub Actions integrado em `cb359ed4ae5a6256d85702fb82456388e42c4902`; agendamento a cada 15 minutos + `workflow_dispatch`, limitado a três previsões maduras por chamada. CI `52761854283` aprovou 440 testes em 3,893s. Depende do secret Actions `CENTRAL_CEO_TOKEN` com o mesmo valor do Render `CEO_TOKEN`; sem ele, nenhuma chamada é feita.
 - **PR #184:** provenance do spread automático integrada; run `52761015620` aprovou 440 testes; deploy `dep-dcqgimnb9u1s73cnd250` está `live`.
 - **PR #186:** performance de previsões separada por provedor de IA; run `52763220741` aprovou 142 testes direcionados. Altera API/UI; deploy Render manual pendente.
-- **PR #187:** regras de evidência para Volume e Liquidez e Analista Técnico; run `52764202262` aprovou 74 testes direcionados. Altera runtime; deploy Render manual pendente.
-- **Mapa mental:** catálogo único consolidado, sem inventário duplicado; 36 módulos/441 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
+- **PR #187:** regras de evidência para Volume e Liquidez e Analista Técnico; run `52764202262` aprovou 74 testes direcionados. Está incluída no deploy em andamento.
+- **PR #188:** gates de frescor e liquidez no Radar; run `52765470290` aprovou 445 testes completos. Próximo deploy manual pendente.
+- **Mapa mental:** catálogo único consolidado, sem inventário duplicado; 36 módulos/445 testes e protocolo trabalha → registra → trabalha → registra; espelho público sincronizado.
 
 ## Pendências de engenharia que permanecem
 
