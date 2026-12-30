@@ -1,4 +1,4 @@
-> ## Estado confirmado — 30/12/2026 (após PR #179)
+> ## Estado confirmado — 30/12/2026 (após PR #180)
 >
 > - PR #145 integrada e publicada: spread atual do livro Spot é consultado no fechamento manual de paper trade; fallback auditável.
 > - PR #149 integrada e publicada: Binance Spot é a fonte padrão explícita; source=auto permanece opt-in legado; MT5/CSV selecionados não fazem fallback silencioso.
@@ -22,14 +22,16 @@
 > - **PR #175:** cartões dos sete papéis agrupados pelos estágios reais do runtime.
 > - **PR #176:** Inteligência de Mercado organizada por função, preservando os painéis existentes.
 > - **PR #177:** CI acionado por caminhos relevantes; alterações somente documentais não disparam a suíte Python.
-> - **PR #178:** navegação mobile/tablet mantém rótulos dos grupos, rolagem com snap e alvos de toque 40–42 px.\n- **PR #179:** CI seleciona testes pelo impacto do diff, preserva fallback fail-safe para suíte completa e mantém execução manual integral; merge `3984bc71be7e5694d244f694096d7217e2266141`.
-> - **CI completo mais recente:** run `52758523782`, 432 testes, `OK` (4,371s). PR #179 introduziu seleção incremental; suíte completa continua manualmente disponível.
+> - **PR #178:** navegação mobile/tablet mantém rótulos dos grupos, rolagem com snap e alvos de toque 40–42 px.
+- **PR #180:** walk-forward com validação interna por mediana/estabilidade e bloco OOS externo preservado; merge `6dd2efe6195c727cf01d59599afbf32f40a528fc`; CI run `52758998383` aprovou 433 testes.
+- **PR #179:** CI seleciona testes pelo impacto do diff, preserva fallback fail-safe para suíte completa e mantém execução manual integral; merge `3984bc71be7e5694d244f694096d7217e2266141`.
+> - **CI completo mais recente:** run `52758998383`, 433 testes, `OK` (6,809s). PR #179 introduziu seleção incremental; suíte completa continua manualmente disponível.
 > - **Render:** deploy `dep-dcqg51jl550s73bmv7ag` `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`, descendente do merge #178. Startup, `/`, `/health` e `/api/session/status` responderam 200.
 > - Validação visual/E2E manual do CEO permanece adiada; nenhuma ordem real ou permissão de trading foi habilitada.
 
 # ROADMAP — Central de Inteligências
 
-**Revisão:** 30/12/2026 — PRs #145 e #149–#179 integradas; Render live após PR #178 (PR #179 não altera runtime)  
+**Revisão:** 30/12/2026 — PRs #145 e #149–#180 integradas; Render pendente após alteração de runtime na PR #180  
 **Produto:** plataforma web de inteligência de mercado e trading multi-plataforma.  
 **Governança:** CEO decide e aprova; ChatGPT coordena arquitetura e engenharia.  
 **Restrição permanente:** orçamento R$ 0; nenhuma ordem financeira real; somente análise e paper trading.
@@ -38,7 +40,7 @@
 
 ## Estado de referência
 
-- Main contém PRs #127–#179 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
+- Main contém PRs #127–#180 integradas, com PRs #146–#148 encerradas sem merge e substituídas pela PR #149. PR #140 foi encerrada sem merge e substituída pela PR #141.
 - PR #142: squash `8bdc81d3cc668d423a30bbbc4b07a37031c13f97`; CI `52661151240` aprovado (394 testes).
 - Render: deploy mais recente `dep-dcqg51jl550s73bmv7ag`, status `live`, commit `1d1f0d429639d02deb1e38d8f2334c354183a586`; logs confirmam `Application startup complete`, `GET /` HTTP 200, `GET /health` HTTP 200 e `GET /api/session/status` HTTP 200.
 - AutoDeploy Render desligado; publicação é manual. O deploy atual inclui o código das PRs #173–#178. PR #177 altera somente workflow de CI; o commit de deploy é descendente do merge #178.
@@ -81,22 +83,22 @@
 
 ## Trabalho em andamento
 
-- [x] P0: reconciliação documental atualizada após PR #179 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 36 módulos/432 testes e protocolo incremental registrados.
+- [x] P0: reconciliação documental atualizada após PR #180 — README, matriz de integração, FORECAST_EVALUATION, Roadmap, CEO_ACTIONS_PENDING, mapa mental, espelho público e issue #29 alinhados; catálogo de 36 módulos/433 testes e protocolo incremental registrados.
 - [x] P1: fonte explícita e linhagem histórica concluídas para novas previsões. PR #149 define Binance Spot como padrão explícito nas rotas de análise/agentes; `source=auto` permanece opt-in legado; MT5/CSV não fazem fallback silencioso. PR #162 protege persistência do rótulo e agrupamento estatístico por fonte; PR #164 persiste `market_data_source` e usa o tipo estruturado no roteamento de avaliação. Registros antigos não são retroativamente preenchidos, mas mantêm fallback pelo campo `source`. Radar permanece Binance Spot-only por escopo.
 - [x] **PR #143 — status on-demand de conectores:** integrada por squash em `726da379421aee6458d1fc1c641bec873e0ebdcd`; CI `52662706521` aprovado (397 testes) e publicação concluída em deploy posterior. Verifica feeds públicos Spot/Futures/Options; Margin fica não verificado sem credencial; MT5/CSV mostram apenas último uso registrado, sem afirmar conexão ativa.
 - [x] PR #174 integrou o chat do Gerente-Geral à Visão Geral; PR #175 agrupou os sete papéis; PR #176 organizou a Inteligência de Mercado; PR #178 melhorou a navegação mobile/tablet. [ ] Validar visualmente a experiência final em Android/desktop quando o CEO liberar; não confundir testes estáticos com aceite visual.
 - [ ] P2: refinar o spread de saída em paper trading. PR #145 passou a consultar o livro Spot no fechamento manual e registra fallback; o monitoramento automático ainda depende da premissa disponível e não há histórico completo de spread para reconstruir saídas.
 - [x] PR #173 implementa cursor persistente para avaliação histórica: varredura cronológica em janelas de até 500, até três previsões maduras processadas por chamada, retomada após reload/restart e proteção contra sobrescrita concorrente. [ ] Avaliar apenas se houver necessidade um worker contínuo; hoje o processamento é acionado ao atualizar o histórico autenticado. PR #167 continua limitado a 999 candles fechados; isso não demonstra robustez estatística.
-- [ ] P2: avaliar walk-forward com amostras maiores e objetivos de seleção alternativos somente após evidência. PR #167 permite até 999 candles e mais janelas OOS; a grade SMA10/20/30 × SMA40/50/60 e seleção por retorno in-sample ainda podem sobreajustar.
+- [ ] P2: ampliar amostras OOS além do teto atual de 999 candles e avaliar estabilidade em múltiplos regimes. PR #180 substituiu o retorno agregado in-sample pela mediana/proporção positiva de blocos internos; isso reduz sensibilidade a um único período, mas não elimina múltiplos testes nem sobreajuste.
 - [ ] P3: Futures, Options, Margin, MT5, IQ Option e Quotex permanecem com limites atuais; só ampliar após feed, risco, custos, payoff e paper trading específicos.
-- [x] PRs #173–#179 integradas; CI #179 aprovou 432 testes e Render está live. PR #179 altera apenas CI/testes, sem novo deploy. Não há PR de código aberta nesta continuidade. Não iniciar teste manual do CEO até autorização.
+- [x] PRs #173–#180 integradas; CI #180 aprovou 433 testes. PR #180 altera runtime e UI; deploy Render manual pendente. PR #181 foi fechada como duplicata sem código integrado. Não iniciar teste manual do CEO até autorização.
 
 ## Prioridades
 
 ### P0 — integridade e documentação
 1. Manter CI, PRs, estado de produção e limitações documentados com evidência.
 2. Reconciliar mensagens antigas de capacidade com conectores efetivamente disponíveis; nunca induzir credenciais nem contornar HTTP 451.
-5. Manter o catálogo de 36 módulos/432 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
+5. Manter o catálogo de 36 módulos/433 testes no mapa mental; executar testes direcionados antes da suíte completa e não repetir a bateria já aprovada no mesmo SHA.
 3. Manter README, matriz, pendências do CEO, mapa mental e issues alinhados ao main e ao Render.
 4. Preservar legado de execução isolado; não executar nem incorporar módulos antigos de envio de ordens.
 
