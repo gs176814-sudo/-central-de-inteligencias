@@ -106,14 +106,6 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertIn("2.5", role["finding"])
         self.assertTrue(any("n/d" in item for item in role["evidence"]))
 
-    def test_partial_order_book_fields_do_not_crash_or_claim_completion(self):
-        snapshot = dict(self.snapshot)
-        snapshot["liquidity_status"] = "partial"
-        snapshot["liquidity"] = {"spread_bps": 2.5}
-        role = build_integrated_report(snapshot)["roles"][3]
-        self.assertEqual(role["status"], "parcial")
-        self.assertIn("2.5", role["finding"])
-        self.assertTrue(any("n/d" in item for item in role["evidence"]))
 
     def test_reports_order_book_spread_and_depth_when_available(self):
         snapshot = dict(self.snapshot)
