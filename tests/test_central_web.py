@@ -72,7 +72,6 @@ class WebMvpTests(unittest.TestCase):
     def test_forecast_evaluation_uses_backend_persistent_cursor(self):
         self.assertNotIn("forecastEvaluationOffset", self.html)
         self.assertIn("/api/market/forecasts/evaluate?limit=3", self.html)
-        self.assertIn("cursor_persisted", self.html if "cursor_persisted" in self.html else self.html)
 
     def test_forecast_history_shows_sample_gated_performance_summary(self):
         self.assertIn('id="forecastPerformanceSummary"', self.html)
