@@ -351,7 +351,7 @@ def analyze_klines(symbol: str, interval: str, candles: list[list]) -> dict:
             "volume_20_values": volumes[-20:],
             "volume_method": "Volume relativo = volume do último candle fechado dividido pela média dos 20 candles fechados imediatamente anteriores; o candle avaliado não participa da própria referência.",
             "quote_volume_available": has_exchange_trade_evidence,
-            "taker_buy_ratio_method": "Volume financeiro de compras agressoras / volume financeiro total do candle; somente quando a fonte fornece contagem de negócios e campos de volume financeiro coerentes.",
+            "taker_buy_ratio_method": "Volume financeiro de compras agressoras / volume financeiro total agregado do candle Binance; não é Trade Tape individual nem contém timestamp de cada execução.",
             "method": "SMA: média aritmética dos fechamentos; RSI14: suavização de Wilder, inicializada pela média simples dos primeiros 14 retornos e atualizada recursivamente; níveis: máxima/mínima dos últimos 20 candles; volume relativo: último candle fechado dividido pela média dos 20 candles anteriores.",
             "rsi14_formula": "Seed: média dos ganhos/perdas dos primeiros 14 retornos. Depois, média_Wilder_t = (média_Wilder_(t-1) * 13 + valor_t) / 14. RSI = 100 - 100/(1 + RS), RS = média_Wilder_ganhos / média_Wilder_perdas. Os vetores completos e as médias iniciais/finais permitem reproduzir o cálculo."
         },
