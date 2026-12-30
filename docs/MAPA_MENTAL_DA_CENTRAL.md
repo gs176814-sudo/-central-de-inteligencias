@@ -908,3 +908,43 @@ O catálogo completo, a matriz de seleção e a política de execução ficam ex
 - **CI:** run `52768217314`, workflow Python tests, em `in_progress` na última consulta. Ainda não há resultado de aprovação/falha; não declarar os testes aprovados nem integrar/deployar antes da conclusão.
 - **Escopo de validação esperado pelo seletor:** `test_market_intelligence.py`, `test_market_api.py`, `test_analysis_workflow.py` e `test_order_book.py`. Confirmar a lista efetiva na etapa “Select impacted test modules” do run.
 - **Próximo passo:** acompanhar o run `52768217314`; corrigir falhas reais e executar apenas os módulos impactados novamente. Depois de CI aprovado, atualizar catálogo/contagem, integrar PR #189 e publicar pelo Render com smoke checks. Testes manuais/E2E do CEO continuam separados.
+
+
+## Fechamento técnico — análise de mercado, volume, liquidez e evidências — 30/12/2026
+
+### Entrega integrada — PR #190
+
+- **PR #190:** merged por squash em 72a090fcf450f66199c1d11cc1dbf9aaf41890f2.
+- Branch validada: improve/market-volume-liquidity-evidence; SHA final antes do merge: 627432e1a4a5e01a499fb5197e4e5b12ace60e98.
+- Arquivos alterados: central/market_intelligence.py, central/server.py, central/web/index.html, tests/test_market_intelligence.py, tests/test_market_api.py.
+- **Volume relativo corrigido:** o volume do último candle fechado é comparado com a média dos 20 candles fechados anteriores; o candle avaliado não contamina a própria referência.
+- **Volume Binance:** a análise agora expõe volume na moeda-base, volume financeiro na moeda de cotação, contagem de negócios e proporção de compras agressoras quando os campos OHLCV da Binance são coerentes e verificáveis.
+- A proporção de compras agressoras é explicitamente um **agregado do candle Kline**; não é Trade Tape individual nem contém timestamp de cada execução. Não afirmar fluxo individual sem fonte própria de negócios executados.
+- **Proveniência preservada:** MT5 continua identificado como tick_volume, que não equivale necessariamente a volume negociado; CSV manual continua sendo volume informado pela fonte, sem validação independente do significado.
+- **Rompimentos:** seguem exigindo fechamento além da máxima/mínima dos 20 candles anteriores. A expansão de volume de 1,5x é exibida como heurística descritiva, nunca como regra universal ou sinal autônomo.
+- **Liquidez:** o gate agora confere consistência entre melhor bid/ask, preço médio, spread em bps, profundidade bid/ask, imbalance e timestamp de recebimento local recente (janela de 30 segundos). Proteção para profundidade total zero evita divisão por zero e rejeita livro sem profundidade.
+- **Referência temporal/preço:** o desvio entre candle fechado e livro permanece explícito; divergência relevante ou inconsistência bloqueia aprovação do radar.
+- **Interface:** apresenta origem e horário do último candle fechado, frescor, volume financeiro, negócios, participação compradora agregada, método dos cálculos, spread, bid/ask, profundidade, imbalance, microprice e limitações. Consultas Binance Spot solicitam livro; fontes sem profundidade não são apresentadas como livro completo.
+- Nenhuma ordem real foi habilitada ou enviada. Livro público é liquidez passiva observada, não garantia de execução ou slippage.
+
+### Evidência de testes
+
+- **GitHub Actions run 52768133727 (run #823):** concluído com sucesso; Ran 445 tests, OK.
+- O seletor escolheu FULL porque a alteração alcançou o servidor central; suíte completa executada uma vez no SHA final da PR.
+- Inventário de referência atualizado: **36 módulos / 445 métodos de teste**. PR #190 estendeu casos existentes em test_market_intelligence.py e test_market_api.py; não criou métodos de teste duplicados.
+- Testes cobrem referência de volume anterior, volume financeiro/taker-buy inválido, confirmação de rompimento, consistência matemática do livro, timestamp vencido e profundidade total zero.
+- Não repetir a suíte no mesmo SHA. Nova execução exige mudança de código relevante, falha/cancelamento ou justificativa transversal documentada.
+
+### Publicação Render — pendente de confirmação final
+
+- Serviço: srv-dco4dr4ipgvc73e945r0; AutoDeploy permanece desligado.
+- Deploy manual solicitado após o merge: dep-dcqh5jivcj2c739l8tcg, commit 72a090fcf450f66199c1d11cc1dbf9aaf41890f2.
+- Último estado observado: build_in_progress. **Não marcar como live até Render confirmar live e health checks após a troca de instância.**
+- Próximo passo: acompanhar o mesmo deploy; não disparar publicação duplicada. Depois de live, validar /health, rota principal e logs de inicialização.
+
+### Limites explícitos que permanecem
+
+- Não há Trade Tape individual integrado nesta entrega; compras agressoras são agregadas por candle Kline Binance.
+- MT5 oferece tick volume e melhor bid/ask, não profundidade completa do livro nesta ponte.
+- CSV manual não comprova independentemente se volume é negociado, tick ou outra unidade.
+- Profundidade e spread são snapshots pontuais; não provam execução, fila, impacto de mercado ou slippage para um tamanho de ordem específico.
