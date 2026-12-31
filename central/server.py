@@ -3830,7 +3830,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         "analisar", "análise", "analise", "preço atual", "preco atual",
         "candles", "gráfico", "grafico",
     ))
-    is_futures = bool(re.search(r"\b(?:future|futures|futuro|futuros)\\b", normalized))
+    is_futures = bool(re.search(r"\b(?:future|futures|futuro|futuros)\b", normalized))
     if not (trade_intent or scan_intent or analysis_intent or is_futures):
         return None
 
@@ -3850,13 +3850,13 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         }
 
     pair = re.search(
-        r"\b([A-Z0-9]{2,12})\\s*[/\\-]\\s*(USDT|USDC|BRL|USD|BTC|ETH)\\b",
+        r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
         upper,
     )
     if not pair:
         stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "PROCURA", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
         for candidate in re.finditer(
-            r"\b([A-Z0-9]{2,12})\\s+(USDT|USDC|BRL|USD|BTC|ETH)\\b",
+            r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
             upper,
         ):
             if candidate.group(1) not in stopwords:
@@ -3865,12 +3865,12 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     if not pair:
         # Major FX pairs are recognized before compact crypto symbols (e.g. EURUSD).
         pair = re.search(
-            r"\b(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)\\b",
+            r"\b(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)\b",
             upper,
         )
     if not pair:
         pair = re.search(
-            r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\\b",
+            r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
             upper,
         )
     if not pair:
@@ -3884,7 +3884,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
 
     base, quote = pair.group(1), pair.group(2)
     compact_symbol = base + quote
-    interval_match = re.search(r"\b(1m|5m|15m|30m|1h|4h|1d)\\b", normalized)
+    interval_match = re.search(r"\b(1m|5m|15m|30m|1h|4h|1d)\b", normalized)
     interval = interval_match.group(1) if interval_match else None
     is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and base != quote
     if is_futures:
