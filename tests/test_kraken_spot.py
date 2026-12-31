@@ -99,5 +99,19 @@ class KrakenSpotTests(unittest.TestCase):
             fetch_spot_context("XBTUSD")
 
 
+    @patch("central.kraken_spot.urlopen")
+    def test_rejects_malformed_24h_trade_count_without_failing_book(self, mocked):
+        malformed = {"error": [], "result": {"XXBTZUSD": {
+            **ticker_payload()["result"]["XXBTZUSD"], "t": [1000, "not-an-integer"]
+        }}}
+        def response(request, timeout=8):
+            return FakeResponse(book_payload() if "/Depth?" in request.full_url else malformed)
+        mocked.side_effect = response
+        result = fetch_spot_context("XBTUSD")
+        self.assertEqual(result["status"], "partial")
+        self.assertIsNone(result["ticker_24h"])
+        self.assertEqual(result["data_quality"]["order_book"], "available")
+
+
 if __name__ == "__main__":
     unittest.main()
