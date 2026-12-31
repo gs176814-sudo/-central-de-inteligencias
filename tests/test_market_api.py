@@ -1248,7 +1248,7 @@ class MarketApiRouteTests(unittest.TestCase):
             "mid_price": 100.0, "spread_bps": 20.0,
             "bid_depth_quote_1pct": 1000.0, "ask_depth_quote_1pct": 900.0,
             "depth_imbalance": 100 / 1900, "observed_at": now.isoformat(),
-            "observed_at_source": "local_receipt_time", "limitations": [],
+            "observed_at_source": "local_receipt_time", "source": "Kraken Spot public order book", "limitations": [],
         }
         context = {"status": "available", "venue": "kraken", "order_book": book, "ticker_24h": None}
         with (
