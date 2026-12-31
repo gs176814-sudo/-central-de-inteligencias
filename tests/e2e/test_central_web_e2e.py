@@ -1,3 +1,4 @@
+import json
 import socket
 import subprocess
 import sys
@@ -82,6 +83,52 @@ class CentralWebE2ETests(unittest.TestCase):
         artifact_dir = ROOT / "artifacts"
         artifact_dir.mkdir(exist_ok=True)
         self.page.screenshot(path=str(artifact_dir / "central-mobile.png"), full_page=True)
+
+    def test_kraken_spot_radar_uses_venue_specific_pairs_and_source(self):
+        self.page.add_init_script("window.centralGetApiToken = () => 'e2e-test-token';")
+        self.page.reload(wait_until="domcontentloaded")
+        requests = []
+
+        def mock_analysis(route):
+            from urllib.parse import parse_qs, urlparse
+            query = parse_qs(urlparse(route.request.url).query)
+            requests.append(query)
+            payload = {
+                "symbol": query["symbol"][0], "price": 100.0, "bias": "neutro",
+                "indicators": {"rsi14": 50.0, "volume_vs_avg20": 1.1,
+                               "volume_sma5_vs_avg20": 1.0, "taker_buy_ratio_20": None},
+                "liquidity": {"spread_bps": 2.0, "bid_depth_quote_0_1pct": 1000,
+                              "ask_depth_quote_0_1pct": 1000, "bid_depth_quote_0_5pct": 2000,
+                              "ask_depth_quote_0_5pct": 2000, "bid_depth_quote_1pct": 3000,
+                              "ask_depth_quote_1pct": 3000},
+                "technical_evidence": {"gap_count": 0},
+                "freshness_age_seconds": 10,
+                "radar_gate": {"status": "approved", "reasons": []},
+            }
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(payload))
+
+        self.page.route("**/api/market/analysis?*", mock_analysis)
+        self.page.locator('nav.nav button[data-page="manager"]').click()
+        self.page.locator("#guidedPlatform").select_option("kraken")
+        self.assertEqual(self.page.locator("#guidedSymbol").input_value(), "XBTUSD")
+        self.assertFalse(self.page.locator('#guidedAssetMode option[value="scan"]').is_disabled())
+        self.page.locator("#guidedAssetMode").select_option("scan")
+        self.page.locator("#guidedScan").click()
+        self.page.locator("#guidedStatus").get_by_text("Triagem Kraken Spot concluída").wait_for(timeout=15000)
+        self.assertEqual(len(requests), 8)
+        self.assertTrue(all(item.get("source") == ["kraken_spot"] for item in requests))
+        self.assertTrue(all(item.get("include_liquidity") == ["true"] for item in requests))
+        self.assertIn("XBTUSD", [item["symbol"][0] for item in requests])
+
+    def test_backtest_source_selector_uses_venue_specific_limits_and_default_symbols(self):
+        self.page.locator('nav.nav button[data-page="market"]').click()
+        self.page.locator("#btSource").select_option("kraken_spot")
+        self.assertEqual(self.page.locator("#marketSymbol").input_value(), "XBTUSD")
+        self.page.locator("#btSource").select_option("binance_spot")
+        self.assertEqual(self.page.locator("#marketSymbol").input_value(), "BTCUSDT")
+        script = self.page.locator("#backtestPanel").inner_text()
+        self.assertIn("500 candles", script)
+        self.assertIn("3.000 candles", script)
 
     def test_personal_binance_connection_panel_is_present_and_secret_fields_are_masked(self):
         self.page.locator('nav.nav button[data-page="brokers"]').click()
