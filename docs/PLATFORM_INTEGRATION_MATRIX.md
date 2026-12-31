@@ -439,3 +439,17 @@ Execução financeira real permanece desabilitada; nenhuma ordem real foi enviad
 - OHLC não fornece taker-buy nesta integração; não inferir. Spread histórico bid-ask não está disponível; backtest exigirá premissa explícita.
 - Sem conta, saldo, ordens, transferências ou execução. Paper trading/propostas permanecem bloqueados para fontes diferentes da Binance Spot.
 - Estado: branch feat/okx-spot-readonly em desenvolvimento; sem deploy nem validação live. Aguardar CI e revisão antes de merge.
+
+
+## OKX Spot — backtest e walk-forward
+
+- [x] Fonte explícita `okx_spot` habilitada nos endpoints de backtest SMA e walk-forward.
+- [x] Histórico público `history-candles` isolado por venue; somente candles fechados (`confirm=1`).
+- [x] Até 3.000 candles por execução, paginação backward por `after` em páginas de até 300.
+- [x] Falha ou histórico incompleto bloqueia a simulação; não há fallback para Binance ou Kraken.
+- [x] UI de backtest oferece OKX e converte o símbolo BTC para `BTC-USDT`.
+- [x] Volume base/quote e limitações da fonte preservados na resposta.
+- [ ] Aguardar CI, revisão, merge e publicação Render.
+- [ ] Executar validação autenticada no painel CEO.
+
+Spread histórico bid-ask e taker-buy volume não são fornecidos por esta integração OHLC pública. Custos permanecem premissas explícitas; nenhuma ordem é enviada.

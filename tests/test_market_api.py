@@ -789,6 +789,76 @@ class MarketApiRouteTests(unittest.TestCase):
         walk_forward.assert_called_once()
         self.assertEqual(walk_forward.call_args.args[0], candles)
 
+    @patch("central.server.run_sma_backtest", return_value={"trades": 3, "net_return_pct": 1.2})
+    @patch("central.server.fetch_okx_spot_ohlc")
+    def test_okx_spot_backtest_uses_only_okx_closed_candles_and_metadata(self, fetch, backtest):
+        candles = [[index * 3600000, "100", "101", "99", "100", "10", index * 3600000 + 3599999]
+                   for index in range(100)]
+        fetch.return_value = (candles, {
+            "source": "OKX public history-candles endpoint",
+            "limitations": ["Taker-buy volume unavailable.", "Spread is an explicit assumption."],
+        })
+        with patch("central.server.fetch_klines") as fetch_binance:
+            response = self.client.post(
+                "/api/market/backtest", headers=self.headers,
+                json={"symbol": "BTC-USDT", "interval": "1h", "source": "okx_spot",
+                      "limit": 100, "initial_capital": 1000, "fee_bps": 10,
+                      "slippage_bps": 5, "spread_bps": 20},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["market"], "OKX Spot")
+        self.assertEqual(body["market_data_source"], "OKX public history-candles endpoint")
+        self.assertEqual(body["historical_pagination"], "okx_backward_after_pagination_max_3000")
+        self.assertEqual(body["source_limitations"], ["Taker-buy volume unavailable.", "Spread is an explicit assumption."])
+        fetch.assert_called_once_with("BTC-USDT", "1h", 100)
+        backtest.assert_called_once()
+        self.assertEqual(backtest.call_args.args[0], candles)
+        fetch_binance.assert_not_called()
+
+    @patch("central.server.run_walk_forward_backtest", return_value={
+        "method": "expanding_window_walk_forward", "folds_count": 1, "folds": [],
+    })
+    @patch("central.server.fetch_okx_spot_ohlc")
+    def test_okx_spot_walk_forward_uses_explicit_venue_and_preserves_limitations(self, fetch, walk_forward):
+        candles = [[index * 3600000, "100", "101", "99", "100", "10", index * 3600000 + 3599999]
+                   for index in range(300)]
+        fetch.return_value = (candles, {
+            "source": "OKX public history-candles endpoint",
+            "limitations": ["Taker-buy volume unavailable."],
+        })
+        with patch("central.server.fetch_klines") as fetch_binance:
+            response = self.client.post(
+                "/api/market/backtest/walk-forward", headers=self.headers,
+                json={"symbol": "BTC-USDT", "interval": "1h", "source": "okx_spot",
+                      "limit": 300, "initial_capital": 1000, "fee_bps": 10,
+                      "slippage_bps": 5, "spread_bps": 20, "train_window": 200, "test_window": 100},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["market"], "OKX Spot")
+        self.assertEqual(body["market_data_source"], "OKX public history-candles endpoint")
+        self.assertEqual(body["historical_pagination"], "okx_backward_after_pagination_max_3000")
+        self.assertEqual(body["source_limitations"], ["Taker-buy volume unavailable."])
+        fetch.assert_called_once_with("BTC-USDT", "1h", 300)
+        walk_forward.assert_called_once()
+        self.assertEqual(walk_forward.call_args.args[0], candles)
+        fetch_binance.assert_not_called()
+
+    @patch("central.server.fetch_okx_spot_ohlc", side_effect=MarketDataError("OKX indisponível"))
+    @patch("central.server.fetch_klines")
+    def test_okx_backtest_failure_never_falls_back_to_binance(self, fetch_binance, fetch_okx):
+        response = self.client.post(
+            "/api/market/backtest", headers=self.headers,
+            json={"symbol": "BTC-USDT", "interval": "1h", "source": "okx_spot",
+                  "limit": 100, "initial_capital": 1000, "fee_bps": 10,
+                  "slippage_bps": 5, "spread_bps": 20},
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("OKX indisponível", response.json()["detail"])
+        fetch_okx.assert_called_once_with("BTC-USDT", "1h", 100)
+        fetch_binance.assert_not_called()
+
     def test_kraken_backtest_rejects_history_above_adapter_limit(self):
         response = self.client.post(
             "/api/market/backtest", headers=self.headers,

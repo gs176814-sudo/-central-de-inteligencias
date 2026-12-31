@@ -1,6 +1,6 @@
 # Backtesting e walk-forward — metodologia e limites
 
-**Escopo atual:** Binance Spot e Kraken Spot públicos, long-only, simulação sem ordens. Binance suporta até 3.000 candles fechados; Kraken Spot suporta até 500 candles fechados por resposta na integração atual. O histórico OHLCV não contém bid/ask histórico; spread é uma premissa explícita informada pelo usuário.
+**Escopo atual:** Binance Spot, Kraken Spot e OKX Spot públicos, long-only, simulação sem ordens. Binance suporta até 3.000 candles fechados; Kraken Spot suporta até 500 candles fechados; OKX Spot suporta até 3.000 candles fechados com paginação backward em páginas de até 300 candles. O histórico OHLCV não contém bid/ask histórico; spread é uma premissa explícita informada pelo usuário.
 
 ## Backtest SMA20/SMA50
 
@@ -55,9 +55,11 @@ Retorno, taxa de acerto, fator de lucro e drawdown são resultados de simulaçã
 
 ## Seleção de venue no backtest
 
-- O endpoint recebe `source=binance_spot` (padrão) ou `source=kraken_spot`; a origem é explícita e não há fallback cruzado entre corretoras.
+- O endpoint recebe `source=binance_spot` (padrão), `source=kraken_spot` ou `source=okx_spot`; a origem é explícita e não há fallback cruzado entre corretoras.
 - Binance Spot usa o histórico paginado já validado, até 3.000 candles fechados.
 - Kraken Spot usa OHLC público da própria Kraken e está limitado a 500 candles fechados por execução na integração atual. Se a API retornar menos candles que o solicitado, a simulação é bloqueada por histórico incompleto.
+- OKX Spot usa o endpoint público `history-candles`, pagina para trás com `after`, coleta somente candles com `confirm=1` e limita cada execução a 3.000 candles (até 12 páginas de 300). Se a API retornar menos candles que o solicitado, a simulação é bloqueada por histórico incompleto.
 - A Kraken fornece volume base e metadados de VWAP/contagem de negócios; não fornece taker-buy volume no OHLC público. Essa variável não é estimada nem substituída por dados Binance.
+- A OKX fornece volume base e quote no OHLC público, mas não taker-buy volume. A Central não infere agressão compradora. Spread histórico bid-ask não está disponível; custos permanecem premissas explícitas.
 - O spread bid-ask histórico não está disponível no OHLC público; spread, taxas e slippage permanecem premissas explícitas do usuário, não observações históricas.
 - Resultados de venues diferentes devem ser avaliados separadamente. Não combinar amostras ou volumes de Binance e Kraken como um único mercado.
