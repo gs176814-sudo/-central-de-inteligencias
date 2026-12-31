@@ -92,6 +92,27 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
         volume_note += f"; taker-buy cotado = {taker_buy_quote_ratio:.1%} do volume em moeda de cotação"
     quote_volume = indicators.get("quote_volume_20_sum")
     trade_count = indicators.get("trade_count_20_sum")
+    spot_ticker = snapshot.get("spot_24h_ticker") or {}
+    spot_ticker_status = str(spot_ticker.get("status") or "unavailable")
+    if spot_ticker_status in {"available", "stale"}:
+        try:
+            ticker_change = float(spot_ticker.get("price_change_pct"))
+            ticker_quote_volume = float(spot_ticker.get("quote_volume"))
+            ticker_base_volume = float(spot_ticker.get("volume_base"))
+            ticker_trade_count = int(spot_ticker.get("trade_count"))
+            ticker_age = spot_ticker.get("age_seconds")
+            ticker_price_gap = spot_ticker.get("last_price_vs_closed_candle_pct")
+            spot_ticker_evidence = (
+                f"Ticker Spot 24h ({spot_ticker_status}): variação {ticker_change:.3f}%; "
+                f"volume base {ticker_base_volume:.8g}; quoteVolume {ticker_quote_volume:.8g}; "
+                f"negócios {ticker_trade_count}; faixa {spot_ticker.get('low_price', 'n/d')}–"
+                f"{spot_ticker.get('high_price', 'n/d')}; idade {ticker_age if ticker_age is not None else 'n/d'} s; "
+                f"distância do lastPrice ao último fechamento {ticker_price_gap if ticker_price_gap is not None else 'n/d'}%."
+            )
+        except (TypeError, ValueError, OverflowError):
+            spot_ticker_evidence = "Ticker Spot 24h retornou campos incompletos ou inválidos; não utilizado."
+    else:
+        spot_ticker_evidence = "Ticker Spot 24h indisponível; não foi inferida variação nem volume de 24h."
 
     macro_evidence = []
     for key, label in (("selic_meta", "Meta Selic"), ("usd_brl", "Dólar venda"), ("ibc_br", "IBC-Br")):
@@ -179,6 +200,7 @@ def build_integrated_report(snapshot: dict[str, Any]) -> dict[str, Any]:
             ),
             "evidence": [
                 f"Qualidade do volume: {volume_evidence.get('status', 'não informada')}; tipo: {snapshot.get('volume_source', volume_evidence.get('volume_type', 'origem não especificada'))}.",
+                spot_ticker_evidence,
                 "Volume do último candle comparado à média dos 20 candles anteriores; média dos últimos 5 comparada à mesma referência.",
                 *([f"Volume cotado acumulado nos últimos 20 candles: {quote_volume:.8g}."] if quote_volume is not None else ["Volume cotado não disponibilizado pela fonte selecionada."]),
                 *([f"Quantidade de negócios reportada nos últimos 20 candles: {trade_count}."] if trade_count is not None else ["Contagem de negócios não disponibilizada pela fonte selecionada."]),
