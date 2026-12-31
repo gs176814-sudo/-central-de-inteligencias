@@ -250,3 +250,13 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - Adiciona cartão Kraken Spot à página Minhas Corretoras, campo de par XBTUSD e botão de consulta, exibindo ticker, spread, volume 24h, livro, profundidade, imbalance, fonte, horário e limitações.
 - Inclui teste estático da UI; CI/Chromium E2E ainda em andamento no momento desta atualização.
 - Não publicar até CI verde e revisão. Sem deploy automático/manual.
+
+
+## Kraken Spot — painel de corretora integrado — PR #215 — 31/12/2026
+
+- PR #215 integrada por squash à `main`: merge commit `ae4176f02a9ba1e2b52cec97045edfed296e5477`.
+- Cartão Kraken Spot adicionado a Minhas Corretoras e fontes, com campo par default `XBTUSD`, botão de consulta e apresentação de ticker 24h, bid/ask, spread, volume base, VWAP, high/low, negócios, profundidade 1%, imbalance, proveniência, horário e limitações.
+- CI run `52964586081` concluído success: 578 testes unitários e 6 testes Chromium E2E aprovados. E2E verifica cartão, input, botão, tratamento de sessão ausente e captura desktop/mobile.
+- Artifact visual `18329882242` inspecionado; cartão visível e layout desktop/mobile responsivo.
+- **Publicação:** PR #215 não foi publicada no Render. AutoDeploy desligado; deploy manual ainda depende de revisão/autorização do CEO.
+- **Limite:** painel consulta Ticker e Depth pela rota autenticada; Kraken ainda não está integrado ao seletor de candles/radar/estratégia. OHLC e trades históricos permanecem pendentes. Conectividade live Render não foi comprovada.
