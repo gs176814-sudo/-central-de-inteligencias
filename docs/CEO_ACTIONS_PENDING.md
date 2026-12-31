@@ -222,3 +222,12 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - Último run inspecionado: `52962170494`, event `schedule`, concluído `success`; chamada autenticada à rota de avaliação retornou HTTP 200.
 - Resultado desse run: `updated=1`, `pending=6`, `errors=0`, `processing_status=evaluated`; artifact `18328658084` publicado.
 - Isso comprova execução agendada recorrente e processamento sem erro nessa janela. Não comprova esgotamento do histórico nem validade estatística/desempenho preditivo; a validação estatística permanece pendente.
+
+
+## Reclassificação de checklist após evidências — 31/12/2026
+
+- [x] Validar processamento contínuo do workflow: 13 runs agendados recentes com conclusão success; último run `52962170494` retornou HTTP 200, atualizou 1 previsão, manteve 6 pendentes na janela e reportou zero erros. Artifact `18328658084`.
+- [ ] Validar resultados estatisticamente: ainda pendente; execução recorrente não equivale a validação de desempenho/calibração.
+- [x] Neon: conexão direta, leitura de tabelas e teste transacional de escrita em tabela TEMP confirmados; INSERT/SELECT funcionaram e ROLLBACK removeu a alteração temporária.
+- [ ] Confirmar que o Render usa o mesmo projeto/branch Neon e validar escrita por meio da aplicação; exige conferir no painel qual projeto/Environment Group está associado à variável `CENTRAL_DATABASE_URL`.
+- [ ] Relatório CEO: ainda sem evidência de clique/GET autenticado em `/api/market/report`; logs Render não mostraram chamada à rota na janela consultada.
