@@ -1992,3 +1992,35 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] PR #212 continua Draft/ping-only; leitura local Binance ainda não implementada, não integrar.
 
 - [ ] PR #212: branch feat/local-binance-execution-bridge está 22 commits à frente e 55 atrás da main (diverged); não é mergeable. Precisa rebase/port controlado antes de nova revisão. Continua Draft e ping-only.
+
+
+## Identidade visual e dashboard operacional — 31/12/2026
+
+### Identidade visual aprovada e publicada
+- [x] PR #225 integrada por squash na main; merge commit `de30014edce4a66b43377016c73226174cf793bd`.
+- [x] Aplicado tema azul-marinho/azul-violeta, realces roxos e ciano, cartões e botões com contraste e sombras; responsividade mantida.
+- [x] Alteração de apresentação sem reescrever rotas, IDs, handlers ou regras de negócio.
+- [x] PR #225: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/225.
+
+### Dashboard operacional — PR #226
+- [x] PR #226 integrada por squash; merge commit `699be5b80fbff1a623f8c602362f3a15d8844f0e`.
+- [x] Painel adicionado à Visão Geral com posições simuladas abertas, resultado realizado por moeda de cotação, resultado não realizado estimado, taxa de operações positivas e lista das posições.
+- [x] Gráfico de fechamentos OHLC/candles reais da fonte escolhida na área de mercado, exibindo fonte e horário do último candle fechado.
+- [x] Marcação de posições solicita candles explicitamente da mesma venue registrada (Binance Spot, Kraken Spot ou OKX Spot); não usa fallback entre corretoras.
+- [x] Atualização manual e polling de 60 segundos enquanto a página está visível; usa sessão CEO por cookie HTTP-only ou Bearer token.
+- [x] Estados de sessão/consulta/fonte indisponível; sem valores de lucro ou saldo fictícios.
+- [x] Teste unitário CI run #990 / `53001059282`: 41 testes impactados aprovados.
+- [x] E2E Chromium run #990: screenshots e renderização desktop/mobile aprovados.
+- [x] Render deploy `dep-dcr8aajl550s73eeqco0`, commit `699be5b80fbff1a623f8c602362f3a15d8844f0e`, build/deploy success e status LIVE.
+- [x] Logs pós-deploy: startup complete, HEAD/GET / HTTP 200 e GET /health HTTP 200.
+- [ ] Validação visual autenticada pelo CEO no PC/Android e confirmação dos dados da carteira simulada ainda pendentes.
+
+### Limites importantes do dashboard
+- [x] Posições e PnL são exclusivamente paper trading; nenhuma ordem real é enviada.
+- [x] Resultado não realizado é estimativa com base no último candle fechado e custos da posição, não preço de fill nem mark price contínuo da corretora.
+- [x] Atualização é polling a cada 60 segundos, não WebSocket/stream tick-a-tick.
+- [x] Saldo real e posições de conta de corretora não aparecem: leitura privada da conta não foi integrada a este dashboard.
+- [x] Agentes são listados como papéis e não são apresentados como “online” sem consulta ao estado runtime.
+- [x] Resultados de moedas de cotação diferentes não são somados entre si.
+- [ ] Evoluir para feed de posições/fills de corretoras e eventos do motor de execução, após autorização e validação de segurança; manter simulação e live em painéis/estados distintos.
+- Segurança: execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
