@@ -69,6 +69,43 @@ class BrowserControlApiTests(unittest.TestCase):
         self.assertEqual(claimed.json()["command"]["id"], first.json()["command"]["id"])
         self.assertEqual(claimed.json()["command"]["status"], "leased")
 
+    def test_idempotency_key_cannot_be_reused_with_changed_payload(self):
+        device = self.pair()
+        body = {
+            "device_id": device["device_id"], "action": "type",
+            "origin": "https://example.test", "selector": "input[name=search]",
+            "value": "alpha", "idempotency_key": "same-key-browser-000001",
+        }
+        first = self.client.post("/api/browser/commands", headers=self.headers, json=body)
+        self.assertEqual(first.status_code, 200, first.text)
+        same = self.client.post("/api/browser/commands", headers=self.headers, json=body)
+        self.assertTrue(same.json()["duplicate"])
+        changed = {**body, "value": "beta"}
+        conflict = self.client.post("/api/browser/commands", headers=self.headers, json=changed)
+        self.assertEqual(conflict.status_code, 409)
+
+    def test_stale_lease_token_cannot_submit_after_reclaim(self):
+        from datetime import datetime, timedelta, timezone
+        from central.server import configured_store
+
+        device = self.pair()
+        created = self.client.post("/api/browser/commands", headers=self.headers, json={
+            "device_id": device["device_id"], "action": "inspect",
+            "origin": "https://example.test", "idempotency_key": "stale-lease-browser-0001",
+        }).json()["command"]
+        headers = {"Authorization": "Bearer " + device["device_token"]}
+        first = self.client.get("/api/browser/device/next", headers=headers).json()["command"]
+        store = configured_store()
+        first["lease_expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        store.update_record("tasks", created["id"], first)
+        second = self.client.get("/api/browser/device/next", headers=headers).json()["command"]
+        self.assertNotEqual(first["lease_token"], second["lease_token"])
+        stale = self.client.post("/api/browser/device/result", headers=headers, json={
+            "command_id": created["id"], "lease_token": first["lease_token"],
+            "status": "completed", "result": {"ok": True},
+        })
+        self.assertEqual(stale.status_code, 409)
+
     def test_device_executes_commands_in_fifo_order_one_at_a_time(self):
         device = self.pair()
         headers = {"Authorization": "Bearer " + device["device_token"]}
