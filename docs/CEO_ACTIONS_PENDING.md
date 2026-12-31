@@ -411,3 +411,17 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - Segurança: OKX não acessa contas/ordens; execução financeira real desabilitada; nenhuma ordem real enviada.
 
 - [ ] PR #212: branch feat/local-binance-execution-bridge está 22 commits à frente e 55 atrás da main (diverged); não é mergeable. Precisa rebase/port controlado antes de nova revisão. Continua Draft e ping-only.
+
+
+## Dashboard operacional — validação CEO pendente (31/12/2026)
+
+- [x] Identidade visual azul-marinho/azul-violeta PR #225 integrada.
+- [x] Dashboard operacional paper trading PR #226 integrado e publicado no Render LIVE.
+- [x] CI PR #226 run #990: 41 testes unitários impactados e E2E Chromium desktop/mobile aprovados.
+- [ ] Abrir https://central-de-inteligencias-2vea.onrender.com com sessão CEO e confirmar visualmente o painel em PC e Android.
+- [ ] Confirmar atualização de posições paper abertas/encerradas e se as fontes/ativos exibidos correspondem aos registros.
+- [ ] Validar gráfico com Binance Spot, Kraken Spot e OKX Spot, respeitando a fonte escolhida e eventuais bloqueios regionais/indisponibilidade.
+- [ ] Confirmar que valores realizados e não realizados são entendidos como paper trading; não confundir com saldo ou PnL de conta real.
+- [ ] Solicitar redesign/ajuste apenas após evidência visual do dispositivo, sem repetir testes automatizados já aprovados.
+
+Limites: polling a cada 60 segundos, não feed tick-a-tick; PnL aberto usa último candle fechado e custos estimados, não fill; saldo real de corretora e posições privadas não estão conectados ao dashboard. Execução real segue desabilitada.
