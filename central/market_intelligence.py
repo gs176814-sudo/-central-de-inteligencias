@@ -200,6 +200,25 @@ def _fetch_klines_page(
     return payload
 
 
+def _validate_kline_continuity(candles: list[list], interval: str) -> None:
+    expected_ms = FIXED_INTERVAL_MILLISECONDS.get(interval)
+    previous_open_time: int | None = None
+    for row in candles:
+        try:
+            open_time = int(row[0])
+        except (IndexError, TypeError, ValueError, OverflowError) as exc:
+            raise MarketDataError("Histórico contém horário de abertura inválido.") from exc
+        if previous_open_time is not None:
+            delta = open_time - previous_open_time
+            if delta <= 0:
+                raise MarketDataError("Histórico contém candles fora de ordem ou duplicados.")
+            if expected_ms is not None and delta != expected_ms:
+                raise MarketDataError(
+                    f"Histórico contém lacuna entre candles {interval}; amostra não é contínua."
+                )
+        previous_open_time = open_time
+
+
 def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[list]:
     """Fetch closed Spot candles; paginate backward only when more than 999 are requested."""
     symbol, interval, limit = validate_request(symbol, interval, limit)
@@ -215,7 +234,9 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[li
             raise MarketDataError("A fonte retornou candles com horário de fechamento inválido.") from exc
         if len(completed) < limit:
             raise MarketDataError("A fonte retornou candles fechados insuficientes para a análise.")
-        return completed[-limit:]
+        completed = completed[-limit:]
+        _validate_kline_continuity(completed, interval)
+        return completed
 
     # Binance caps each klines response at 1,000 rows. Walk backward using
     # endTime; de-duplicate by open time and apply one consistent close-time cut.
@@ -252,7 +273,9 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[li
         raise MarketDataError(
             f"A fonte retornou apenas {len(completed)} candles fechados; {limit} foram solicitados."
         )
-    return completed[-limit:]
+    completed = completed[-limit:]
+    _validate_kline_continuity(completed, interval)
+    return completed
 
 
 def _sma(values: list[float], period: int) -> float:
