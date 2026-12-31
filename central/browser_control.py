@@ -155,6 +155,50 @@ def _complete_pairing_atomically(store, pairing_id: str, code_hash: str,
     return {**device, "id": device_id}
 
 
+def _create_command_idempotent(store, data: dict) -> tuple[dict, bool]:
+    """Persist one command per device/idempotency key, rejecting key reuse with changed payload."""
+    store.initialize()
+    record_id = digest("central-browser-command:" + data["device_id"] + ":" + data["idempotency_key"])
+    now = iso(now_utc())
+    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    try:
+        with store.session() as db:
+            existing = db.execute(
+                "SELECT data, created_at, updated_at FROM records WHERE id = ? AND resource = ?",
+                (record_id, RESOURCE),
+            ).fetchone()
+            if existing:
+                saved = json.loads(existing["data"])
+                fields = ("action", "origin", "selector", "value", "url", "ttl_seconds")
+                if any(saved.get(field) != data.get(field) for field in fields):
+                    raise HTTPException(409, "Chave idempotente reutilizada com conteúdo diferente.")
+                return ({**saved, "id": record_id, "created_at": existing["created_at"],
+                         "updated_at": existing["updated_at"]}, True)
+            db.execute(
+                "INSERT INTO records(id, resource, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (record_id, RESOURCE, encoded, now, now),
+            )
+            db.execute("UPDATE snapshot_meta SET revision = revision + 1 WHERE id = 1")
+            db.execute(
+                "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) VALUES (?, ?, ?, ?, ?)",
+                ("browser_command_queued", RESOURCE, record_id, now,
+                 json.dumps({"device_id": data["device_id"], "action": data["action"], "origin": data["origin"]})),
+            )
+        return ({**data, "id": record_id, "created_at": now, "updated_at": now}, False)
+    except HTTPException:
+        raise
+    except Exception:
+        # A concurrent request may have inserted the deterministic primary key first.
+        existing = next((x for x in store.list_records(RESOURCE, limit=500)
+                         if x.get("id") == record_id and x.get("kind") == "browser_command"), None)
+        if existing:
+            fields = ("action", "origin", "selector", "value", "url", "ttl_seconds")
+            if any(existing.get(field) != data.get(field) for field in fields):
+                raise HTTPException(409, "Chave idempotente reutilizada com conteúdo diferente.")
+            return existing, True
+        raise
+
+
 def _claim_command_atomically(store, command_id: str, device_id: str) -> dict | None:
     """Acquire a short lease with compare-and-swap; stale workers cannot post results."""
     store.initialize()
@@ -325,23 +369,18 @@ def build_router(configured_store, require_ceo) -> APIRouter:
         if any(term in (body.selector + " " + body.value + " " + body.url).lower()
                for term in SENSITIVE):
             raise HTTPException(403, "Comando bloqueado por política de segurança.")
-        existing = next((x for x in store.list_records(RESOURCE, limit=500)
-                         if x.get("kind") == "browser_command"
-                         and x.get("device_id") == body.device_id
-                         and x.get("idempotency_key") == body.idempotency_key), None)
-        if existing:
-            return {"command": existing, "duplicate": True}
         created = now_utc()
-        command = store.create_record(RESOURCE, {
+        command_data = {
             "kind": "browser_command", "device_id": body.device_id,
             "action": body.action, "origin": origin, "selector": body.selector,
-            "value": body.value, "url": body.url,
+            "value": body.value, "url": body.url, "ttl_seconds": body.ttl_seconds,
             "idempotency_key": body.idempotency_key, "status": "queued",
             "created_at_utc": iso(created),
             "expires_at": iso(created + timedelta(seconds=body.ttl_seconds)),
-            "lease_expires_at": None, "result": None,
-        })
-        return {"command": command, "duplicate": False}
+            "lease_expires_at": None, "lease_token_hash": "", "result": None,
+        }
+        command, duplicate = _create_command_idempotent(store, command_data)
+        return {"command": command, "duplicate": duplicate}
 
     @router.get("/api/browser/commands")
     def list_commands(device_id: str, limit: int = 50, _: str = Depends(require_ceo)):
