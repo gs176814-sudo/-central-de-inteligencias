@@ -106,6 +106,67 @@ class ManagerChatApiTests(unittest.TestCase):
             ],
         )
 
+    def test_manager_market_parser_routes_simulated_entry_requests(self):
+        parsed = _parse_manager_market_request(
+            "BTC/USDT. Faça uma entrada no modo simulado com stop loss e stop gain."
+        )
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["market_type"], "spot")
+        self.assertEqual(parsed["requested_symbol"], "BTC/USDT")
+        self.assertFalse(parsed["needs_symbol"])
+
+    def test_manager_market_parser_requests_symbol_for_generic_futures_scan(self):
+        parsed = _parse_manager_market_request(
+            "Procure oportunidades no mercado Futures da Binance"
+        )
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["market_type"], "futures")
+        self.assertTrue(parsed["needs_symbol"])
+
+    def test_manager_market_parser_routes_explicit_futures_contract_separately(self):
+        parsed = _parse_manager_market_request(
+            "Analise BTC/USDT no mercado Futures da Binance"
+        )
+        self.assertEqual(parsed["market_type"], "futures")
+        self.assertEqual(parsed["futures_symbol"], "BTCUSDT")
+        self.assertEqual(parsed["candidates"], [])
+
+    def test_generic_opportunity_request_does_not_fall_back_to_stale_snapshot(self):
+        response = self.client.post(
+            "/api/chat",
+            json={"conversation_id": self.conversation_id, "message": "Alguma oportunidade?"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["route"], "market_analysis_help")
+        self.assertIn("snapshot antigo", response.json()["message"]["content"])
+
+    def test_futures_chat_returns_derivatives_context_without_spot_fallback(self):
+        context = {
+            "status": "available", "observed_at": "2026-12-31T16:00:00+00:00",
+            "mark_price": 90000.0, "index_price": 89990.0, "mark_index_basis_pct": 0.011,
+            "last_funding_rate_pct": 0.01, "funding_bias": "longs_pay_shorts",
+            "open_interest_contracts": 123.0, "open_interest_notional_usdt_estimate": 11070000.0,
+            "order_book": {"spread_bps": 0.8, "bid_depth_quote_1pct": 1000000,
+                           "ask_depth_quote_1pct": 900000, "depth_imbalance": 0.0526},
+            "ticker_24h": {"price_change_pct": 1.2, "quote_volume_usdt": 500000000,
+                           "trade_count": 100000},
+            "limitations": ["Snapshot público."],
+        }
+        with patch("central.server.fetch_futures_context", return_value=context) as fetch:
+            response = self.client.post(
+                "/api/chat",
+                json={"conversation_id": self.conversation_id,
+                      "message": "Analise BTC/USDT no mercado Futures da Binance"},
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["route"], "futures_context")
+        self.assertEqual(response.json()["market_data_source"], "Binance USD-M Futures")
+        self.assertEqual(fetch.call_args.args, ("BTCUSDT",))
+        self.assertIn("não análise técnica completa", response.json()["message"]["content"])
+        self.assertNotIn("Binance Spot", response.json()["message"]["content"])
+
     def test_manager_chat_runs_market_engine_without_manual_guided_steps(self):
         snapshot = {
             "symbol": "BNBBRL", "market": "Binance Spot",

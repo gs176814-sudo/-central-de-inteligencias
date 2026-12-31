@@ -299,6 +299,8 @@ def call_compatible(provider: str, payload: bytes, role: str, model: str) -> dic
         retryable = True
     except (ValueError, KeyError, TypeError, IndexError) as exc:
         detail = f"Resposta incompatível com o formato esperado ({str(exc)[:120]})."
-        retryable = False
+        # A malformed provider completion is safe to retry through the configured
+        # free fallback; do not surface an empty assistant message to the CEO.
+        retryable = True
     return {"agent": role, "status": "indisponível", "provider": config["label"],
             "model": model, "finding": detail, "retryable": retryable}
