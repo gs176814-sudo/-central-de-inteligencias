@@ -217,6 +217,7 @@ class ExecutionStateMachine:
     def _apply_fill(self, order: dict[str, Any], data: dict[str, Any]) -> None:
         amount = self._positive_decimal(data.get("quantity"), "Quantidade executada")
         price = self._positive_decimal(data.get("price"), "Preço médio")
+        was_cancel_requested = order["state"] == "cancel_requested"
         filled = Decimal(order["filled_quantity"]) + amount
         total = Decimal(order["quantity"])
         if filled > total:
@@ -226,7 +227,7 @@ class ExecutionStateMachine:
         order["filled_quantity"] = self._format(filled)
         order["remaining_quantity"] = self._format(total - filled)
         order["average_fill_price"] = self._format(average)
-        order["state"] = "filled" if filled == total else "partially_filled"
+        order["state"] = "filled" if filled == total else ("cancel_requested" if was_cancel_requested else "partially_filled")
 
     def _apply_reconciliation(self, order: dict[str, Any], data: dict[str, Any]) -> None:
         status = data.get("status")
@@ -241,6 +242,8 @@ class ExecutionStateMachine:
             total = Decimal(order["quantity"])
             if filled > total or (status == "filled" and filled != total) or (status == "partially_filled" and filled >= total):
                 raise ValueError("Quantidade reconciliada incompatível com o status.")
+            if filled < Decimal(order["filled_quantity"]):
+                raise ValueError("Reconciliação não pode reduzir quantidade já confirmada localmente.")
             average_price = self._positive_decimal(data.get("average_fill_price"), "Preço médio reconciliado")
             order["filled_quantity"] = self._format(filled)
             order["remaining_quantity"] = self._format(total - filled)
@@ -294,6 +297,7 @@ class SimulatedExecutionGateway:
         if (
             not isinstance(dry_run_result, dict)
             or dry_run_result.get("state") != "dry_run_ready"
+            or dry_run_result.get("execution_mode") != "dry_run"
             or dry_run_result.get("payload_hash") != payload_hash
             or dry_run_result.get("execution_enabled") is not False
             or dry_run_result.get("broker_request_sent") is not False
