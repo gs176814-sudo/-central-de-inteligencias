@@ -1,7 +1,9 @@
+> **Atualização 31/12/2026 — PR #224:** o chat da Visão Geral aceita pedidos diretos como “BNB/BRL, procure oportunidades no gráfico e nos candles”. O backend reconhece o par/timeframe, resolve a fonte pública entre Binance Spot, OKX Spot e Kraken Spot (ou respeita a fonte explicitada), chama o pipeline de análise e devolve evidências e síntese dos sete papéis. O Radar/análise guiada manual continua acessível na página manager. CI: 624 unitários + E2E Chromium aprovados. A validação visual/autenticada do CEO permanece pendente.  
+>
 # Inventário do dashboard, telas e rotas — estado observado
 
-**Data da inspeção:** 30/12/2026
-**Base inspecionada:** main após PRs #173–#178; inventário estático atualizado em 30/12/2026.
+**Data da inspeção:** 31/12/2026
+**Base inspecionada:** main após PR #224; inventário estático atualizado em 31/12/2026.
 **Fontes:** central/web/index.html e central/server.py.
 **Estado:** inventário estático do código; não equivale a validação visual/E2E.
 
@@ -110,7 +112,7 @@ A arquitetura da informação em docs/INFORMATION_ARCHITECTURE.md propõe oito �
 
 ### Gerente-Geral e memória
 - GET /api/chat/history
-- POST /api/chat
+- POST /api/chat — chat persistente; pares BASE/QUOTE explícitos acionam análise read-only automática, candles/gráfico e revisão dos sete papéis; demais mensagens seguem o chat de IA com contexto persistido.
 - GET /api/assistant-memory
 - GET /api/assistant-memory/{memory_key}
 - GET /api/assistant-memory/{memory_key}/history
