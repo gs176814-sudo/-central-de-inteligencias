@@ -569,7 +569,7 @@ class MarketApiRouteTests(unittest.TestCase):
         response = self.client.get("/api/market/analysis")
         self.assertEqual(response.status_code, 401)
 
-    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT"})
+    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT", "last_price": 101.0, "price_change_pct": 1.0, "quote_volume": 1000.0, "volume_base": 10.0, "trade_count": 10})
     @patch("central.server.analyze_klines", return_value=market_snapshot())
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     def test_market_analysis_route_uses_public_candle_pipeline(self, fetch, analyze, spot_ticker):
@@ -584,7 +584,7 @@ class MarketApiRouteTests(unittest.TestCase):
         analyze.assert_called_once()
         spot_ticker.assert_called_once_with("BTCUSDT")
 
-    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT"})
+    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT", "last_price": 101.0, "price_change_pct": 1.0, "quote_volume": 1000.0, "volume_base": 10.0, "trade_count": 10})
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     @patch("central.server.analyze_klines")
     @patch("central.server.fetch_order_book", return_value={"bids": [], "asks": []})
@@ -628,7 +628,7 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch_book.assert_called_once_with("BTCUSDT", limit=20)
         analyze_book.assert_called_once()
 
-    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT"})
+    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT", "last_price": 101.0, "price_change_pct": 1.0, "quote_volume": 1000.0, "volume_base": 10.0, "trade_count": 10})
     @patch("central.server.fetch_global_central_bank_news", return_value={
         "available_sources": 2, "items": [], "sources": [], "limitations": []
     })
