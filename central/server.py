@@ -2109,7 +2109,14 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
             spread_bps=payload.spread_bps,
         )
-        result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
+        result.update({
+            "symbol": symbol, "market": "Binance Spot", "interval": interval,
+            "market_data_source": "Binance Spot public klines",
+            "requested_closed_candles": limit,
+            "received_closed_candles": len(candles),
+            "historical_data_status": "complete" if len(candles) == limit else "insufficient",
+            "historical_pagination": "backward_endTime" if limit > 999 else "single_request",
+        })
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
