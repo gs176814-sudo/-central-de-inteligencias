@@ -185,8 +185,12 @@ def apply_forecast_evaluation(
                 else directional_return > 0
             ),
             "source": source_label,
-            "market_data_source": "Binance Spot",
-            "evaluation_interval": EVALUATION_INTERVAL,
+            "market_data_source": _forecast_market_data_source(updated),
+            "evaluation_interval": (
+                EVALUATION_INTERVAL
+                if _forecast_market_data_source(updated).startswith("Binance Spot")
+                else str(updated.get("interval") or "unknown")
+            ),
             "return_basis": "Gross price change; excludes fees, spread, funding and slippage.",
             "evaluated_at": current.isoformat(),
         }
@@ -216,6 +220,10 @@ def _forecast_market_data_source(record: dict[str, Any]) -> str:
     legacy = str(record.get("source") or "").strip()
     if legacy.startswith("Binance Spot"):
         return "Binance Spot"
+    if legacy.startswith("MetaTrader5"):
+        return "MetaTrader5"
+    if legacy.startswith("Manual CSV:"):
+        return legacy
     return legacy or "unknown"
 
 
