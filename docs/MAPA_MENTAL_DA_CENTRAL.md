@@ -1614,3 +1614,14 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 - Avisos sem falha: actions com Node.js 20 e módulo `punycode` deprecados.
 - Pendências operacionais: PR draft não integrada; Render AutoDeploy desligado; ponte local não instalada/pareada no PC. Nenhum código ou token foi gerado/compartilhado.
 - Próxima etapa: corrigir hardening e cobrir com testes; depois protocolo read-only de saúde local e integração Binance separada, sem ordens. Gateway financeiro exige máquina de estados, limites independentes da IA, idempotência, timeout, partial fill, cancelamento, reconciliação e kill switch.
+
+
+### Hardening aplicado na branch da PR #212 — CI pendente
+
+- Após a revisão independente, foram enviados commits diretamente à branch `feat/local-binance-execution-bridge`:
+  - `031b5e5d9962ee257ac6df4e9b08cb89fa3a26b6`: exige HTTPS para hosts remotos em `CENTRAL_URL`; HTTP só é aceito para loopback (localhost/127.0.0.1/::1); rejeita URL com credenciais, query, fragmento ou path base.
+  - `d34d1937ff23873b6af2729ae545649bf8e6f14b`: polling verifica dispositivo ativo dentro da transação; finalização usa condição SQL para exigir dispositivo ativo e comando ainda não expirado.
+  - `5462f190a1e665e530d50d7659688de7185237a7`: adiciona testes para transporte remoto HTTP inseguro, URL com credenciais, HTTPS válido, loopback HTTP e finalização de comando expirado; reforça teste de revogação.
+  - `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd`: claim da fila passa a exigir dispositivo ativo na própria instrução SQL, reduzindo janela de corrida com revogação.
+- **Estado de validação:** os commits foram aceitos pela API GitHub; HEAD atual da PR é `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd`. Na consulta imediatamente após o último commit, ainda não havia workflow run associado; portanto testes novos estão **pendentes de CI**, não aprovados. Não repetir execução anterior #914 como se cobrisse esses commits.
+- **Pendência:** aguardar/consultar CI do novo HEAD e corrigir qualquer falha antes de marcar hardening como validado ou integrar a PR.
