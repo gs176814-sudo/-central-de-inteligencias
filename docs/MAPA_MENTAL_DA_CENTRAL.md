@@ -1386,12 +1386,13 @@ Arquitetura documentada:
 - [x] Aprovação específica vinculada à operação.
 - [x] Kill switch fail-closed previsto.
 - [x] Idempotência e auditoria especificadas.
-Simulador pendente:
-- [ ] Construir simulador de gateway.
-- [ ] Implementar máquina de estados.
-- [ ] Testar timeout, execução parcial, cancelamento e reconciliação.
-- [ ] Validar todos os bloqueios de segurança.
-Execução financeira real permanece desabilitada. Simulação não equivale a integração com corretora nem a execução real.
+Simulador — concluído no escopo exclusivamente simulado:
+- [x] Gateway dry-run e máquina de estados implementados (PRs #197/#199).
+- [x] Timeout antes/depois da submissão, fills parciais/totais, overfill, cancelamento, reconciliação e idempotência testados.
+- [x] Oito gates de pré-checagem, aprovação/hash, flags de dry-run e kill switch ativo/indisponível revisados e cobertos.
+- [x] Persistência opcional, atomicidade, concorrência, rollback, corrupção e recuperação após reinício concluídos na PR #213; CI #921 aprovado.
+- [x] Cenários adicionais de fill durante cancelamento pendente e reconciliação sem redução de fills confirmados testados.
+Limite: os gates continuam sendo entradas fornecidas ao simulador; validação independente em corretora/testnet não está implementada. Execução financeira real permanece desabilitada.
 
 ### 6. Infraestrutura, interface e operação
 - [ ] Configurar o secret `CENTRAL_CEO_TOKEN` no GitHub Actions, usando o valor correspondente ao `CENTRAL_API_TOKEN` do Render; nunca enviar o segredo pelo chat.
@@ -1645,10 +1646,8 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 ### Atualização de CI — PR #212, run #917 e HEAD mais recente
 
 - Run #917 (`52957711998`) do HEAD anterior `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd` concluiu **success**: 569 testes unitários aprovados em 10,411s e job web-e2e aprovado com Chromium/screenshots. Corrige a observação anterior de que unit-tests ainda estava em andamento.
-- O HEAD atual `739d1490d7ead46d03ae333982fa5fceb253c5cd` inclui ainda o limite da fila e seu teste; workflow #919 (`52957876680`) está em execução. O resultado do #917 não cobre o teste novo de fila e não deve ser usado como aprovação do HEAD atual.
-
-
-- **Ocorrência operacional durante acompanhamento do CI #919:** tentativa de obter logs do job `unit-tests` enquanto ainda estava em execução retornou HTTP 404 `BlobNotFound` da API de artefatos/logs. O estado do job continuava `in_progress`, sem indicação de falha; classificado como indisponibilidade temporária de logs durante execução, não como falha de teste. Reconsultar após conclusão.
+- O HEAD `739d1490d7ead46d03ae333982fa5fceb253c5cd` inclui o limite de cinco comandos pendentes por dispositivo e seu teste. Workflow #919 (`52957876680`) concluiu `success`: 569 testes unitários aprovados e job web-e2e aprovado. Isso valida o HEAD atual da PR #212; a PR permanece draft e não integrada.
+- A ocorrência HTTP 404 `BlobNotFound` durante consulta intermediária aos logs foi temporária; não representou falha de teste.
 
 
 ## Pesquisa ampliada IQ Option / Quotex — 31/12/2026
@@ -1658,3 +1657,15 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 - IQ Option: wrappers `iqoptionapi` e `iqair` usam login/senha ou tráfego/backend não documentado; o projeto comunitário alerta para não usar em conta real. Sem autorização escrita, não integrar nem recolher credenciais. Fontes: https://github.com/iqoptionapi/iqoptionapi ; https://github.com/Omerhrr/iqair
 - Quotex: `pyquotex` é wrapper WebSocket não oficial e descreve emulação de fingerprint TLS/JA3 para ultrapassar 403/Cloudflare. Não adotar bypass. Regras oficiais seção 2.5.2 restringem automação de operações sem participação direta do cliente; acordo também prevê medidas contra uso abusivo de sistemas automatizados. Fontes: https://github.com/cleitonleonel/pyquotex ; https://quotex.io/documents/pt/Rules_of_Trading_operations_QTX.pdf ; https://quotex.io/documents/pt/Service_Agreement_QTX.pdf
 - Decisão: manter CSV/manual e análise local; solicitar confirmação escrita às corretoras sobre API para pessoa física, escopos, demo, autenticação e termos. Execução automática só após autorização/documentação verificável. Não usar scraping, SSID/cookies, endpoints privados, protocolos internos ou contorno de anti-bot.
+
+## Fechamento do simulador e máquina de estados — PR #213 — 31/12/2026
+
+- **PR #213:** https://github.com/gs176814-sudo/-central-de-inteligencias/pull/213 — integrada por squash na main; merge commit `9fcdf77f71795d979f5b4b54d13dba72a166d281`.
+- **CI da PR:** run #921 (`52960469788`) no SHA de código `1d7d5646d1cba8c406230e14391435aa3c10d03f`, conclusão `success`; jobs `unit-tests` e `web-e2e` concluídos sem falhas. E2E foi corretamente ignorado porque a PR não alterou a interface. O HEAD final recebeu depois somente documentação de segurança; comparação confirmou que nenhum código mudou após o SHA testado.
+- **Cobertura:** `tests/test_execution_state_machine.py` agora contém 34 métodos de teste. Além dos cenários existentes de transições, timeout antes/depois da submissão, fills parciais/totais, overfill, cancelamento confirmado/rejeitado, reconciliação e idempotência, foram acrescentados testes de recuperação após reinício, deduplicação persistente, concorrência entre instâncias, ledger corrompido, rollback, divergência prematura, preço médio ausente, fill durante cancelamento pendente e reconciliação que tentaria reduzir fill já confirmado.
+- **Persistência/recuperação:** `ExecutionStateMachine` e `SimulatedExecutionGateway` aceitam `CentralStore` opcional. O ledger serializa ordens, auditoria e IDs de eventos em `runtime_state`; usa advisory lock transacional no PostgreSQL e `BEGIN IMMEDIATE` no SQLite. Submissão simulada é atômica. Após reinício, ordens e deduplicação são restauradas; corrupção falha fechado; transição inválida não altera o estado durável.
+- **Correções de estados:** fill recebido enquanto cancelamento está pendente preserva `cancel_requested` até confirmação/rejeição; reconciliação não pode apagar quantidade já confirmada; divergência só pode ser registrada após início da submissão; fills reconciliados exigem quantidade e preço médio coerentes.
+- **Revisão dos bloqueios:** os oito gates de pré-checagem continuam obrigatórios; gateway exige `execution_mode=dry_run`, hash correspondente e flags explícitas de execução desligada/não enviada; kill switch ativo ou indisponível bloqueia. `execution_enabled` continua fixo em `false`.
+- **Limite importante:** os gates de saldo, filtros, mercado, cotação, spread, profundidade e risco ainda são evidências fornecidas ao simulador, não verificações independentes numa corretora. Integração read-only, testnet oficial e revisão independente continuam fora desta entrega.
+- **Segurança/publicação:** nenhum adaptador, endpoint de ordem, credencial de trading ou envio real foi criado; nenhuma ordem foi enviada. Não houve deploy Render, pois a PR alterou somente o motor simulado e documentação, sem rota, UI ou conector em runtime. Execução financeira real permanece desabilitada.
+- **Conclusão desta frente:** simulador, máquina de estados, cenários de falha, revisão dos bloqueios simulados, resistência transacional, recuperação e evidência de CI concluídos no escopo dry-run. Não confundir isso com autorização ou prontidão para operar capital real.
