@@ -233,9 +233,11 @@ class MarketIntelligenceTests(unittest.TestCase):
     def test_fetch_discards_open_candle_and_keeps_requested_closed_count(self, mocked_urlopen, _):
         now_ms = 1_700_000_000_000
         rows = []
+        base = now_ms - 61 * 3_600_000
         for index in range(61):
-            close_time = now_ms - 1 if index < 60 else now_ms + 3_600_000
-            rows.append([index, "100", "101", "99", "100", "10", close_time])
+            open_time = base + index * 3_600_000
+            close_time = open_time + 3_599_999 if index < 60 else now_ms + 3_600_000
+            rows.append([open_time, "100", "101", "99", "100", "10", close_time])
         class Response:
             def __enter__(self): return self
             def __exit__(self, *args): return False
@@ -253,9 +255,11 @@ class MarketIntelligenceTests(unittest.TestCase):
     def test_fetch_uses_binance_1000_row_cap_for_999_closed_candles(self, mocked_urlopen, _):
         now_ms = 1_700_000_000_000
         rows = []
+        base = now_ms - 1000 * 3_600_000
         for index in range(1000):
-            close_time = now_ms - 1 if index < 999 else now_ms + 3_600_000
-            rows.append([index, "100", "101", "99", "100", "10", close_time])
+            open_time = base + index * 3_600_000
+            close_time = open_time + 3_599_999 if index < 999 else now_ms + 3_600_000
+            rows.append([open_time, "100", "101", "99", "100", "10", close_time])
         class Response:
             def __enter__(self): return self
             def __exit__(self, *args): return False
@@ -319,6 +323,27 @@ class MarketIntelligenceTests(unittest.TestCase):
         mocked_urlopen.return_value = Response()
         with self.assertRaises(MarketDataError):
             fetch_klines("BTCUSDT", "1h", 1500)
+
+    @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
+    @patch("central.market_intelligence.urlopen")
+    def test_fetch_rejects_gaps_in_closed_historical_candles(self, mocked_urlopen, _):
+        now_ms = 1_700_000_000_000
+        base = now_ms - 61 * 3_600_000
+        rows = []
+        for index in range(61):
+            open_time = base + index * 3_600_000
+            if index >= 30:
+                open_time += 3_600_000
+            rows.append([open_time, "100", "101", "99", "100", "10", open_time + 3_599_999])
+
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(rows).encode("utf-8")
+
+        mocked_urlopen.return_value = Response()
+        with self.assertRaisesRegex(MarketDataError, "lacuna"):
+            fetch_klines("BTCUSDT", "1h", 60)
 
     @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
     @patch("central.market_intelligence.urlopen")
