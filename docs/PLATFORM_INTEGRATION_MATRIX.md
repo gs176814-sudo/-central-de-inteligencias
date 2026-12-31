@@ -1,4 +1,4 @@
-> **Atualização de integrações publicada em 31/12/2026:** PR #206 adicionou livro e ticker 24h a Futures e livro amostral a Options; PR #208 corrigiu formatação de valores indisponíveis; PR #209 adicionou volume/amount/trades 24h aos contratos Options amostrados; PR #210 adicionou ticker Spot 24h com validação de frescor ao relatório integrado. CI: #206 = 98 unitários + 4 E2E; #207 = 4 unitários; #208 = 36 unitários + 4 E2E; #209 = 91 unitários + 4 E2E; #210 = 542 unitários (suíte completa). Merge #210: 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc. Deploy #206 anterior dep-dcqqok9ksfps73a07ojg live; novo deploy combinado com #208–#210 está em publicação/verificação. Livro Options é amostral, não representa toda a cadeia.
+> **Atualização de integrações publicada em 31/12/2026:** PR #206 adicionou livro e ticker 24h a Futures e livro amostral a Options; PR #208 corrigiu formatação de valores indisponíveis; PR #209 adicionou volume/amount/trades 24h aos contratos Options amostrados; PR #210 adicionou ticker Spot 24h com validação de frescor ao relatório integrado. CI: #206 = 98 unitários + 4 E2E; #207 = 4 unitários; #208 = 36 unitários + 4 E2E; #209 = 91 unitários + 4 E2E; #210 = 542 unitários (suíte completa). Merge #210: 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc. Deploy combinado dep-dcqqv7n40ujc73br7k20 está live; Application startup complete e /health HTTP 200 após a troca de instância. Livro Options é amostral, não representa toda a cadeia.
 >
 > ## Estado confirmado — 30/12/2026 (após PR #149)
 > 
@@ -19,7 +19,7 @@
 - IQ Option/Quotex: importação CSV manual e validação de candles estão implementadas; testes usam fixtures controladas. Falta validar arquivo real exportado de cada plataforma. Não há integração contínua/API oficial presumida.
 # Matriz de integração de plataformas
 
-**Revisão:** 31/12/2026 — PRs #206–#210 integradas; CI #210 aprovado (542 testes unitários); Render aguardando verificação do deploy combinado  
+**Revisão:** 31/12/2026 — PRs #206–#210 integradas; CI #210 aprovado (542 testes unitários); Render deploy combinado live  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
