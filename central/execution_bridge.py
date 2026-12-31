@@ -122,6 +122,12 @@ def poll_command(store: Any, device: dict[str, Any]) -> dict[str, Any] | None:
     now = _now()
     store.initialize()
     with store.session() as db:
+        active = db.execute(
+            "SELECT id FROM execution_bridge_devices WHERE id = ? AND status = 'active'",
+            (device["id"],),
+        ).fetchone()
+        if not active:
+            raise ExecutionBridgeError("Dispositivo local revogado ou inativo.")
         db.execute(
             "UPDATE execution_bridge_commands SET status = 'expired' "
             "WHERE device_id = ? AND status IN ('queued', 'claimed') AND expires_at <= ?",
@@ -167,8 +173,10 @@ def finish_command(store: Any, device: dict[str, Any], command_id: Any, result: 
     with store.session() as db:
         cursor = db.execute(
             "UPDATE execution_bridge_commands SET status = ?, completed_at = ?, result = ? "
-            "WHERE id = ? AND device_id = ? AND status = 'claimed'",
-            (status, now, encoded, command_id, device["id"]),
+            "WHERE id = ? AND device_id = ? AND status = 'claimed' AND expires_at > ? "
+            "AND EXISTS (SELECT 1 FROM execution_bridge_devices "
+            "WHERE id = ? AND status = 'active')",
+            (status, now, encoded, command_id, device["id"], now, device["id"]),
         )
         if cursor.rowcount != 1:
             raise ExecutionBridgeError("Comando não está reservado por este dispositivo ou já foi concluído.")
