@@ -2026,29 +2026,31 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - Segurança: execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
 
 
+
 ## Correção do chat do Gerente-Geral — PR #227 (31/12/2026)
 
 ### Diagnóstico baseado no teste do CEO
-- [x] O teste real mostrou falha de formato do provedor: resposta sem texto final/campo content válido.
-- [x] O chat usou snapshot persistido de 28/12 para responder a pedidos de análise atual; isso não pode ser tratado como consulta de mercado.
-- [x] Identificada lacuna no parser: termos de trading como “entrada”, “stop”, “alvo” e “alguma oportunidade?” não eram encaminhados consistentemente ao roteador de mercado.
-- [x] Identificado que Binance USD-M Futures estava disponível somente como contexto complementar da análise Spot, não como varredura técnica autônoma de contratos futuros.
+- [x] Falha do provedor: resposta sem texto final/campo content válido.
+- [x] Resposta inadequada com snapshot persistido de 28/12 para solicitação de mercado atual.
+- [x] Parser não reconhecia consistentemente “entrada”, “stop”, “alvo” e “alguma oportunidade?”.
+- [x] Consulta Futures não estava separada do fluxo Spot.
 
-### Alterações propostas na PR #227 — ainda não integradas
-- [ ] Expandir o roteamento para pedidos de entrada simulada, stop, alvo, compra/venda e oportunidades; impedir que pedidos de mercado atuais caiam silenciosamente no chat de snapshot antigo.
-- [ ] Quando a busca genérica não informar ativo, pedir o contrato/timeframe ou encaminhar explicitamente ao Radar, sem inventar oportunidade.
-- [ ] Separar Binance USD-M Futures do fluxo Spot; para contrato explícito, retornar mark/index, funding, open interest, livro e ticker 24h com timestamp e limitações, sem chamar isso de análise técnica completa nem gerar entrada/stop/alvo sem candles Futures.
-- [ ] Tornar resposta malformada de provedor elegível ao fallback gratuito OpenRouter quando configurado.
-- [ ] CI PR #227 run #992 (53003776859) está em andamento; aguardar resultado antes de integrar.
-- [ ] Após CI verde, integrar PR, publicar manualmente no Render (AutoDeploy off), verificar /health e logs e pedir novo teste autenticado do CEO.
+### Implementação, integração e publicação
+- [x] PR #227 integrada à main por squash; merge commit `ad6c8ab8693db1260c00499946015e05d40f98a4`, 31/12/2026 17:00:26 UTC.
+- [x] Parser reconhece pedidos de entrada, stops, alvo, compra/venda e oportunidades, distinguindo perguntas educativas sobre stop.
+- [x] Solicitação sem ativo não usa snapshot antigo: pede par/timeframe ou direciona explicitamente ao Radar.
+- [x] Binance USD-M Futures separado de Spot; contrato explícito retorna mark/index, funding, open interest, livro e ticker 24h com timestamp e limitações.
+- [x] Saída vazia/malformada do provedor fica elegível ao fallback gratuito configurado.
+- [x] CI de regressão equivalente no código integrado: run #996 / 53004249131, 630 testes unitários aprovados; E2E web skipped porque não houve alterações na interface.
+- [x] Render deploy `dep-dcr8kc0n74is739919jg`, commit `ad6c8ab8693db1260c00499946015e05d40f98a4`, status LIVE.
+- [x] PRs #228 e #229 fechadas sem merge por duplicarem a correção #227.
+
+### Validação CEO ainda pendente
+- [ ] Repetir no chat autenticado: BTC/USDT, pedido de entrada simulada com stop-loss e stop gain; verificar análise atual, fonte, timeframe e timestamp.
+- [ ] Consultar Futures sem contrato (deve informar que varredura multiactivo Futures ainda não está habilitada) e depois com BTC/USDT (deve mostrar contexto Futures sem fallback Spot).
+- [ ] Confirmar no painel que nenhuma posição simulada foi aberta sem os parâmetros e a confirmação exigidos.
 
 ### Limites mantidos
-- Execução real permanece desabilitada; nenhuma ordem real foi enviada.
-- Contexto de Futures é derivativos público read-only; não substituir por Spot.
-- A busca multiativo de Futures e a análise técnica de candles Futures no chat continuam fora do escopo desta correção e devem permanecer explicitamente indisponíveis até implementação própria.
-
-
-### Correção de regressão identificada pela CI — 31/12/2026
-- [x] Primeira CI PR #227 run #992 / 53003776859 executou 630 testes e apontou uma regressão: perguntas educativas como “Explique o que é stop loss e como funciona” não podem ser encaminhadas ao fluxo de trading.
-- [x] Parser ajustado para distinguir perguntas educativas de comandos operacionais; mensagens educativas sem ativo permanecem no chat explicativo.
-- [ ] CI de confirmação PR #227 run #994 / 53004050088 está em andamento; aguardar resultado final.
+- A correção Futures entrega contexto público de derivativos, não varredura multiactivo nem análise técnica completa de candles Futures.
+- A análise não deve inventar entrada, stop ou alvo sem evidência técnica suficiente.
+- Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
