@@ -1001,12 +1001,10 @@ class MarketApiRouteTests(unittest.TestCase):
     @patch("central.server._build_market_agent_review")
     def test_post_agent_route_persists_forecast_and_get_lists_it(self, build_review):
         specialists = [
-            {"agent": name, "group": "Grupo 1" if i < 3 else "Grupo 2",
-             "status": "concluído", "latency_ms": 100, "finding": "Evidência de teste."}
-            for i, name in enumerate((
-                "Macro e Notícias", "Analista Técnico", "Volume e Liquidez",
-                "Gestão de Risco", "Revisor Cético", "Síntese e Relatórios",
-            ))
+            {"agent": "Analista de Mercado", "group": "Análise primária",
+             "status": "concluído", "latency_ms": 100, "finding": "Evidência de teste."},
+            {"agent": "Revisor Cético e de Risco", "group": "Auditoria independente",
+             "status": "concluído", "latency_ms": 100, "finding": "Auditoria de teste."},
         ]
         plan = {
             "status": "proposta", "direction": "long", "entry": 101, "reference_price": 100,
@@ -1022,7 +1020,7 @@ class MarketApiRouteTests(unittest.TestCase):
             "manager": manager, "trade_plan": plan, "roles": specialists + [manager],
             "independent_validation": {"status": "passed", "checks_passed": 10, "checks_failed": 0},
             "reviewer_gate": {"status": "clear"}, "synthesis_gate": {"status": "clear"},
-            "completed": 7, "total": 7, "decision": {"order_execution": "disabled"},
+            "completed": 3, "total": 3, "decision": {"order_execution": "disabled"},
         }
         build_review.return_value = (market_snapshot(), review)
         response = self.client.post(
