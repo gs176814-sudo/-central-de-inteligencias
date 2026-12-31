@@ -1930,3 +1930,39 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - Kraken OHLC público não fornece taker-buy; não inferir. Backtest Kraken limitado a 500 candles por execução; não equivale ao histórico Binance de até 3.000.
 - Não somar volume ou liquidez entre venues.
 - Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## OKX Spot integrado e publicado — 31/12/2026
+
+### Entrega #218
+- [x] PR #218 integrada por squash na main: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/218.
+- [x] Merge commit: 8722fb2f2ac27b593f694269fe46d18b704d16d3.
+- [x] Adaptador oficial público OKX Spot: ticker 24h, bid/ask, spread, volumes base/quote, livro com até 20 níveis por lado, profundidade quote em 1% do mid e imbalance.
+- [x] OHLC histórico com paginação limitada, apenas candles confirm=1, metadados de volume base/quote e proveniência da venue.
+- [x] Fonte OKX integrada à análise técnica e multiagente, sem fallback/contaminação de Binance ou Kraken; paper trading e execução permanecem bloqueados para OKX.
+- [x] UI: seletor manual e guiado, painel Minhas Corretoras, instrumento default BTC-USDT e exibição de evidências/proveniência.
+- [x] CI PR #218 HEAD abdff2146e9ede04a3d30fa07e6bc7edc98f1da4 — run #964 (52971345917) verde: 603 testes unitários e 11 E2E Chromium; run #963 também verde.
+- [x] GitHub Pages deploy workflow #104 (52971601952) concluído com sucesso.
+- [x] Render deploy dep-dcr5btavcj2c73abnugg publicado LIVE; build succeeded às 13:17:50Z, deploy concluído às 13:18:07Z; commit 8722fb2f2ac27b593f694269fe46d18b704d16d3.
+- [x] Render logs após publicação: /health HTTP 200, GET / HTTP 200, startup complete e serviço LIVE.
+- [x] API pública oficial OKX consultada externamente: ticker BTC-USDT, livro e history-candles responderam; OHLC inclui confirm=0 para candle corrente e confirm=1 para candles fechados. A Central filtra confirm=1.
+- [ ] CI pós-merge na main (run #965 / 52971601965) ainda em andamento na última verificação.
+- [ ] Teste funcional autenticado pelo app Render — painel OKX e análise BTC-USDT — não executado porque exige sessão CEO; E2E confirmou que sem sessão o acesso é bloqueado.
+
+### Limitações e integridade dos dados
+- [x] Não usa API Key, credenciais, saldo, posições, ordens ou transferências OKX.
+- [x] OHLC público não informa taker-buy; não inferir agressão compradora.
+- [x] Spread histórico não está disponível; qualquer backtest precisa declarar hipótese de spread/custos.
+- [x] Volume e liquidez ficam segregados por venue.
+- [x] Execução real continua desabilitada; nenhuma ordem real foi enviada.
+
+### Pendências que exigem acesso CEO/dispositivo
+- [ ] Abrir app Render com sessão CEO e consultar OKX Spot BTC-USDT; confirmar painel e análise técnica no dispositivo real.
+- [ ] Confirmar Environment Groups e chave mestra CENTRAL_CREDENTIAL_ENCRYPTION_KEY; variável não aparece na lista de variáveis diretas do serviço Render. Não cadastrar API Binance privada antes de confirmar/backup seguro.
+- [ ] Confirmar destino efetivo de CENTRAL_DATABASE_URL e validar escrita integrada não destrutiva no Render → Neon.
+- [ ] Relatório: executar geração com sessão CEO.
+- [ ] Extensão Chrome: atualizar/parear e testar navegador real, conforme escopo vigente.
+- [ ] MT5: validar ponte local no PC Windows.
+- [ ] IQ Option/Quotex: importar CSVs reais.
+- [ ] Previsões: validação estatística OOS, calibração e desempenho líquido de custos.
+- [ ] PR #212 continua Draft/ping-only; leitura local Binance ainda não implementada, não integrar.
