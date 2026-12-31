@@ -434,3 +434,6 @@ Limites: polling a cada 60 segundos, não feed tick-a-tick; PnL aberto usa últi
 - CI PR #227 run #992 / 53003776859 está em andamento; não integrar nem publicar até conclusão verde.
 - Depois da integração/publicação, CEO deve repetir no chat: BTC/USDT. Faça uma entrada no modo simulado com stop loss e stop gain. E Procure oportunidades no mercado Futures da Binance (sem ativo, deve pedir o contrato; com contrato, deve exibir somente contexto Futures e suas limitações).
 - Não declarar entrada simulada aberta sem confirmação do estado no painel Operações. Não enviar ordens reais.
+
+- CI inicial #992 / 53003776859: 629 testes passaram e 1 teste falhou por roteamento indevido de pergunta educativa sobre stop loss; correção aplicada no parser.
+- CI de confirmação #994 / 53004050088 está em andamento; não integrar nem publicar até resultado verde.
