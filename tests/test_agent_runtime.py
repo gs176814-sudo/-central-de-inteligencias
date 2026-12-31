@@ -468,6 +468,10 @@ class AgentRuntimeTests(unittest.TestCase):
         synthesis = {"status": "clear"}
         accepted = _validated_trade_plan(proposal, snapshot, validation, reviewer, synthesis)
         self.assertEqual(accepted["status"], "proposta")
+        accepted_with_gaps = _validated_trade_plan(
+            proposal, snapshot, {"status": "passed_with_gaps"}, reviewer, synthesis
+        )
+        self.assertEqual(accepted_with_gaps["status"], "proposta")
         blocked = _validated_trade_plan(proposal, snapshot, {"status": "failed"}, reviewer, synthesis)
         self.assertEqual(blocked["status"], "sem_entrada")
         blocked = _validated_trade_plan(proposal, snapshot, validation, {"status": "blocked"}, synthesis)
