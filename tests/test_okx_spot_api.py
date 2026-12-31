@@ -32,6 +32,8 @@ class OkxSpotAdapterTests(unittest.TestCase):
         self.assertEqual(result["ticker_24h"]["volume_24h_base"], 1000.0)
         self.assertEqual(result["order_book"]["best_bid"], 99.9)
         self.assertGreater(result["order_book"]["bid_depth_quote_1pct"], 0)
+        self.assertEqual(result["order_book"]["depth_imbalance"], result["order_book"]["depth_imbalance_1pct"])
+        self.assertEqual(result["order_book"]["source"], "OKX Spot public order book")
         self.assertEqual(fetch.call_count, 2)
 
     def test_context_returns_partial_when_one_public_feed_fails(self):
