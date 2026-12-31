@@ -1943,6 +1943,17 @@ def market_analysis(
             symbol, interval, limit, source=source, venue=venue
         )
         snapshot = analyze_klines(symbol, interval, candles)
+        # Compact, validated OHLCV series for the operational dashboard chart.
+        # Preserve source order and provenance; only the last 60 returned candles are exposed.
+        snapshot["chart_candles"] = [
+            {
+                "open_time": int(row[0]), "open": float(row[1]),
+                "high": float(row[2]), "low": float(row[3]),
+                "close": float(row[4]), "volume": float(row[5]),
+                "close_time": int(row[6]),
+            }
+            for row in candles[-60:]
+        ]
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
