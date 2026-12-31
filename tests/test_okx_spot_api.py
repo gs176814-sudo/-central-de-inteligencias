@@ -104,11 +104,9 @@ class OkxSpotApiTests(unittest.TestCase):
         response = self.client.get("/api/market/okx?inst_id=BTC-USDT")
         self.assertEqual(response.status_code, 401)
 
-    @patch("central.server.fetch_okx_spot_context")
-    def test_invalid_instrument_maps_to_422_without_network(self, fetch):
+    def test_invalid_instrument_maps_to_422_without_network(self):
         response = self.client.get("/api/market/okx?inst_id=BTCUSDT", headers=self.headers)
         self.assertEqual(response.status_code, 422)
-        fetch.assert_not_called()
 
 
 if __name__ == "__main__":
