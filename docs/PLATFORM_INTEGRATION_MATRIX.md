@@ -300,3 +300,15 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - Continuar a implementação read-only da Kraken Spot (prioridade já aprovada), com testes direcionados, proveniência por venue, limites/backoff e sem chaves privadas. Não misturar volume entre corretoras.
 - Continuar auditoria do relatório CEO autenticado e avaliação estatística; manter avaliação somente leitura.
 - Preservar execução financeira real desabilitada. Nenhuma ordem real foi enviada.
+
+
+## Kraken Spot — adaptador read-only em revisão (PR #214)
+
+- Módulo isolado `central.kraken_spot` consulta endpoints públicos Ticker e Depth sem credenciais.
+- Normaliza último preço, bid/ask, spread, volume base móvel de 24h, VWAP, high/low, contagem de negócios, profundidade quote em 1% do mid e imbalance.
+- Preserva `venue=kraken`, `market=Kraken Spot`, fonte e horário; nunca agrega volume Kraken com Binance ou outros venues.
+- Rota autenticada CEO `GET /api/market/kraken?pair=XBTUSD` adicionada; retorna `execution=disabled`.
+- Testes automatizados cobrem dados válidos, falha parcial, indisponibilidade, par inválido, livro cruzado, resposta ambígua e autenticação da rota.
+- **Estado:** PR #214 aberta, ainda não integrada/publicada. Fixtures de teste não comprovam conectividade live. A integração não cobre OHLC/trades históricos nem conecta ainda o radar/interface.
+- **Próximos gates:** CI verde; revisão do contrato de dados e limites de rate; merge; deploy manual após revisão; validação live no Render se elegível; só então integrar o feed ao radar sem misturar venues.
+- Nenhuma chave privada, conta, saldo, ordem ou permissão de trading é utilizada.
