@@ -233,13 +233,19 @@ def run_walk_forward_backtest(
 
                 inner_returns = [float(item["net_return_pct"]) for item in inner_results]
                 inner_drawdowns = [float(item["max_drawdown_pct"]) for item in inner_results]
+                inner_median_return = median(inner_returns)
+                inner_mad_return = median(abs(value - inner_median_return) for value in inner_returns)
+                # Robust lower score penalizes candidates whose inner-fold returns are unstable.
+                robust_score = inner_median_return - 1.4826 * inner_mad_return
                 positive_ratio = (
                     sum(value > 0 for value in inner_returns) / len(inner_returns) * 100.0
                 )
                 candidates.append({
                     **in_sample,
                     "training_validation_folds_count": len(inner_results),
-                    "training_validation_median_net_return_pct": median(inner_returns),
+                    "training_validation_median_net_return_pct": inner_median_return,
+                    "training_validation_mad_net_return_pct": inner_mad_return,
+                    "training_validation_robust_score_pct": robust_score,
                     "training_validation_positive_fold_ratio_pct": positive_ratio,
                     "training_validation_median_drawdown_pct": median(inner_drawdowns),
                     "training_validation_total_trades": sum(
@@ -252,7 +258,7 @@ def run_walk_forward_backtest(
         selected = max(
             candidates,
             key=lambda item: (
-                item["training_validation_median_net_return_pct"],
+                item["training_validation_robust_score_pct"],
                 item["training_validation_positive_fold_ratio_pct"],
                 -item["training_validation_median_drawdown_pct"],
                 item["training_validation_total_trades"],
@@ -283,6 +289,12 @@ def run_walk_forward_backtest(
             "training_validation_median_net_return_pct": round(
                 selected["training_validation_median_net_return_pct"], 6
             ),
+            "training_validation_mad_net_return_pct": round(
+                selected["training_validation_mad_net_return_pct"], 6
+            ),
+            "training_validation_robust_score_pct": round(
+                selected["training_validation_robust_score_pct"], 6
+            ),
             "training_validation_positive_fold_ratio_pct": round(
                 selected["training_validation_positive_fold_ratio_pct"], 6
             ),
@@ -308,7 +320,7 @@ def run_walk_forward_backtest(
     return {
         "method": "expanding_window_walk_forward",
         "parameter_selection": (
-            "Mediana do retorno líquido em blocos internos sequenciais do treino; "
+            "Mediana menos 1,4826 × MAD dos retornos líquidos em blocos internos sequenciais do treino; "
             "desempate por proporção de blocos positivos, mediana do drawdown e trades."
         ),
         "parameter_selection_method": "inner_expanding_validation_median_return",
