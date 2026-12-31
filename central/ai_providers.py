@@ -57,6 +57,8 @@ PROVIDERS = {
 }
 
 ROLE_DEFAULTS = {
+    "Analista de Mercado": "groq",
+    "Revisor Cético e de Risco": "gemini",
     "Macro e Notícias": "gemini",
     "Analista Técnico": "groq",
     "Volume e Liquidez": "gemini",
