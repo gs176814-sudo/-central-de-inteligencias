@@ -147,6 +147,8 @@ def _parse_book(rows: list[Any], inst_id: str) -> dict[str, Any]:
         "bid_depth_quote_1pct": round(bid_1, 8),
         "ask_depth_quote_1pct": round(ask_1, 8),
         "depth_imbalance_1pct": round((bid_1 - ask_1) / total, 6) if total else None,
+        "depth_imbalance": round((bid_1 - ask_1) / total, 6) if total else None,
+        "source": "OKX Spot public order book",
         "levels_received": min(len(bids_raw), 20) + min(len(asks_raw), 20),
         "observed_at": datetime.fromtimestamp(ts / 1000, timezone.utc).isoformat(),
         "observed_at_source": "exchange_event_timestamp",
