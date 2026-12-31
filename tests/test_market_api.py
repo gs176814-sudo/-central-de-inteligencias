@@ -696,7 +696,7 @@ class MarketApiRouteTests(unittest.TestCase):
             "/api/market/backtest/walk-forward",
             headers=self.headers,
             json={
-                "symbol": "BTCUSDT", "interval": "1h", "limit": 999,
+                "symbol": "BTCUSDT", "interval": "1h", "limit": 3000,
                 "initial_capital": 1000, "fee_bps": 10,
                 "slippage_bps": 5, "spread_bps": 20,
                 "train_window": 200, "test_window": 100,
@@ -708,7 +708,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(walk_forward.call_args.kwargs["spread_bps"], 20)
         self.assertEqual(walk_forward.call_args.kwargs["train_window"], 200)
         self.assertEqual(walk_forward.call_args.kwargs["test_window"], 100)
-        fetch.assert_called_once_with("BTCUSDT", "1h", 999)
+        fetch.assert_called_once_with("BTCUSDT", "1h", 3000)
 
     def test_backtest_routes_reject_more_than_3000_closed_candles(self):
         payload = {
