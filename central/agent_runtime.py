@@ -755,7 +755,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     )
 
     reviewer_task = (
-        "Audite a análise contra snapshot e validação independente. Verifique primeiro estrutura gráfica: "
+        "Audite a análise contra o snapshot original e a validação independente. Verifique primeiro estrutura gráfica: "
         "OHLC, tendência, níveis, consolidação e padrões de candle; depois fluxo/liquidez e indicadores. "
         "Aponte erros factuais, cálculos incorretos, dados temporais inválidos, contradições que mudem a tese "
         "ou risco material. Ausência de notícia, macro, livro ou indicador opcional não é por si só erro "
