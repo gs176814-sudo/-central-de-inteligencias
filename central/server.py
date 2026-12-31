@@ -2159,10 +2159,12 @@ def _load_backtest_candles(
 ) -> tuple[str, str, int, list[list], str, str, dict[str, Any] | None]:
     """Load an explicitly selected, venue-isolated history for backtesting."""
     source = str(source or "").strip().lower()
-    if source not in {"binance_spot", "kraken_spot"}:
-        raise ValueError("Backtest disponível somente para Binance Spot ou Kraken Spot nesta versão.")
+    if source not in {"binance_spot", "kraken_spot", "okx_spot"}:
+        raise ValueError("Backtest disponível somente para Binance Spot, Kraken Spot ou OKX Spot nesta versão.")
     if source == "kraken_spot" and limit > 500:
         raise ValueError("Kraken Spot permite no máximo 500 candles fechados por backtest nesta versão.")
+    if source == "okx_spot" and limit > 3000:
+        raise ValueError("OKX Spot permite no máximo 3.000 candles fechados por backtest nesta versão.")
     symbol, interval, limit, candles, market, metadata = _load_market_candles(
         symbol, interval, limit, source=source
     )
@@ -2171,7 +2173,7 @@ def _load_backtest_candles(
             f"Histórico incompleto de {market}: {len(candles)} de {limit} candles fechados solicitados."
         )
     source_label = (
-        str(metadata.get("source") or "Kraken Spot public OHLC endpoint")
+        str(metadata.get("source") or f"{market} public OHLC endpoint")
         if isinstance(metadata, dict) else "Binance Spot public klines"
     )
     return symbol, interval, limit, candles, market, source_label, metadata
@@ -2197,6 +2199,7 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
             "historical_data_status": "complete",
             "historical_pagination": (
                 "kraken_single_response_max_500" if payload.source == "kraken_spot"
+                else "okx_backward_after_pagination_max_3000" if payload.source == "okx_spot"
                 else "backward_endTime" if limit > 999 else "single_request"
             ),
             "source_limitations": metadata.get("limitations", []) if isinstance(metadata, dict) else [],
@@ -2233,6 +2236,7 @@ def historical_walk_forward_backtest(
             "historical_data_status": "complete",
             "historical_pagination": (
                 "kraken_single_response_max_500" if payload.source == "kraken_spot"
+                else "okx_backward_after_pagination_max_3000" if payload.source == "okx_spot"
                 else "backward_endTime" if limit > 999 else "single_request"
             ),
             "source_limitations": metadata.get("limitations", []) if isinstance(metadata, dict) else [],
