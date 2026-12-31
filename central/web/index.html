@@ -1696,8 +1696,12 @@ async function loadDevices(){
   const card=document.createElement('article');card.className='item';
   const title=document.createElement('strong');title.textContent=item.label+' • '+item.status;
   const detail=document.createElement('p');detail.textContent='ID: '+item.id+'\nÚltimo contato: '+(item.last_seen_at||'ainda não observado')+'\nPareado: '+item.created_at;
-  card.append(title,detail);
+  const latest=document.createElement('p');latest.className='small muted';latest.textContent='Último comando: consultando...';
+  card.append(title,detail,latest);
   if(item.status==='active'){
+   api('/api/execution-bridge/devices/'+encodeURIComponent(item.id)+'/commands?limit=1')
+    .then(history=>{const last=(history.items||[])[0];latest.textContent=last?'Último comando: '+last.command_type+' • '+last.status+(last.result&&last.result.message?' • '+last.result.message:''):'Último comando: nenhum registrado';})
+    .catch(e=>{latest.textContent='Histórico indisponível: '+e.message;});
    const actions=document.createElement('div');actions.className='row';
    const ping=document.createElement('button');ping.type='button';ping.textContent='Testar conexão';ping.addEventListener('click',async()=>{ping.disabled=true;try{const result=await api('/api/execution-bridge/devices/'+encodeURIComponent(item.id)+'/ping','POST');status.textContent='Ping enfileirado: '+result.id+'. Abra run.bat no PC e aguarde a resposta.';}catch(e){status.textContent=e.message;}finally{ping.disabled=false;}});
    const revoke=document.createElement('button');revoke.type='button';revoke.className='danger';revoke.textContent='Revogar PC';revoke.addEventListener('click',async()=>{if(!confirm('Revogar este PC? O token local deixará de funcionar.'))return;revoke.disabled=true;try{await api('/api/execution-bridge/devices/'+encodeURIComponent(item.id)+'/revoke','POST');await loadDevices();}catch(e){status.textContent=e.message;}finally{revoke.disabled=false;}});
