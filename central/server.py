@@ -2637,6 +2637,7 @@ def _collect_multi_timeframe_context(
                 "indicators": item.get("indicators", {}),
                 "levels": item.get("levels", {}),
                 "price_action": item.get("price_action", {}),
+                "recent_candles": (item.get("chart_candles") or [])[-5:],
                 "technical_evidence": item.get("technical_evidence", {}),
                 "last_candle_close_time": item.get("last_candle_close_time"),
                 "candle_count": len(item.get("chart_candles") or []),
@@ -4045,8 +4046,10 @@ def _format_manager_market_review(
             lines.append(
                 f"- {item.get('interval')}: viés {item.get('bias', 'indisponível')} • preço {fmt(item.get('price'), 8)} "
                 f"• RSI14 {fmt(item_indicators.get('rsi14'), 2)} • suporte {fmt(item_levels.get('support_20'), 8)} "
-                f"• resistência {fmt(item_levels.get('resistance_20'), 8)} • estrutura {item_action.get('structure', 'indisponível')} "
-                f"• último candle {item_action.get('last_candle_read', 'não avaliado')}."
+                f"• resistência {fmt(item_levels.get('resistance_20'), 8)} • tendência {item_action.get('trend', 'indisponível')} "
+                f"• padrões {', '.join(item_action.get('last_candle_patterns', [])) or 'nenhum confirmado'} "
+                f"• rompimento {item_action.get('breakout', 'não avaliado')}."
+
             )
     plan = review.get("trade_plan") if isinstance(review.get("trade_plan"), dict) else {}
     manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
