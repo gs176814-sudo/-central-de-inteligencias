@@ -4027,6 +4027,27 @@ def _format_manager_market_review(
         f"Liquidez: spread {fmt(liquidity.get('spread_bps'), 2)} bps • profundidade bid/ask em 1% {fmt(liquidity.get('bid_depth_quote_1pct'), 2)} / {fmt(liquidity.get('ask_depth_quote_1pct'), 2)}.",
         f"Validação OHLC: {technical.get('ohlc_validation', 'não informada')} • ordem temporal: {technical.get('chronological_order', 'não informada')} • continuidade: {technical.get('continuity_status', 'não avaliada')}.",
     ]
+    platform_mode = snapshot.get("platform_mode")
+    if platform_mode == "binary_options":
+        lines.insert(1, "PERFIL: OPÇÕES BINÁRIAS — price action/candles em primeiro plano; notícias e macro não são gates.")
+        lines.insert(2, "Plataforma: " + str(snapshot.get("market_data_source") or "não identificada") + " • fluxo/volume somente conforme o feed fornecido.")
+    elif platform_mode == "forex_chart":
+        lines.insert(1, "PERFIL: FOREX — leitura de gráfico MT5; tick volume é proxy de atividade, não volume centralizado.")
+    timeframe_context = snapshot.get("multi_timeframe_context") if isinstance(snapshot.get("multi_timeframe_context"), list) else []
+    if timeframe_context:
+        lines.extend(["", "VARREDURA MULTI-TIMEFRAME"])
+        for item in timeframe_context[:5]:
+            if not isinstance(item, dict):
+                continue
+            item_indicators = item.get("indicators") if isinstance(item.get("indicators"), dict) else {}
+            item_levels = item.get("levels") if isinstance(item.get("levels"), dict) else {}
+            item_action = item.get("price_action") if isinstance(item.get("price_action"), dict) else {}
+            lines.append(
+                f"- {item.get('interval')}: viés {item.get('bias', 'indisponível')} • preço {fmt(item.get('price'), 8)} "
+                f"• RSI14 {fmt(item_indicators.get('rsi14'), 2)} • suporte {fmt(item_levels.get('support_20'), 8)} "
+                f"• resistência {fmt(item_levels.get('resistance_20'), 8)} • estrutura {item_action.get('structure', 'indisponível')} "
+                f"• último candle {item_action.get('last_candle_read', 'não avaliado')}."
+            )
     plan = review.get("trade_plan") if isinstance(review.get("trade_plan"), dict) else {}
     manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
     if not plan:
@@ -4038,8 +4059,25 @@ def _format_manager_market_review(
             + f" • entrada {fmt(plan.get('entry'), 8)} • stop {fmt(plan.get('stop_loss'), 8)}"
             + f" • alvo {fmt(plan.get('take_profit'), 8)} • R:R {fmt(plan.get('risk_reward'), 2)}."
         )
+    elif plan.get("status") == "analysis_only":
+        lines.append(
+            "CLASSIFICAÇÃO DIRECIONAL (SEM CALL/PUT OU EXPIRAÇÃO): "
+            + str(plan.get("opportunity_grade") or "não classificada").upper()
+            + " • direção observada: " + str(plan.get("direction") or "neutra").upper()
+            + " • " + str(plan.get("reason") or "aguardando confirmação.")
+        )
+    elif plan.get("opportunity_grade") == "neutra":
+        lines.append("CENÁRIO NEUTRO / EM OBSERVAÇÃO — " + str(plan.get("reason") or "sem direção suficientemente clara."))
     else:
-        lines.append("Decisão analítica: SEM ENTRADA — " + str(plan.get("reason") or "os critérios não sustentaram uma proposta."))
+        lines.append("SEM OPORTUNIDADE CLASSIFICADA — " + str(plan.get("reason") or "os critérios não sustentaram um cenário."))
+    manual_signal = review.get("manual_signal") if isinstance(review.get("manual_signal"), dict) else {}
+    if manual_signal:
+        lines.append(
+            "SINAL TÉCNICO PARA AVALIAÇÃO MANUAL (NÃO EXECUTADO): "
+            + str(manual_signal.get("direction") or "direção não informada").upper()
+            + " • grau " + str(manual_signal.get("opportunity_grade") or "não classificado")
+            + " • " + str(manual_signal.get("note") or "")
+        )
     report = str(review.get("manager_report") or manager.get("finding") or "").strip()
     if report:
         lines.extend(["", "SÍNTESE DO GERENTE-GERAL", report[:1800]])
