@@ -2024,3 +2024,25 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Resultados de moedas de cotação diferentes não são somados entre si.
 - [ ] Evoluir para feed de posições/fills de corretoras e eventos do motor de execução, após autorização e validação de segurança; manter simulação e live em painéis/estados distintos.
 - Segurança: execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## Correção do chat do Gerente-Geral — PR #227 (31/12/2026)
+
+### Diagnóstico baseado no teste do CEO
+- [x] O teste real mostrou falha de formato do provedor: resposta sem texto final/campo content válido.
+- [x] O chat usou snapshot persistido de 28/12 para responder a pedidos de análise atual; isso não pode ser tratado como consulta de mercado.
+- [x] Identificada lacuna no parser: termos de trading como “entrada”, “stop”, “alvo” e “alguma oportunidade?” não eram encaminhados consistentemente ao roteador de mercado.
+- [x] Identificado que Binance USD-M Futures estava disponível somente como contexto complementar da análise Spot, não como varredura técnica autônoma de contratos futuros.
+
+### Alterações propostas na PR #227 — ainda não integradas
+- [ ] Expandir o roteamento para pedidos de entrada simulada, stop, alvo, compra/venda e oportunidades; impedir que pedidos de mercado atuais caiam silenciosamente no chat de snapshot antigo.
+- [ ] Quando a busca genérica não informar ativo, pedir o contrato/timeframe ou encaminhar explicitamente ao Radar, sem inventar oportunidade.
+- [ ] Separar Binance USD-M Futures do fluxo Spot; para contrato explícito, retornar mark/index, funding, open interest, livro e ticker 24h com timestamp e limitações, sem chamar isso de análise técnica completa nem gerar entrada/stop/alvo sem candles Futures.
+- [ ] Tornar resposta malformada de provedor elegível ao fallback gratuito OpenRouter quando configurado.
+- [ ] CI PR #227 run #992 (53003776859) está em andamento; aguardar resultado antes de integrar.
+- [ ] Após CI verde, integrar PR, publicar manualmente no Render (AutoDeploy off), verificar /health e logs e pedir novo teste autenticado do CEO.
+
+### Limites mantidos
+- Execução real permanece desabilitada; nenhuma ordem real foi enviada.
+- Contexto de Futures é derivativos público read-only; não substituir por Spot.
+- A busca multiativo de Futures e a análise técnica de candles Futures no chat continuam fora do escopo desta correção e devem permanecer explicitamente indisponíveis até implementação própria.
