@@ -33,6 +33,8 @@ A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `G
 - Com limite 3000 e janelas padrão 200/100, podem existir até 28 folds completos, dependendo do tamanho efetivo da amostra.
 - O resultado recebe `evidence_status=insufficient_oos_evidence` quando há menos de cinco folds OOS ou menos de 30 trades OOS. Acima desses limites, continua `provisional_oos_evidence`, não uma validação estatística definitiva.
 - `conclusion_status` permanece `descriptive_only` e `statistical_validation=not_established`: a amostra máxima atual não substitui validação em período independente maior, análise de dependência temporal, múltiplos testes e custos observados.
+- Com pelo menos 20 folds OOS e 30 trades, a API calcula um intervalo aproximado de 95% HAC/Newey–West para a média dos retornos por fold, com defasagem `floor(n^(1/3))`. Abaixo desses mínimos, não publica o intervalo.
+- O intervalo HAC é um diagnóstico exploratório para dependência serial de curto prazo; não corrige seleção múltipla de parâmetros, não estacionariedade, mudanças de regime ou dependência induzida pela seleção. Mesmo quando aparece, `statistical_validation` continua `not_established`; não interpretar o intervalo como prova de vantagem.
 
 ## Evidência de spread de saída
 
