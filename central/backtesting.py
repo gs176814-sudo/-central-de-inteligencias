@@ -20,8 +20,8 @@ def run_sma_backtest(
     fee_bps: float = 10.0, slippage_bps: float = 5.0, spread_bps: float = 0.0,
     fast_period: int = 20, slow_period: int = 50, evaluation_start_index: int = 50,
 ) -> dict[str, Any]:
-    if not isinstance(candles, list) or len(candles) < 60 or len(candles) > 999:
-        raise ValueError("Backtest exige entre 60 e 999 candles.")
+    if not isinstance(candles, list) or len(candles) < 60 or len(candles) > 3000:
+        raise ValueError("Backtest exige entre 60 e 3000 candles.")
     if not isfinite(initial_capital) or initial_capital <= 0:
         raise ValueError("Capital inicial deve ser positivo.")
     if not isfinite(fee_bps) or not 0 <= fee_bps <= 100:
@@ -186,8 +186,8 @@ def run_walk_forward_backtest(
     train_window: int = 200, test_window: int = 100,
 ) -> dict[str, Any]:
     """Select parameters on inner validation blocks, then evaluate on a later outer OOS block."""
-    if not isinstance(candles, list) or len(candles) > 999:
-        raise ValueError("Walk-forward aceita no máximo 999 candles.")
+    if not isinstance(candles, list) or len(candles) > 3000:
+        raise ValueError("Walk-forward aceita no máximo 3000 candles.")
     if (not isinstance(train_window, int) or not isinstance(test_window, int)
             or train_window < 200 or test_window < 50):
         raise ValueError("Janela de treino mínima 200 e teste mínima 50 candles.")
