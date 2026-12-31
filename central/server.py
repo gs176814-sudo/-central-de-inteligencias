@@ -2657,6 +2657,8 @@ def _build_market_agent_review(
             else "spot"
         )
         snapshot["asset_class"] = "forex" if snapshot["platform_mode"] in {"forex_chart", "binary_options"} else "crypto"
+        if snapshot["platform_mode"] == "forex_chart":
+            snapshot["volume_semantics"] = "MetaTrader5 tick_volume: proxy de atividade, não volume negociado centralizado."
         snapshot["multi_timeframe_context"] = multi_timeframe_context or []
         if snapshot["platform_mode"] == "binary_options":
             snapshot["volume_semantics"] = "platform candle tick/activity volume only; not centralized traded volume"
