@@ -330,7 +330,8 @@ def _build_request_payload(model: str, role: str, task: str,
     """
     compact_context = _compact_snapshot(context)
     is_manager = role.startswith("Gerente-Geral")
-    compact_prior = _compact_prior(prior, finding_limit=240 if is_manager else 650)
+    is_reviewer = "Revisor" in role
+    compact_prior = _compact_prior(prior, finding_limit=500 if is_manager else 650)
 
     if is_manager:
         audit = compact_context.get("calculation_audit")
@@ -393,29 +394,58 @@ def _build_request_payload(model: str, role: str, task: str,
     last_user_size = 0
     last_payload_size = 0
     for stage in stages:
-        compact_context["chart_candles"] = candles[-stage["candles"]:] if isinstance(candles, list) else []
+        candle_limit = max(stage["candles"], 12) if is_reviewer else stage["candles"]
+        compact_context["chart_candles"] = candles[-candle_limit:] if isinstance(candles, list) else []
         if isinstance(news, dict):
-            news["items"] = news.get("items", [])[:stage["news"]]
-            news["sources"] = news.get("sources", [])[:4 if stage["news"] else 2]
+            news_limit = max(stage["news"], 1) if is_reviewer else stage["news"]
+            news["items"] = news.get("items", [])[:news_limit]
+            news["sources"] = news.get("sources", [])[:4 if news_limit else 2]
         if isinstance(calendar, dict):
-            calendar["events"] = calendar.get("events", [])[:stage["events"]]
-            calendar["sources"] = calendar.get("sources", [])[:4 if stage["events"] else 2]
+            event_limit = max(stage["events"], 1) if is_reviewer else stage["events"]
+            calendar["events"] = calendar.get("events", [])[:event_limit]
+            calendar["sources"] = calendar.get("sources", [])[:4 if event_limit else 2]
         if stage["audit"] is not None and isinstance(audit, dict):
+            reviewer_audit_limits = {
+                "sma20_close_values": 20,
+                "sma50_close_values": 50,
+                "rsi14_close_values": 51,
+                "levels_20_high_values": 20,
+                "levels_20_low_values": 20,
+                "volume_20_values": 20,
+            }
             compact_context["calculation_audit"] = {
-                key: (value[-stage["audit"]:] if isinstance(value, list) else value)
+                key: (
+                    value[-max(stage["audit"], reviewer_audit_limits.get(key, stage["audit"])):]
+                    if isinstance(value, list) and is_reviewer else
+                    value[-stage["audit"]:] if isinstance(value, list) else value
+                )
                 for key, value in audit.items()
             }
         if stage["checks"] is not None and isinstance(validation, dict):
-            compact_context["independent_validation"] = {
-                **validation,
-                "checks": validation.get("checks", [])[:stage["checks"]],
-            } if isinstance(validation.get("checks"), list) else validation
+            if isinstance(validation.get("checks"), list):
+                all_checks = validation.get("checks", [])
+                if is_reviewer:
+                    critical_checks = [
+                        item for item in all_checks
+                        if isinstance(item, dict) and str(item.get("status", "")).lower() not in {"passed", "ok"}
+                    ]
+                    passed_checks = [
+                        item for item in all_checks
+                        if isinstance(item, dict) and str(item.get("status", "")).lower() in {"passed", "ok"}
+                    ]
+                    selected_checks = critical_checks[:16] + passed_checks[:max(0, stage["checks"] - len(critical_checks[:16]))]
+                else:
+                    selected_checks = all_checks[:stage["checks"]]
+                compact_context["independent_validation"] = {**validation, "checks": selected_checks}
+            else:
+                compact_context["independent_validation"] = validation
         if stage["macro"] is not None and isinstance(macro, dict):
             compact_context["macro"] = dict(list(macro.items())[:stage["macro"]])
         if stage["prior"] == 120:
             compact_context["rationale"] = _short(compact_context.get("rationale"), 160)
             compact_context["limitations"] = compact_context.get("limitations", [])[:3]
-        compact_prior = _compact_prior(prior, finding_limit=stage["prior"])
+        prior_limit = max(stage["prior"], 500 if is_manager else 650 if is_reviewer else stage["prior"])
+        compact_prior = _compact_prior(prior, finding_limit=prior_limit)
         user_json, payload = build_payload(compact_context, compact_prior)
         last_user_size = len(user_json.encode("utf-8"))
         last_payload_size = len(payload)
