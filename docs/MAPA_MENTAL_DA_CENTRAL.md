@@ -1636,3 +1636,7 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 - Segurança: recomendação de chave somente leitura; trade/saques/transferências não permitidos; execução live continua desabilitada. Nenhuma ordem enviada.
 - Pendências operacionais: configurar `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` diretamente no Render; deploy manual (AutoDeploy off); testar leitura privada real. A API privada apresentou HTTP 451 anteriormente; não usar proxy/VPN/fallback para contornar restrição regional. IQ Option/Quotex permanecem sem integração retail oficial confirmada; não coletar senhas/cookies.
 - Estado da conexão não deve ser confundido com validação live: até a configuração da chave mestra e o deploy, a leitura privada real continua pendente.
+
+
+- **Hardening adicional:** commit `6ca29af21d9c55f7b89aa7b3259e0d5ae3001016` limita a fila a no máximo cinco comandos pendentes/claimed por dispositivo, com recusa explícita quando cheia. Commit `739d1490d7ead46d03ae333982fa5fceb253c5cd` adiciona teste do limite. Esse controle evita crescimento ilimitado da fila mesmo na fase de ping.
+- **CI para os commits de hardening:** novo HEAD `739d1490d7ead46d03ae333982fa5fceb253c5cd`; aguardando workflow correspondente. O run #917 (`52957711998`) está associado ao HEAD anterior `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd`; E2E passou, mas a suíte unitária ainda estava em andamento na última consulta. Não atribuir os resultados do #917 ao novo HEAD.
