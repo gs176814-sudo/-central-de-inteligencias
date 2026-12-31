@@ -1555,3 +1555,25 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 
 ### Segurança
 - Apenas candles públicos Spot e simulação. Nenhuma ordem enviada; execução financeira real continua desabilitada.
+
+## Atualização de execução — PR #206 e integrações de plataformas — 31/12/2026
+
+- [x] PR #206 integrada por squash: merge commit b3cd2afc072d8de7cdb9935018c0e237b1b20e86.
+- [x] CI run 52876658609 (#883): 98 unitários aprovados em quatro módulos (9 Futures, 6 Options, 36 Central Web, 47 Market API) e 4 E2E Chromium aprovados; sem falhas.
+- [x] Render deploy dep-dcqqok9ksfps73a07ojg live; startup completo e GET /health HTTP 200.
+- [x] Futures: mark/index/funding, OI, livro público com spread/profundidade/imbalance e ticker móvel de 24h.
+- [x] Options: cadeia, índice, IV/Greeks e livro amostral de CALL/PUT próximos do dinheiro na expiração mais próxima.
+- [x] UI exibe liquidez Futures e amostra de livro Options.
+- [x] Binance Spot: consulta read-only externa retornou exchangeInfo, ticker, aggregate trades, livro e klines; isso não comprova a rota do backend Render. Não contornar restrições regionais.
+- [x] Cross Margin: código e testes read-only existentes; nome BINANCE_API_KEY aparece no Render, mas permissão MARKET_DATA e resposta live não verificadas.
+- [x] MT5: ponte local read-only implementada e testada; MT5_BRIDGE_TOKEN não está configurado no Render e terminal real não pareado.
+- [x] IQ Option/Quotex: importação manual CSV implementada e coberta por testes/fixtures; falta validar CSV real exportado de cada plataforma.
+- [ ] Ações CEO: testar painéis Binance com sessão autenticada; validar Cross Margin; configurar token MT5 em Render e localmente; importar CSV real IQ Option e Quotex.
+- Execução real desabilitada; nenhuma ordem real enviada.
+
+### Testes PR #206 — não repetir sem alteração relevante
+- tests/test_binance_futures.py: 9 aprovados.
+- tests/test_binance_options.py: 6 aprovados.
+- tests/test_central_web.py: 36 aprovados.
+- tests/test_market_api.py: 47 aprovados.
+- Chromium E2E: desktop, mobile, navegação principal e skip-link — 4 aprovados.
