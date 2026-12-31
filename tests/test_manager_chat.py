@@ -95,6 +95,8 @@ class ManagerChatApiTests(unittest.TestCase):
             "Faça uma análise do BTC/USDT e me traga entrada e stop."
         )
         self.assertEqual(natural_language_pair["requested_symbol"], "BTC/USDT")
+        whitespace_pair = _parse_manager_market_request("Analise BNB BRL e procure oportunidades")
+        self.assertEqual(whitespace_pair["requested_symbol"], "BNB/BRL")
         self.assertEqual(
             parsed["candidates"],
             [
