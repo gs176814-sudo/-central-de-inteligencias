@@ -330,8 +330,10 @@ class CentralApiTests(unittest.TestCase):
         }
         review = {"manager_report": "Sem vantagem estatística demonstrada.",
                   "trade_plan": {"status": "sem_entrada", "reason": "Aguardar confirmação."}}
-        with patch("central.server._build_market_agent_review", return_value=(snapshot, review)) as market_call, \\
-             patch("central.server.call_compatible") as provider_call:
+        with (
+            patch("central.server._build_market_agent_review", return_value=(snapshot, review)) as market_call,
+            patch("central.server.call_compatible") as provider_call,
+        ):
             response = self.client.post(
                 "/api/chat",
                 json={
