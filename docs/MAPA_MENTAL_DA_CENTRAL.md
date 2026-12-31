@@ -1625,3 +1625,14 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
   - `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd`: claim da fila passa a exigir dispositivo ativo na própria instrução SQL, reduzindo janela de corrida com revogação.
 - **Estado de validação:** os commits foram aceitos pela API GitHub; HEAD atual da PR é `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd`. Na consulta imediatamente após o último commit, ainda não havia workflow run associado; portanto testes novos estão **pendentes de CI**, não aprovados. Não repetir execução anterior #914 como se cobrisse esses commits.
 - **Pendência:** aguardar/consultar CI do novo HEAD e corrigir qualquer falha antes de marcar hardening como validado ou integrar a PR.
+
+
+## Entrega — PR #211: conexão pessoal Binance Spot (31/12/2026)
+
+- PR #211 integrada por squash/merge; merge commit confirmado: `20df3ba31f2bffdbd5bc1bfa339ecc71b6286ce9`. CI run `52956472528` (run #911) concluído com sucesso.
+- Implementado cofre AES-256-GCM para API Key/Secret Binance Spot; apenas nonce/ciphertext persistidos no estado operacional. Chave mestra externa obrigatória `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` (32 bytes Base64 URL-safe); sem chave o cofre falha fechado.
+- Rotas CEO-only para salvar, consultar status, testar leitura privada e remover credenciais; conector executa somente `GET /api/v3/account`; painel Minhas Corretoras com campos mascarados, sem persistência no navegador e auditoria sem valores secretos.
+- Validação declarada na PR: 557 unitários e 5 testes E2E aprovados; screenshots desktop/mobile inspecionados. SHA de runtime validado: `27c806c60d7cd6acaa729e7dc4b4cf1e7d40b1fa`; commits posteriores na PR foram documentação.
+- Segurança: recomendação de chave somente leitura; trade/saques/transferências não permitidos; execução live continua desabilitada. Nenhuma ordem enviada.
+- Pendências operacionais: configurar `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` diretamente no Render; deploy manual (AutoDeploy off); testar leitura privada real. A API privada apresentou HTTP 451 anteriormente; não usar proxy/VPN/fallback para contornar restrição regional. IQ Option/Quotex permanecem sem integração retail oficial confirmada; não coletar senhas/cookies.
+- Estado da conexão não deve ser confundido com validação live: até a configuração da chave mestra e o deploy, a leitura privada real continua pendente.
