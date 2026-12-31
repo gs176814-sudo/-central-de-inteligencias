@@ -82,6 +82,13 @@ class ExecutionBridgeTests(unittest.TestCase):
             authenticate_device(self.store, device["device_token"])
         self.assertFalse(revoke_device(self.store, device["device_id"]))
 
+    def test_pending_command_queue_is_bounded_per_device(self):
+        _, device = self.pair()
+        for _ in range(5):
+            create_ping_command(self.store, device["device_id"])
+        with self.assertRaises(ExecutionBridgeError):
+            create_ping_command(self.store, device["device_id"])
+
     def test_claimed_command_cannot_be_completed_after_expiry(self):
         _, device = self.pair()
         queued = create_ping_command(self.store, device["device_id"])
