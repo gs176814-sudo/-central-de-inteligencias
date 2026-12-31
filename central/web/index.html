@@ -212,6 +212,13 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <section id="brokers" class="page">
 <div class="heading"><div><h2>Minhas Corretoras e fontes</h2><p>Conexões pessoais, mercados e capacidades efetivamente disponíveis nesta fase de uso exclusivo do CEO.</p></div></div>
 <div class="notice">Conecte apenas contas suas. Cada cartão separa dados públicos, leitura privada, análise e execução. A conexão Binance pessoal está em implantação controlada. Nenhuma ordem real é enviada. IQ Option e Quotex não recebem login/senha pela Central sem API oficial autorizada.</div><nav class="market-subnav" aria-label="Plataformas disponíveis"><a href="#platform-binance-spot">Binance Spot</a><a href="#platform-binance-futures">Futures</a><a href="#platform-binance-options">Options</a><a href="#platform-binance-margin">Cross Margin</a><a href="#platform-mt5">MetaTrader 5</a><a href="#platform-iqoption">IQ Option</a><a href="#platform-quotex">Quotex</a><a href="#platform-other">Outras</a></nav><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
+<div class="panel" id="localExecutionBridgePanel" style="margin:14px 0">
+<h3>Ponte local do PC • pareamento seguro</h3>
+<p class="small muted">Conecta seu PC Windows à Central por uma conexão iniciada pelo próprio PC. Nesta fase só testa conectividade com um comando ping: não conecta à Binance, não lê saldo e não envia ordens.</p>
+<div class="row"><button type="button" class="primary" id="executionBridgePair">Gerar código de pareamento</button><button type="button" id="executionBridgeRefresh">Atualizar dispositivos</button></div>
+<div id="executionBridgePairingStatus" class="notice" style="margin-top:10px">Nenhum código gerado. O código vale 5 minutos e deve ser usado uma única vez no PC.</div>
+<div id="executionBridgeDevices" class="list"><div class="empty">Nenhum dispositivo consultado.</div></div>
+</div>
 <div class="broker-grid">
 <article class="broker-card" id="platform-binance-spot">
 <div class="broker-head"><h3>Binance Spot</h3><span class="tag green">Dados públicos</span></div>
@@ -1664,6 +1671,52 @@ $('browserQueueCommand').addEventListener('click',async()=>{
 $('browserSelector').disabled=true;$('browserValue').disabled=true;$('browserUrl').disabled=true;
 window.addEventListener('central-session-ready',loadDevices);
 loadDevices();
+})();
+</script>
+<script id="local-execution-bridge-ui">
+(()=>{'use strict';
+const pair=document.getElementById('executionBridgePair');
+const refresh=document.getElementById('executionBridgeRefresh');
+const status=document.getElementById('executionBridgePairingStatus');
+const devices=document.getElementById('executionBridgeDevices');
+if(!pair||!refresh||!status||!devices)return;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,method='GET'){
+ const token=window.centralGetApiToken?.();if(!token)throw Error('Conecte a sessão da Central primeiro.');
+ const response=await fetch(path,{method,headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store'});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.detail||'Falha na ponte local ('+response.status+').');return data;
+}
+async function loadDevices(){
+ const data=await api('/api/execution-bridge/devices');
+ devices.replaceChildren();
+ const items=data.items||[];
+ if(!items.length){devices.append(Object.assign(document.createElement('div'),{className:'empty',textContent:'Nenhum PC pareado.'}));return;}
+ items.forEach(item=>{
+  const card=document.createElement('article');card.className='item';
+  const title=document.createElement('strong');title.textContent=item.label+' • '+item.status;
+  const detail=document.createElement('p');detail.textContent='ID: '+item.id+'\nÚltimo contato: '+(item.last_seen_at||'ainda não observado')+'\nPareado: '+item.created_at;
+  card.append(title,detail);
+  if(item.status==='active'){
+   const actions=document.createElement('div');actions.className='row';
+   const ping=document.createElement('button');ping.type='button';ping.textContent='Testar conexão';ping.addEventListener('click',async()=>{ping.disabled=true;try{const result=await api('/api/execution-bridge/devices/'+encodeURIComponent(item.id)+'/ping','POST');status.textContent='Ping enfileirado: '+result.id+'. Abra run.bat no PC e aguarde a resposta.';}catch(e){status.textContent=e.message;}finally{ping.disabled=false;}});
+   const revoke=document.createElement('button');revoke.type='button';revoke.className='danger';revoke.textContent='Revogar PC';revoke.addEventListener('click',async()=>{if(!confirm('Revogar este PC? O token local deixará de funcionar.'))return;revoke.disabled=true;try{await api('/api/execution-bridge/devices/'+encodeURIComponent(item.id)+'/revoke','POST');await loadDevices();}catch(e){status.textContent=e.message;}finally{revoke.disabled=false;}});
+   actions.append(ping,revoke);card.append(actions);
+  }
+  devices.append(card);
+ });
+}
+pair.addEventListener('click',async()=>{
+ pair.disabled=true;status.textContent='Gerando código temporário...';
+ try{
+  const data=await api('/api/execution-bridge/pairing/start','POST');
+  status.innerHTML='<strong>Código de pareamento (válido por 5 minutos)</strong><p><code>'+esc(data.pairing_code)+'</code></p><p class="small">Cole esse código em EXECUTION_BRIDGE_PAIRING_CODE no .env da pasta local/execution_bridge e execute run.bat. O código é de uso único.</p>';
+ }catch(e){status.textContent=e.message;}
+ finally{pair.disabled=false;}
+});
+refresh.addEventListener('click',async()=>{refresh.disabled=true;try{await loadDevices();}catch(e){status.textContent=e.message;}finally{refresh.disabled=false;}});
+window.addEventListener('central-session-ready',()=>loadDevices().catch(e=>{status.textContent=e.message;}));
+if(window.centralGetApiToken?.())loadDevices().catch(e=>{status.textContent=e.message;});
 })();
 </script>
 </body></html>
