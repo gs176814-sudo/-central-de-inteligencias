@@ -28,7 +28,7 @@ GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 # Shared conservative envelope: leaves room for completion tokens under free-tier TPM caps.
 MAX_USER_CONTENT_BYTES = 13_000
-MAX_REQUEST_BYTES = 20_000
+MAX_REQUEST_BYTES = 22_000
 MAX_COMPLETION_TOKENS = 900
 MAX_AGENT_CONCURRENCY = 1
 PROVIDER_CALL_LIMIT = BoundedSemaphore(1)  # Groq remains serialized independently of group parallelism.
