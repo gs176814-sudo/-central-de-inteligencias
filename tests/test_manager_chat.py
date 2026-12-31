@@ -144,9 +144,9 @@ class ManagerChatApiTests(unittest.TestCase):
                                  "reason": "Aguardar confirmação."},
                   "manager_report": "Cenário neutro."}
         with patch("central.server._collect_multi_timeframe_context",
-                   return_value=(timeframe_context, [])) as collect, \\
+                   return_value=(timeframe_context, [])) as collect, \
              patch("central.server._build_market_agent_review",
-                   return_value=(snapshot, review)) as build, \\
+                   return_value=(snapshot, review)) as build, \
              patch("central.server._format_manager_market_review", return_value="Scan multi-timeframe concluído."):
             response = self.client.post(
                 "/api/chat",
