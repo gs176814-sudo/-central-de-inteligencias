@@ -1405,3 +1405,47 @@ Observação do workflow: o run #52856267940 terminou success, mas as etapas de 
 - Não repetir entregas já concluídas; não tratar uma PR aberta como integrada.
 - Registrar testes já executados e seus resultados para evitar repetições.
 - Pausar apenas quando houver uma ação, autorização ou decisão que dependa do usuário.
+
+## Atualização de execução — PR #201, extensão Chrome remota — 31/12/2026
+
+### Entrega integrada
+- PR #201: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/201
+- Branch: `feat/secure-chrome-remote-control`.
+- CI final: run #52867064526, conclusão `success`, HEAD `6b1b2421ed80ffadd9746998d8319e1ecad81ace`.
+- Merge squash na `main`: `beabdb87ae73c5e4f5ff08a3f096fb6577f49fb2`.
+- Deploy Render: `dep-dcqpo6v40ujc73bnnarg`, status `live`; build e deploy concluídos com sucesso em 31/12/2026.
+- Serviço: `srv-dco4dr4ipgvc73e945r0`, plano Free, AutoDeploy desligado, não suspenso. URL: https://central-de-inteligencias-2vea.onrender.com
+- Execução financeira real continua desabilitada.
+
+### Checklist atualizado
+- [x] Pareamento seguro Central-extensão: código de uso único, expiração de 5 minutos e token próprio por dispositivo.
+- [x] Comunicação autenticada: token do dispositivo separado da sessão CEO; servidor guarda somente hash.
+- [x] Fila persistente de comandos no armazenamento existente.
+- [x] Execução sequencial FIFO: um comando em andamento por dispositivo.
+- [x] Navegação e leitura: inspeção limitada de texto visível e navegação HTTPS restrita à origem autorizada.
+- [x] Retorno de resultados e evidências: recibo tipado associado ao lease.
+- [x] Registro e auditoria: pareamento, fila, lease, conclusão, expiração e revogação.
+- [x] Reconexão e expiração: alarmes de inicialização, códigos e comandos com TTL, leases recuperáveis e token de lease.
+- [x] Proteção contra repetição: chave idempotente, rejeição de reutilização com payload diferente, hash do lease e proteção local de IDs iniciados.
+- [x] Integração do controle ao painel da Central: pareamento, dispositivos, comandos e histórico.
+- [x] Código da extensão Manifest V3 em `extension/chrome-control/`, versão 0.2.0, permissões mínimas; sem `debugger`, `eval` ou execução de código arbitrário.
+- [ ] Instalar/atualizar a versão 0.2.0 no Chrome do CEO, parear o dispositivo e autorizar uma aba HTTPS de teste não financeira.
+- [ ] Validar visualmente o resultado do clique no Chrome real.
+- [ ] Testar autonomia remota ponta a ponta no navegador real e confirmar evidências retornadas na Central.
+
+### Histórico de testes — não repetir sem mudança relevante
+1. CI run #52866855105, HEAD `9f0773ba433b93bdc60bd975a168c4276c110609`: job `web-e2e` passou; job `unit-tests` executou 513 testes, mas terminou com 3 erros no teste de origens privadas/financeiras. Causa: `start_pairing` deixava escapar `ValueError` em vez de converter para HTTP 422.
+2. Correção no commit `6b1b2421ed80ffadd9746998d8319e1ecad81ace`: captura de `ValueError` no endpoint de início de pareamento e resposta HTTP 422.
+3. CI final run #52867064526, HEAD `6b1b2421ed80ffadd9746998d8319e1ecad81ace`: jobs `unit-tests` e `web-e2e` aprovados; 513 testes unitários passaram; E2E responsivo passou; artefatos desktop/mobile gerados.
+4. Merge e deploy executados somente após CI verde. Deploy confirmado `live`; não repetir CI nem build sem alteração posterior.
+5. Testes de contrato da extensão validam Manifest V3, permissões, autorização de aba/origem, bloqueios de campos/formulários, ausência de execução arbitrária e presença dos controles no painel. Esses testes automatizados não substituem o teste com extensão instalada no Chrome real.
+
+### Segurança e limites conhecidos
+- Somente HTTPS e origens explicitamente incluídas na allowlist do dispositivo.
+- Bloqueios para destinos financeiros conhecidos, campos sensíveis, formulários e ações destrutivas reconhecidas.
+- Clique permitido somente em controles simples fora de formulários; links usam ação de navegação separada e restrita à mesma origem.
+- Digitação limitada a campos comuns de texto, busca ou URL; não envia formulários.
+- Inspeção limitada a 4.000 caracteres de texto visível.
+- Polling por alarmes do Chrome (intervalo nominal de 30 segundos); o navegador pode atrasar a execução ao suspender o service worker.
+- A extensão não consegue garantir que um clique produziu a alteração visual esperada; a confirmação visual exige abrir a aba no Chrome do CEO.
+- Não declarar autonomia ponta a ponta concluída até o pareamento e o teste real acima.
