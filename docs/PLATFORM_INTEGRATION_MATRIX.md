@@ -222,7 +222,7 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 ## Atualização de conexão pessoal e viabilidade de execução — 31/12/2026
 
 ### Binance Spot — PR #211
-- Conexão pessoal single-operator em desenvolvimento: API Key + Secret criadas pelo próprio CEO, cofre AES-256-GCM e leitura privada assinada de conta. Não é OAuth/Google login; Binance retail não expõe esse fluxo OAuth na API Spot usada aqui.
+- Conexão pessoal single-operator em desenvolvimento: API Key + Secret criadas pelo próprio CEO, cofre AES-256-GCM e leitura privada assinada de conta. A Binance também documenta Fast API OAuth para autorizar escopos e gerar API keys dentro do app; porém exige conta empresarial verificada, Entity KYB e OAuth Security KYB aprovados pela Binance. Sem essa aprovação, o fluxo OAuth não pode ser ativado.
 - O painel é exibido em Inteligência de Mercado > Conta e permissões. Campos são password/autocomplete off, payload aceita somente `api_key` e `api_secret`, campos são limpos após salvar e não há persistência de credenciais no localStorage.
 - O cofre exige `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` externa de 32 bytes; sem ela a API responde 503 e não aceita credenciais. Não inserir credenciais até chave configurada e implantação revisada.
 - Somente `GET /api/v3/account` está ligado. Nenhuma rota de ordem real foi adicionada; execução real permanece desabilitada. HTTP 451 previamente observado na API privada continua como bloqueio regional/eligibilidade a validar com suporte, sem proxy/VPN/bypass.
@@ -244,3 +244,5 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - Não simular botões de login nem coletar e-mail/senha quando o fornecedor não disponibiliza OAuth/API oficial documentada.
 - Não usar wrappers comunitários que imitam protocolos internos, scraping, sessão de navegador, cookies ou endpoints privados sem autorização expressa.
 - Priorizar integração oficial por API key/OAuth com escopos mínimos, ambiente demo e capacidade de revogar a conexão.
+
+- Fast API OAuth: documentação oficial confirma POST /v1/api-key/create com API Key/Secret retornadas criptografadas pela chave pública do parceiro, que deve descriptografar com chave privada protegida. Para qualquer permissão de trading, a Fast API exige IP restriction (Trusted IPs ou Trusted Third Party IPs), além de Client ID/Secret emitidos após KYB. Render Free usa faixas outbound compartilhadas; Dedicated IPs do Render são add-on pago, portanto não presumir compatibilidade segura/zero custo. Fontes: https://developers.binance.info/en/docs/products/oms/Fast-API/overview ; https://developers.binance.info/en/docs/catalog/vip-and-institutional-oms/api/rest-api/fast-api ; https://render.com/docs/outbound-ip-addresses ; https://render.com/docs/dedicated-ips
