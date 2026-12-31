@@ -177,10 +177,10 @@ def fetch_spot_ohlc(pair: str, interval: str, limit: int = 100) -> tuple[list[li
         last_completed = _number(result.get("last"), "last_completed_timestamp", nonnegative=True)
     except KrakenDataError:
         raise
-    pair_key, item = _result_item(result, "OHLC")
-    rows = item.get("data") if isinstance(item.get("data"), list) else item
-    if not isinstance(rows, list):
-        raise KrakenDataError("OHLC Kraken sem lista de candles.")
+    items = [(key, value) for key, value in result.items() if key != "last"]
+    if len(items) != 1 or not isinstance(items[0][1], list):
+        raise KrakenDataError("Resposta Kraken OHLC ambígua ou sem par.")
+    pair_key, rows = items[0]
     candles: list[list[Any]] = []
     latest_trade_count = None
     latest_vwap = None
