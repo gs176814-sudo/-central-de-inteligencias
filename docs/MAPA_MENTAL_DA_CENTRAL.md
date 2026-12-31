@@ -2199,6 +2199,7 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Branch: `feat/forex-multitimeframe-binary-options-profiles`.
 - [x] CI no SHA final `3718bee8c323290dd8438505a3ee0f5460d38f27`, run #53028100930: 640 testes unitários aprovados.
 - [x] PR #232 integrada por squash; merge commit `f80b19d78e1fa26e886f3a328f582cc01ddbd477`.
-- [x] Deploy manual Render iniciado após merge: `dep-dcrb3s0n74is739hhtk0`; aguardando LIVE e verificação de health/logs.
+- [x] Deploy manual Render `dep-dcrb3s0n74is739hhtk0` LIVE no merge commit `f80b19d78e1fa26e886f3a328f582cc01ddbd477`.
+- [x] Logs pós-deploy: startup completo, GET `/` HTTP 200, `/health` HTTP 200; consulta de níveis error/fatal no intervalo pós-deploy retornou zero eventos.
 - [ ] CEO: teste autenticado hoje enviando exatamente `EURUSD procura oportunidades` sem timeframe; confirmar períodos retornados, fonte MT5, timestamps e coordenação das três etapas.
 - [ ] CEO: teste separado de IQ Option ou Quotex após importar CSV próprio; confirmar que notícias/macro não bloqueiam a leitura gráfica.
