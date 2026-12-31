@@ -34,6 +34,7 @@ from central.forecast_journal import build_market_forecast
 from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons, summarize_forecast_performance
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
+from central.kraken_spot import KrakenDataError, fetch_spot_context as fetch_kraken_spot_context
 from central.binance_margin import MarginDataError, fetch_margin_context
 from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 from central.global_news import fetch_global_central_bank_news
@@ -2976,6 +2977,20 @@ def binance_futures_context(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FuturesDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/market/kraken")
+def kraken_spot_context(
+    pair: str = Query(default="XBTUSD", min_length=5, max_length=20),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Return public Kraken Spot ticker and order-book context; never accesses private account APIs."""
+    try:
+        return fetch_kraken_spot_context(pair)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except KrakenDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
