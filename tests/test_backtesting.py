@@ -126,8 +126,8 @@ class BacktestTests(unittest.TestCase):
                 }
             if evaluation_start_index in (99, 149):
                 validation_returns = {
-                    (10, 40): (8.0, -8.0),
-                    (20, 50): (3.0, 5.0),
+                    (10, 40): (10.0, 0.0),
+                    (20, 50): (4.0, 4.0),
                     (30, 60): (7.0, -1.0),
                 }
                 sequence = validation_returns.get(params, (-5.0, -5.0))
@@ -156,6 +156,8 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual((fold["selected_fast_period"], fold["selected_slow_period"]), (20, 50))
         self.assertEqual(fold["training_validation_folds_count"], 2)
         self.assertEqual(fold["training_validation_median_net_return_pct"], 4.0)
+        self.assertEqual(fold["training_validation_mad_net_return_pct"], 0.0)
+        self.assertEqual(fold["training_validation_robust_score_pct"], 4.0)
         self.assertEqual(fold["training_validation_positive_fold_ratio_pct"], 100.0)
         self.assertEqual(fold["training_net_return_pct"], 0.5)
         self.assertIn("blocos internos sequenciais", result["parameter_selection"])
