@@ -153,6 +153,93 @@ def _parse_book(result: dict[str, Any], requested_pair: str) -> dict[str, Any]:
     }
 
 
+
+KRAKEN_OHLC_INTERVALS = {
+    "1m": 1, "5m": 5, "15m": 15, "30m": 30,
+    "1h": 60, "4h": 240, "1d": 1440, "1w": 10080,
+}
+
+
+def fetch_spot_ohlc(pair: str, interval: str, limit: int = 100) -> tuple[list[list[Any]], dict[str, Any]]:
+    """Fetch only completed Kraken Spot OHLC candles in the analyzer's common format."""
+    pair = str(pair or "").strip().upper()
+    interval = str(interval or "").strip()
+    if not PAIR_PATTERN.fullmatch(pair):
+        raise ValueError("Par inválido. Use a notação pública Kraken, por exemplo XBTUSD.")
+    if interval not in KRAKEN_OHLC_INTERVALS:
+        raise ValueError("Timeframe não suportado pela API pública Kraken Spot.")
+    if type(limit) is not int or not 60 <= limit <= 500:
+        raise ValueError("Limite Kraken Spot deve estar entre 60 e 500 candles.")
+    interval_minutes = KRAKEN_OHLC_INTERVALS[interval]
+    interval_ms = interval_minutes * 60_000
+    result = _fetch_json("OHLC", {"pair": pair, "interval": interval_minutes})
+    try:
+        last_completed = _number(result.get("last"), "last_completed_timestamp", nonnegative=True)
+    except KrakenDataError:
+        raise
+    pair_key, item = _result_item(result, "OHLC")
+    rows = item.get("data") if isinstance(item.get("data"), list) else item
+    if not isinstance(rows, list):
+        raise KrakenDataError("OHLC Kraken sem lista de candles.")
+    candles: list[list[Any]] = []
+    latest_trade_count = None
+    latest_vwap = None
+    for raw in rows:
+        if not isinstance(raw, (list, tuple)) or len(raw) < 8:
+            raise KrakenDataError("Candle OHLC Kraken incompleto.")
+        timestamp = _number(raw[0], "candle_timestamp", nonnegative=True)
+        if timestamp > last_completed:
+            continue
+        open_price = _number(raw[1], "open", positive=True)
+        high_price = _number(raw[2], "high", positive=True)
+        low_price = _number(raw[3], "low", positive=True)
+        close_price = _number(raw[4], "close", positive=True)
+        vwap = _number(raw[5], "vwap", nonnegative=True)
+        volume = _number(raw[6], "volume", nonnegative=True)
+        try:
+            trade_count = int(raw[7])
+            if trade_count < 0:
+                raise ValueError("negative")
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise KrakenDataError("Contagem de negócios do candle Kraken inválida.") from exc
+        if low_price > min(open_price, close_price) or high_price < max(open_price, close_price) or low_price > high_price:
+            raise KrakenDataError("Candle OHLC Kraken com faixa inconsistente.")
+        open_time_ms = int(round(timestamp * 1000))
+        close_time_ms = open_time_ms + interval_ms - 1
+        candles.append([open_time_ms, str(open_price), str(high_price), str(low_price),
+                        str(close_price), str(volume), close_time_ms])
+        latest_trade_count = trade_count
+        latest_vwap = vwap
+    if len(candles) < 60:
+        raise KrakenDataError(f"Kraken retornou apenas {len(candles)} candles fechados; são necessários pelo menos 60.")
+    candles = candles[-limit:]
+    meta = {
+        "venue": "kraken",
+        "market": "Kraken Spot",
+        "pair": pair_key,
+        "requested_pair": pair,
+        "interval": interval,
+        "interval_minutes": interval_minutes,
+        "source": "Kraken Spot public OHLC endpoint",
+        "volume_semantics": "source_reported_base_asset_trade_volume",
+        "taker_buy_volume": "unavailable_from_public_OHLC",
+        "latest_closed_candle_trade_count": latest_trade_count,
+        "latest_closed_candle_vwap": latest_vwap,
+        "latest_closed_candle_volume": float(candles[-1][5]),
+        "closed_candles_returned": len(candles),
+        "last_completed_timestamp": last_completed,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "execution": "disabled",
+        "limitations": [
+            "A API OHLC pública da Kraken fornece volume base e contagem de negócios, mas não taker-buy volume; agressão compradora não será inferida.",
+            "A última vela ainda em formação é excluída usando o marcador last da resposta.",
+            "Volume Kraken não deve ser agregado a volume Binance ou de outros venues.",
+            "OHLC é dado de mercado público read-only; não fornece conta, saldo, margem ou execução.",
+        ],
+    }
+    return candles, meta
+
+
 def fetch_spot_context(pair: str) -> dict[str, Any]:
     """Fetch Kraken public Spot ticker and order book for one pair.
 
