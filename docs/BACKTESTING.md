@@ -17,7 +17,7 @@
 A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `GET /api/v3/klines`: https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#klines.
 
 - Backtest SMA aceita de 60 a 3000 candles fechados; walk-forward aceita de 300 a 3000 candles.
-- A API pública Binance permite até 1.000 linhas por solicitação; a Central pagina para trás usando `endTime`, deduplica pelo horário de abertura, descarta candles ainda em formação e conserva até 3000 candles fechados. Cada chamada respeita o limite de 1000 linhas.
+- A API pública Binance permite até 1.000 linhas por solicitação; a Central pagina para trás usando `endTime`, deduplica pelo horário de abertura, descarta candles ainda em formação, valida sequência contínua sem lacunas/duplicatas e conserva até 3000 candles fechados. Cada chamada respeita o limite de 1000 linhas. Se a cobertura for incompleta ou houver lacunas em timeframes fixos, a simulação é recusada.
 - O endpoint de análise técnica e as fontes MT5/CSV mantêm limites próprios; esta ampliação aplica-se ao backtest Binance Spot.
 - O teto de 3000 candles amplia a janela histórica (por exemplo, cerca de 125 dias em 1h), mas ainda representa amostra limitada e não comprova robustez, vantagem estatística nem desempenho futuro. Em 1h, são aproximadamente quatro meses; em timeframes menores, a janela cronológica é proporcionalmente menor.
 
