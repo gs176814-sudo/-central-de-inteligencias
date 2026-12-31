@@ -1858,3 +1858,31 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 - Revisar a PR #212 e manter Draft até que a leitura local Binance esteja implementada e coberta por testes.
 - Continuar validação estatística das previsões com separação OOS, origem e custos; não confundir processamento agendado com performance preditiva.
 - Preservar execução financeira real desabilitada. Nenhuma ordem real foi enviada.
+
+
+## Continuação autônoma — 31/12/2026
+
+### Kraken Spot — backtest, walk-forward e radar
+- PR #217 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/217.
+- Implementação proposta: fonte explícita kraken_spot para backtest e walk-forward, mantendo Binance como padrão; Kraken usa somente seus próprios OHLC e fica limitada a 500 candles fechados por execução.
+- Interface de backtest inclui seletor Binance/Kraken e limite correspondente. Radar guiado contempla oito pares Kraken (XBTUSD, ETHUSD, SOLUSD, XRPUSD, ADAUSD, DOGEUSD, LINKUSD e LTCUSD), consultando candles e livro da mesma venue; sem fallback ou agregação cruzada.
+- Testes de API e E2E foram acrescentados. Limitações explícitas: Kraken OHLC não informa taker-buy; spread histórico não existe e permanece premissa; dados insuficientes bloqueiam o backtest.
+- CI inicial da PR #217, run #947 (52969393306), falhou: job web-e2e por teste tentando interagir com etapa guiada que ainda estava oculta; job unit-tests por quatro expectativas antigas de texto na interface após a mudança de nomenclatura. Não foi identificado erro de cálculo do backtest nesse log; isso não equivale a provar ausência de bugs.
+- Correções feitas na branch: testes unitários atualizados para os textos atuais e E2E agora avança as etapas guiadas antes de selecionar o radar. Commits: 95d21692d731f884d3386e3ef9390d33f6fa647a e f0dd1b4f213c7095470cd797c09e1d5db3a8950a.
+- Estado atual: PR #217 aberta, mergeable; CI do HEAD corrigido ainda aguardando início/resultado. Não integrar nem publicar antes de CI verde e revisão.
+
+### Revisão de bloqueios de infraestrutura
+- Deploy Render continua LIVE, commit publicado 7afd462069a544f0aa575903579855ed848bb178; AutoDeploy desligado.
+- Variáveis diretas observadas no Render: CENTRAL_API_TOKEN e CENTRAL_DATABASE_URL. CENTRAL_CREDENTIAL_ENCRYPTION_KEY e MT5_BRIDGE_TOKEN não aparecem entre as variáveis diretas; Environment Groups não foram inspecionados por ferramenta disponível. Não ler valores de segredos.
+- A existência de CENTRAL_DATABASE_URL não prova que aponta para o Neon production/default branch inspecionado. Vínculo integrado permanece não confirmado.
+- Não configurar credenciais Binance antes de confirmar e fazer backup seguro da chave mestra de criptografia. Não substituir chave existente sem procedimento de migração/backup.
+
+### Próximas ações autônomas
+- Aguardar/inspecionar CI da PR #217, corrigir falhas e repetir somente os jobs necessários.
+- Revisar a implementação e testes de venue isolation, cobertura de candles, gates do radar e compatibilidade dos timeframes Kraken.
+- Após CI verde, revisar PR e integrar; então publicar manualmente no Render (AutoDeploy desligado) e validar Kraken live com sessão CEO disponível.
+- Continuar as outras tarefas sem credenciais: análise estática, documentação e revisão de confiabilidade.
+
+### Limites de intervenção CEO
+- Configuração/backup de chave mestra, confirmação de Environment Group e projeto Neon no Render, validação de relatório com sessão CEO, atualização/pareamento real de extensão Chrome, ponte MT5 em PC Windows, importação dos CSVs reais e confirmação visual em dispositivos.
+- Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
