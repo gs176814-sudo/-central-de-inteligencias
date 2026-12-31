@@ -10,6 +10,7 @@ from central.execution_state_machine import (
 HASH = "a" * 64
 DRY_RUN = {
     "state": "dry_run_ready",
+    "execution_mode": "dry_run",
     "payload_hash": HASH,
     "execution_enabled": False,
     "broker_request_sent": False,
@@ -160,6 +161,47 @@ class ExecutionStateMachineTests(unittest.TestCase):
         with self.assertRaises(StateTransitionError):
             gateway.submit(client_order_id="g-1", payload_hash=HASH, quantity="1", dry_run_result={"state": "rejected"}, kill_switch_active=False)
 
+
+    def test_gateway_requires_explicit_dry_run_mode_and_all_safety_flags(self):
+        gateway = SimulatedExecutionGateway()
+        invalid_results = [
+            {**DRY_RUN, "execution_mode": "live"},
+            {key: value for key, value in DRY_RUN.items() if key != "execution_enabled"},
+            {**DRY_RUN, "execution_enabled": True},
+            {**DRY_RUN, "broker_request_sent": True},
+            {**DRY_RUN, "live_execution_available": True},
+        ]
+        for index, invalid in enumerate(invalid_results):
+            with self.subTest(index=index):
+                with self.assertRaises(StateTransitionError):
+                    gateway.submit(
+                        client_order_id=f"unsafe-dry-run-{index}", payload_hash=HASH,
+                        quantity="1", dry_run_result=invalid, kill_switch_active=False,
+                    )
+
+    def test_fill_during_pending_cancel_keeps_cancel_pending_until_confirmation(self):
+        self.machine.apply("order-1", "submit")
+        self.machine.apply("order-1", "acknowledge", external_order_id="sim-1")
+        self.machine.apply("order-1", "cancel_request")
+        partial = self.machine.apply(
+            "order-1", "fill", quantity="0.2", price="100", event_id="late-fill"
+        )
+        self.assertEqual(partial["state"], "cancel_requested")
+        canceled = self.machine.apply("order-1", "cancel_confirmed")
+        self.assertEqual(canceled["state"], "canceled")
+        self.assertEqual(canceled["filled_quantity"], "0.2")
+        self.assertEqual(canceled["remaining_quantity"], "0.8")
+
+    def test_reconciliation_cannot_reduce_previously_confirmed_fill(self):
+        self.machine.apply("order-1", "submit")
+        self.machine.apply("order-1", "acknowledge", external_order_id="sim-1")
+        self.machine.apply("order-1", "fill", quantity="0.4", price="100", event_id="known-fill")
+        self.machine.apply("order-1", "timeout_after_submit")
+        with self.assertRaises(ValueError):
+            self.machine.apply(
+                "order-1", "reconcile", status="partially_filled",
+                filled_quantity="0.2", average_fill_price="100",
+            )
 
     def test_gateway_blocks_active_or_unavailable_kill_switch(self):
         gateway = SimulatedExecutionGateway()
