@@ -1,4 +1,4 @@
-> **Atualização PR #206 — validação de derivativos:** adiciona ao contexto Futures livro público com spread, profundidade em 1% do mid e desequilíbrio bid/ask, além de estatísticas móveis de 24h. Em Options, consulta livro somente para CALL/PUT próximos do dinheiro na expiração mais próxima. A cobertura de livro é amostral e não representa toda a cadeia. Testes/CI serão registrados após execução.
+> **PR #206 integrada e publicada em 31/12/2026:** Futures agora inclui snapshot público de livro (spread, profundidade em 1% do mid e desequilíbrio bid/ask) e ticker móvel de 24h. Options inclui livro amostral para CALL/PUT mais próximos do dinheiro na expiração mais próxima. CI run 52876658609 (#883) aprovado: 98 testes unitários direcionados em quatro módulos e 4 E2E Chromium; merge squash b3cd2afc072d8de7cdb9935018c0e237b1b20e86; Render deploy dep-dcqqok9ksfps73a07ojg live, com startup completo e /health HTTP 200. A amostra de livro não representa toda a cadeia.
 >
 > ## Estado confirmado — 30/12/2026 (após PR #149)
 > 
@@ -8,9 +8,18 @@
 > - PR #150 adicionou docs/INFORMATION_ARCHITECTURE.md, especificação de navegação e mapa de telas. Não altera capacidades de conectores.
 > - Nenhuma credencial, permissão, dado Neon ou execução financeira real foi alterada.
 
+
+## Evidência adicional de validação — 31/12/2026
+
+- Binance Spot: conector read-only respondeu exchangeInfo (BTCUSDT em TRADING, Spot permitido), ticker de preço, aggregate trades, livro com 20 níveis por lado e candles 1h. Isso valida o conector usado nesta conversa, não prova que o processo Render tem a mesma rota de rede. Restrições regionais previamente observadas continuam respeitadas; não usar proxy/rota alternativa para contorná-las.
+- Binance USD-M Futures: conector read-only respondeu mark/index/funding, open interest, livro e histórico recente de funding para BTCUSDT. PR #206 acrescentou livro e ticker 24h ao backend; publicação confirmada.
+- Binance Options: conector read-only respondeu índice BTCUSDT, mark/Greeks e livro do contrato consultado. PR #206 acrescentou amostra limitada de livros ao backend; publicação confirmada.
+- Cross Margin: BINANCE_API_KEY existe entre os nomes de variáveis do Render; nenhum valor foi lido. A permissão MARKET_DATA e a resposta live do endpoint ainda precisam ser validadas com sessão CEO autenticada.
+- MT5: código da ponte local usa apenas symbol_select, symbol_info_tick e copy_rates_from_pos, pula o candle em formação e não chama account/positions/orders/order_send/login. MT5_BRIDGE_TOKEN não está configurado no Render; terminal local ainda não pareado.
+- IQ Option/Quotex: importação CSV manual e validação de candles estão implementadas; testes usam fixtures controladas. Falta validar arquivo real exportado de cada plataforma. Não há integração contínua/API oficial presumida.
 # Matriz de integração de plataformas
 
-**Revisão:** 30/12/2026 — PRs #145–#185 integradas; CI #185 aprovado (440 testes); Render live após PR #184  
+**Revisão:** 31/12/2026 — PR #206 integrada e publicada; CI #206 aprovado (98 testes unitários direcionados + 4 E2E); Render live  
 **Política:** integração oficial, gratuita, autorizada e sem contornar restrições geográficas ou contratuais.
 
 Este documento separa o que já funciona, o que é tecnicamente possível e o que depende de autorização/documentação do fornecedor. Uma biblioteca comunitária ou um endpoint observado no navegador não equivale a uma API autorizada.
@@ -37,13 +46,13 @@ Nenhuma dessas mudanças habilita execução financeira real. Nenhuma credencial
 | Plataforma | Estado atual | Caminho permitido nesta fase |
 |---|---|---|
 | Binance Spot — dados públicos | Implementado | Cotações e candles públicos; validar frescor e consistência |
-| Binance USD-M Futures — mark price, funding, open interest, livro e ticker 24h | Implementado em modo somente leitura | Snapshot público de mark/index basis, funding, open interest, spread/profundidade em 1% do mid e estatísticas móveis de 24h; livro Futures é separado da liquidez Spot e não garante execução |
-| Binance Options — cadeia, mark price, IV, Greeks e livro amostral | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; livro bid/ask consultado somente para CALL/PUT próximos do dinheiro na expiração mais próxima; não calcula payoff nem envia ordens |
-| Binance Cross Margin — elegibilidade do par e price index | Implementado em modo somente leitura, dependente de API key | Consulta MARKET_DATA com API key no header; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
+| Binance USD-M Futures — mark price, funding, open interest, livro e ticker 24h | Implementado e publicado em modo somente leitura | Snapshot público de mark/index basis, funding, open interest, spread/profundidade em 1% do mid e estatísticas móveis de 24h; livro Futures é separado da liquidez Spot e não garante execução |
+| Binance Options — cadeia, mark price, IV, Greeks e livro amostral | Implementado e publicado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; livro bid/ask consultado somente para CALL/PUT próximos do dinheiro na expiração mais próxima; não calcula payoff nem envia ordens |
+| Binance Cross Margin — elegibilidade do par e price index | Código/testes read-only implementados; variável BINANCE_API_KEY presente no Render; validação live pendente | Consulta MARKET_DATA com API key no header; permissão efetiva e resposta do ambiente ainda não verificadas; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
 | Binance Spot — conta privada | Não operacional; tentativa anterior retornou HTTP 451 | UI não orienta mais criar chave; confirmar elegibilidade com suporte oficial antes de qualquer credencial |
 | MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local. A seleção explícita MT5 no fluxo de análise está implementada; quando selecionada, não consulta Binance como fallback. A análise é informativa e a avaliação histórica automática não está habilitada para MT5 |
-| IQ Option | Importação manual CSV implementada; API pública oficial não localizada | Candles exportados pelo usuário; sem senha, sessão, scraping ou automação de conta |
-| Quotex | Importação manual CSV implementada; sem API pública oficial localizada; contrato aponta servidor da plataforma como referência de cotações | Somente CSV obtido pelo CEO na própria plataforma; sem login, scraping, bot ou execução automática |
+| IQ Option | Importação manual CSV implementada e coberta por testes; exportação real pendente | Candles exportados pelo usuário; formato canônico validado; sem senha, sessão, scraping ou automação de conta |
+| Quotex | Importação manual CSV implementada e coberta por testes; exportação real pendente | Sem API pública oficial localizada; contrato aponta servidor da plataforma como referência de cotações. Somente CSV obtido pelo CEO na própria plataforma; sem login, scraping, bot ou execução automática |
 | Outras corretoras/mercados | Não avaliados individualmente | Adicionar somente após passar pelos critérios de aceitação abaixo |
 
 ## Binance
