@@ -330,3 +330,15 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [ ] Confirmar chave mestra Binance no Render e backup seguro; variável não aparece entre as variáveis diretas observadas.
 - [ ] Confirmar Environment Groups e destino efetivo de CENTRAL_DATABASE_URL.
 - Segurança: não inserir credenciais Binance até confirmar a chave mestra; não habilitar execução real.
+
+
+## Atualização após merge PR #217 — 31/12/2026
+
+- [x] PR #217 integrada por squash: 30b8d07fd086f7041bd390857525bb214e37ffda.
+- [x] CI PR #217 run #948: 591 testes unitários + 9 E2E Chromium aprovados.
+- [x] Radar multiactivo Kraken e backtest/walk-forward com limite de 500 candles adicionados à main.
+- [ ] CI pós-merge da main.
+- [ ] Deploy manual Render (AutoDeploy desligado).
+- [ ] Validar análise, backtest e radar Kraken no Render com sessão CEO.
+- [ ] Confirmar chave mestra Binance, Environment Groups e vínculo Render → Neon.
+- Execução financeira real continua desabilitada.
