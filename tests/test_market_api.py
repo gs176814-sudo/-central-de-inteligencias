@@ -180,5 +180,51 @@ class KrakenSpotTests(unittest.TestCase):
         self.assertIn("taker-buy", " ".join(payload["limitations"]))
 
 
+    def test_kraken_spot_multi_agent_review_keeps_venue_and_blocks_paper_trade(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        analyzed = {
+            **market_snapshot(), "symbol": "XBTUSD", "market": "Kraken Spot",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(minutes=1)).isoformat(),
+        }
+        candles = [[int(now.timestamp() * 1000) - i * 3_600_000, "100", "101", "99", "100", "12", 0]
+                   for i in range(60)]
+        meta = {"venue": "kraken", "market": "Kraken Spot", "limitations": ["no taker-buy"]}
+        book = {
+            "status": "available", "venue": "kraken", "best_bid": 99.9, "best_ask": 100.1,
+            "mid_price": 100.0, "spread_bps": 20.0, "bid_depth_quote_1pct": 1000.0,
+            "ask_depth_quote_1pct": 900.0, "depth_imbalance": 100 / 1900,
+            "observed_at": now.isoformat(), "observed_at_source": "local_receipt_time",
+            "limitations": [],
+        }
+        with (
+            patch("central.server.runtime_status", return_value={"configured": True}),
+            patch("central.server._load_market_candles", return_value=("XBTUSD", "1h", 100, candles, "Kraken Spot", meta)),
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server.fetch_kraken_spot_context", return_value={"status": "available", "venue": "kraken", "order_book": book}),
+            patch("central.server.fetch_order_book") as fetch_binance_book,
+            patch("central.server.fetch_klines") as fetch_binance_candles,
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"indicators": {}, "limitations": []}),
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": [], "sources": [], "limitations": []}),
+            patch("central.server.fetch_economic_calendar", return_value={"status": "available", "events": [], "sources": [], "limitations": []}),
+            patch("central.server.generate_multi_agent_review", return_value={
+                "trade_plan": {"status": "proposta", "direction": "long"},
+                "manager": {}, "decision": {},
+            }),
+        ):
+            snapshot, review = _build_market_agent_review("XBTUSD", "1h", 100, source="kraken_spot")
+        self.assertEqual(snapshot["market_data_source"], "Kraken Spot")
+        self.assertEqual(snapshot["market"], "Kraken Spot")
+        self.assertEqual(snapshot["kraken_context"]["venue"], "kraken")
+        self.assertEqual(snapshot["liquidity_status"], "available")
+        self.assertEqual(review["market_data_source"], "Kraken Spot")
+        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertEqual(review["decision"]["order_execution"], "disabled")
+        self.assertFalse(review["platform_policy"]["trade_proposal_allowed"])
+        fetch_binance_book.assert_not_called()
+        fetch_binance_candles.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
