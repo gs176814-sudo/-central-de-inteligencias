@@ -316,3 +316,17 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [ ] Ações com dispositivo/CEO: sessão autenticada para relatório, Chrome real/pareamento se mantido no escopo, ponte MT5 local e CSVs reais IQ Option/Quotex.
 - [ ] Kraken backtest/radar e validação estatística OOS permanecem pendentes.
 - Segurança: execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## Atualização 31/12/2026 — PR #217 e correções CI
+
+- [ ] PR #217 — integrar backtest/walk-forward Kraken Spot e radar multiactivo: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/217.
+- [x] Implementação proposta na branch: fonte Kraken explícita, isolamento de venue, teto 500 candles, metadados/limitações e oito pares no radar.
+- [x] Diagnóstico CI #947: E2E tentou selecionar controle na etapa guiada oculta; testes unitários continham quatro expectativas textuais antigas.
+- [x] Correção dos testes: expectativas de UI atualizadas e E2E navega até a etapa correta.
+- [ ] CI do HEAD corrigido (commit f0dd1b4f213c7095470cd797c09e1d5db3a8950a) ainda sem resultado observado.
+- [ ] Revisão final da PR, merge e deploy manual Render após CI verde.
+- [ ] Validar backtest/radar Kraken live com sessão CEO.
+- [ ] Confirmar chave mestra Binance no Render e backup seguro; variável não aparece entre as variáveis diretas observadas.
+- [ ] Confirmar Environment Groups e destino efetivo de CENTRAL_DATABASE_URL.
+- Segurança: não inserir credenciais Binance até confirmar a chave mestra; não habilitar execução real.
