@@ -199,3 +199,21 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - Bitget dados de mercado: https://www.bitget.com/docs/catalog/market/market-data
 
 **Estado:** avaliação documental concluída; nenhuma dessas seis plataformas foi integrada ou validada por chamada live no Render. Próxima etapa de engenharia é o adaptador Kraken, sujeito aos gates acima.
+
+
+## Conexão pessoal Binance Spot — implementação em desenvolvimento
+
+**Branch:** `feat/personal-broker-connections` (ainda não integrada à `main` nem publicada no Render).
+
+- [x] Criado cofre de credenciais com AES-256-GCM; o banco guarda somente nonce e ciphertext. A chave mestra vem de `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` (32 bytes Base64 URL-safe) e não é persistida no banco.
+- [x] Criadas rotas CEO-only para salvar, consultar status, testar leitura e remover a conexão pessoal Binance Spot.
+- [x] O painel envia API Key/Secret diretamente ao backend, limpa os campos após salvar e não persiste credenciais no navegador.
+- [x] O conector privado passou a aceitar credenciais fornecidas pelo cofre; o endpoint permanece `GET /api/v3/account`, somente leitura.
+- [x] Auditoria registra salvar/testar/remover sem incluir valores secretos.
+- [x] Testes novos cobrem ausência da chave mestra, round-trip criptográfico, ausência de plaintext no estado persistido, tampering, remoção e status sem segredos.
+- [ ] CI da branch ainda precisa executar; alterações em `central/server.py`/dependências acionam suíte completa por regra fail-safe.
+- [ ] Configurar `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` diretamente no Render antes de qualquer inserção de credencial.
+- [ ] Confirmar elegibilidade e resposta do endpoint privado Binance para a conta/região. HTTP 451 já foi observado; não usar proxy/VPN/bypass.
+- [ ] Validar visualmente a UI após deploy manual.
+
+**Limites:** não é OAuth; Binance varejista usa API Key/Secret. Permissão somente de leitura; negociação, saque e transferência devem permanecer desativados. A conexão não habilita execução. O cofre é atualmente single-operator/CEO, não multiusuário; expansão multiusuário fica para fase posterior.
