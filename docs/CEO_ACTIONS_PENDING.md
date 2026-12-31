@@ -260,3 +260,15 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - Artifact visual `18329882242` inspecionado; cartão visível e layout desktop/mobile responsivo.
 - **Publicação:** PR #215 não foi publicada no Render. AutoDeploy desligado; deploy manual ainda depende de revisão/autorização do CEO.
 - **Limite:** painel consulta Ticker e Depth pela rota autenticada; Kraken ainda não está integrado ao seletor de candles/radar/estratégia. OHLC e trades históricos permanecem pendentes. Conectividade live Render não foi comprovada.
+
+
+## Kraken Spot — fonte OHLC em revisão — PR #216 — 31/12/2026
+
+- PR #216 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/216.
+- Adiciona OHLC público Kraken Spot para 1m, 5m, 15m, 30m, 1h, 4h, 1d e 1w; usa o marcador `last` para excluir a vela atual; exige 60 candles fechados e limita a 500.
+- Integra `source=kraken_spot` na análise técnica e multiagente; falha Kraken não faz fallback para Binance. O contexto de livro/ticker, quando solicitado, é da própria Kraken.
+- Volume base é mantido como reportado; VWAP e contagem do último candle ficam como metadados. Taker-buy não é fornecido e não é inferido. Multiagente mantém análise-only e bloqueia paper trade/propostas nesta venue.
+- UI recebe seletor Kraken no formulário de análise e fluxo guiado; formulário de análise é ligado à rota e mostra evidências OHLC específicas.
+- Foram adicionados testes para parser OHLC, exclusão de candle atual, análise técnica sem taker-buy fabricado, rota, ausência de fallback, multiagente e UI/E2E.
+- **Estado:** PR aberta; CI do HEAD atual `92bbcd09ba0b37c1748a42317f29d8ed977baee5` em andamento. Não marcar concluído nem fazer deploy até CI verde e revisão.
+- Referência oficial: https://docs.kraken.com/exchange/guides/general/historical-data.
