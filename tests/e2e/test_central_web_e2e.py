@@ -188,5 +188,23 @@ class CentralWebE2ETests(unittest.TestCase):
         self.assertIn("Sessão CEO não conectada", self.page.locator("#marketResult").inner_text())
 
 
+    def test_okx_spot_broker_card_is_visible_and_handles_missing_session(self):
+        self.page.locator('nav.nav button[data-page="brokers"]').click()
+        card = self.page.locator("#platform-okx-spot")
+        self.assertTrue(card.is_visible())
+        self.assertEqual(self.page.locator("#okxInstrument").input_value(), "BTC-USDT")
+        self.assertTrue(self.page.locator("#loadOkxContext").is_visible())
+        self.page.locator("#loadOkxContext").click()
+        self.assertIn("Conecte a sessão CEO", self.page.locator("#okxContextResult").inner_text())
+
+    def test_okx_spot_market_analysis_requires_ceo_session_before_request(self):
+        self.page.locator('nav.nav button[data-page="market"]').click()
+        self.page.locator("#marketSource").select_option("okx_spot")
+        self.page.locator("#marketSymbol").fill("BTC-USDT")
+        self.page.locator("#marketSubmit").click()
+        self.assertIn("Conecte o backend", self.page.locator("#marketStatus").inner_text())
+        self.assertIn("Sessão CEO não conectada", self.page.locator("#marketResult").inner_text())
+
+
 if __name__ == "__main__":
     unittest.main()
