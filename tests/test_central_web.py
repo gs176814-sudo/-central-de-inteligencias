@@ -450,5 +450,21 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("source == \"kraken_spot\"", (Path(__file__).resolve().parents[1] / "central" / "server.py").read_text(encoding="utf-8"))
 
 
+    def test_market_analysis_form_uses_selected_source_and_renders_kraken_ohlc_evidence(self):
+        for fragment in (
+            '<option value="kraken_spot">Kraken Spot • API pública</option>',
+            "form.addEventListener('submit'",
+            "source==='manual_csv'",
+            "include_liquidity:'true'",
+            "fetch('/api/market/analysis?'",
+            "krakenEvidenceHtml",
+            "latest_closed_candle_trade_count",
+            "Não fornecido pela API pública",
+            "Kraken Spot: análise técnica de candles fechados",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
