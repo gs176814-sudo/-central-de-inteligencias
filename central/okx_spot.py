@@ -104,7 +104,8 @@ def _parse_ticker(rows: list[Any], inst_id: str) -> dict[str, Any]:
         "low_24h": _number(row.get("low24h"), "low24h", positive=True),
         "volume_24h_base": _number(row.get("vol24h"), "vol24h", nonnegative=True),
         "volume_24h_quote": _number(row.get("volCcy24h"), "volCcy24h", nonnegative=True),
-        "observed_at": datetime.fromtimestamp(_number(row.get("ts"), "ts", positive=True) / 1000, timezone.utc).isoformat(),\n        "observed_at_source": "exchange_event_timestamp",
+        "observed_at": datetime.fromtimestamp(_number(row.get("ts"), "ts", positive=True) / 1000, timezone.utc).isoformat(), 
+        "observed_at_source": "exchange_event_timestamp",
         "volume_semantics": "OKX Spot vol24h is base-asset quantity; volCcy24h is quote-currency quantity.",
     }
 
