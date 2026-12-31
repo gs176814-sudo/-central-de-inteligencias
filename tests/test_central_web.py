@@ -416,5 +416,22 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("scroll-snap-type:x proximity", self.html)
         self.assertIn("min-width:0", self.html)
 
+    def test_kraken_spot_public_context_is_exposed_in_broker_catalog(self):
+        for fragment in (
+            'id="platform-kraken-spot"',
+            'href="#platform-kraken-spot"',
+            'id="krakenPair"',
+            'value="XBTUSD"',
+            'id="loadKrakenContext"',
+            'id="krakenContextResult"',
+            "/api/market/kraken?pair=",
+            "Dados públicos • read-only",
+            "Dados Kraken permanecem separados",
+            "Execução:",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
