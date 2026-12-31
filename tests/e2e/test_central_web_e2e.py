@@ -209,5 +209,15 @@ class CentralWebE2ETests(unittest.TestCase):
         self.assertIn("Sessão CEO não conectada", self.page.locator("#marketResult").inner_text())
 
 
+    def test_local_execution_bridge_panel_is_visible_and_requires_ceo_session(self):
+        self.page.locator('nav.nav button[data-page="brokers"]').click()
+        panel = self.page.locator("#localExecutionBridgePanel")
+        self.assertTrue(panel.is_visible())
+        self.assertTrue(panel.get_by_role("button", name="Gerar código de pareamento").is_visible())
+        self.assertIn("não conecta à Binance", panel.inner_text())
+        self.page.locator("#executionBridgePair").click()
+        self.assertIn("Conecte a sessão da Central primeiro", self.page.locator("#executionBridgePairingStatus").inner_text())
+
+
 if __name__ == "__main__":
     unittest.main()
