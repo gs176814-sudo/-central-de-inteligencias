@@ -146,6 +146,7 @@ class ForecastEvaluationTests(unittest.TestCase):
 
     def test_legacy_binance_source_fallback_remains_supported(self):
         record = forecast()
+        record.pop("market_data_source")
         record["source"] = "Binance Spot public candles"
         now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=1, minutes=6, seconds=30)
         with patch("central.forecast_evaluation.fetch_evaluation_candles", return_value=[]) as fetch:
@@ -272,6 +273,9 @@ class ForecastEvaluationTests(unittest.TestCase):
             with self.subTest(source=source):
                 record = forecast()
                 record["source"] = source
+                record["market_data_source"] = (
+                    "MetaTrader5" if source.startswith("MetaTrader5") else source
+                )
                 now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=25)
                 with patch("central.forecast_evaluation.fetch_evaluation_candles") as fetch:
                     result = evaluate_market_forecast(record, now)
