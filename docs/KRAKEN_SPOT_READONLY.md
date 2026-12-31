@@ -30,3 +30,17 @@ Este primeiro adaptador não implementa candles OHLC, trades históricos, autent
 - `tests/test_kraken_spot_api.py`: 3 cenários da rota autenticada.
 - CI inicial do HEAD de implementação `035f53d679c5b1ba62b637f59de61b1999bc8831`: run `52963226096` concluído com sucesso; 576 testes unitários, incluindo os 9 testes Kraken. E2E web corretamente ignorado porque não houve alteração visual.
 - A branch foi sincronizada com a main por merge commit `5c2e84ae94fa13abc53bd0dc6007a9c1886c8bd0`; validar novamente o HEAD final antes do merge.
+
+
+## OHLC fechado e análise técnica
+
+- `fetch_spot_ohlc` consulta o endpoint público `/0/public/OHLC` para pares Spot crypto.
+- Suporta 1m, 5m, 15m, 30m, 1h, 4h, 1d e 1w; respeita intervalo mínimo de 1 segundo entre requests.
+- Exclui a vela ainda em formação usando o marcador `last` da resposta Kraken, mantendo apenas candles fechados.
+- Normaliza OHLC e volume-base para o formato comum do motor técnico. A análise conserva volume como reportado pela fonte; não infere taker-buy, quote volume ou fluxo agressor ausente.
+- Exige pelo menos 60 candles fechados, limita a consulta a 500 candles e rejeita OHLC inconsistente.
+- A rota `GET /api/market/analysis?source=kraken_spot&symbol=XBTUSD&interval=1h&limit=100` permite análise técnica explícita sem fallback para Binance.
+- Com `include_liquidity=true`, anexa ticker e livro Kraken da mesma venue, com timestamp local de recebimento e verificação de consistência candle↔livro.
+- Multiagente mantém Kraken como fonte distinta, não consulta livros Binance e bloqueia proposta/paper trade nesta fonte nesta fase.
+
+Referência oficial: [Kraken Historical Data — OHLCV, last completed candle e rate limits](https://docs.kraken.com/exchange/guides/general/historical-data).
