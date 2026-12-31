@@ -231,3 +231,5 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [x] Neon: conexão direta, leitura de tabelas e teste transacional de escrita em tabela TEMP confirmados; INSERT/SELECT funcionaram e ROLLBACK removeu a alteração temporária.
 - [ ] Confirmar que o Render usa o mesmo projeto/branch Neon e validar escrita por meio da aplicação; exige conferir no painel qual projeto/Environment Group está associado à variável `CENTRAL_DATABASE_URL`.
 - [ ] Relatório CEO: ainda sem evidência de clique/GET autenticado em `/api/market/report`; logs Render não mostraram chamada à rota na janela consultada.
+
+- Render service itself is confirmed on the Free plan; this does not prove the workspace has no payment method/card attached. Billing/payment-method status must be checked by the CEO in the Render dashboard; no paid add-on or plan change was made.
