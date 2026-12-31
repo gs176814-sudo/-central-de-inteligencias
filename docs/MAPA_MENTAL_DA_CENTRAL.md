@@ -5,7 +5,7 @@
 > - A resposta no chat inclui preço de referência, SMA20/SMA50, RSI, volume relativo, taker-buy quando a fonte fornece, spread, profundidade, validação OHLC, estrutura de pivôs, rompimento, leitura do último candle, suporte/resistência e síntese dos sete papéis. O fluxo manual do Radar e da análise guiada permanece disponível.
 > - Segurança: somente leitura pública e análise; nenhuma ordem real, paper trade ou ação financeira é iniciada pelo chat. Sem fonte utilizável, o Gerente informa indisponibilidade e não inventa dados.
 > - CI final PR #224: run #984 / `52980007576` — 624 testes unitários aprovados e E2E Chromium aprovado. A primeira execução encontrou um falso parse da preposição “do” como símbolo; parser corrigido e regressões adicionadas antes da CI final.
-> - Render: deploy manual `dep-dcr683mc6qcc738ka2jg` acionado para o merge commit; status inicial `build_in_progress`. Aguardar LIVE e health check antes de considerar publicado.
+> - Render: deploy manual `dep-dcr683mc6qcc738ka2jg` para o merge commit `9e5a9e80feba01f3973c43a372877838acc066f4` concluído LIVE. Logs confirmam Application startup complete, GET /health HTTP 200 e ausência de error/fatal na janela do deploy.
 > - Pendência do CEO: validar visualmente o chat, testar o envio de uma solicitação real (por exemplo, BNB/BRL), conferir resultado/histórico e reportar qualquer falha. A validação autenticada do relatório e do vínculo Render→Neon continua pendente.
 > - Nenhuma ordem real enviada; execução financeira real permanece desabilitada.
 >
