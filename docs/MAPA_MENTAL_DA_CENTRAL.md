@@ -1903,3 +1903,30 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 - [ ] Validar dados e gates em execução live; CI não substitui teste com a API real.
 
 Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi enviada. Execução financeira real continua desabilitada.
+
+
+## Fechamento parcial de engenharia — 31/12/2026
+
+### Concluído nesta continuação
+- [x] PR #217 integrada: backtest, walk-forward e radar multiactivo Kraken Spot com separação por venue.
+- [x] CI PR #217 run #948: 591 unitários + 9 E2E Chromium aprovados.
+- [x] Falhas da primeira CI corrigidas; E2E confirmado verde após navegar até a etapa correta do assistente.
+- [x] Backend Render atualizado para o merge #217; deploy dep-dcr56ojtqb8s738f1k1g LIVE, commit 90a95366239b84221ecda7564de4e6ab2a4b52af.
+- [x] Build succeeded, health check /health HTTP 200; nenhum log error/fatal na janela consultada após o deploy.
+- [x] Mapa e lista de pendências atualizados para refletir merge/publicação.
+
+### Ainda não comprovado / depende de acesso CEO ou teste live
+- [ ] Kraken: testar chamada autenticada de análise, backtest e radar no Render com sessão CEO; deploy e health 200 não bastam.
+- [ ] Binance: verificar se CENTRAL_CREDENTIAL_ENCRYPTION_KEY existe em Environment Group; não consta nas variáveis diretas listadas. Fazer backup seguro antes de configurar/substituir.
+- [ ] Neon: provar que CENTRAL_DATABASE_URL do Render aponta para o projeto/branch Neon inspecionado e validar gravação integrada não destrutiva.
+- [ ] Relatório: executar clique/geração com sessão CEO autenticada.
+- [ ] Extensão Chrome: atualizar, parear e validar comando no navegador real, se mantida no escopo vigente.
+- [ ] MT5: validar ponte local no PC Windows.
+- [ ] IQ Option/Quotex: importar CSVs reais exportados pelo usuário.
+- [ ] Estatística: validar previsões fora da amostra, calibração, cobertura e desempenho após custos; workflow executado não prova rentabilidade.
+- [ ] Revisão visual final em dispositivos do CEO.
+
+### Limites e segurança
+- Kraken OHLC público não fornece taker-buy; não inferir. Backtest Kraken limitado a 500 candles por execução; não equivale ao histórico Binance de até 3.000.
+- Não somar volume ou liquidez entre venues.
+- Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
