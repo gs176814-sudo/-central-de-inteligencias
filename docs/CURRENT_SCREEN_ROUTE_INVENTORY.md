@@ -163,3 +163,15 @@ As rotas genéricas são usadas para recursos CRUD; antes de reorganizar telas, 
 ## 7. Limites da inspeção
 
 Esta inspeção foi estática sobre HTML e decorators FastAPI em main após PR #178. Não executou navegador, login, fluxo de ponta a ponta, consultas autenticadas ou mutações. PR #178 comprova a implementação do menu mobile/tablet, não a qualidade visual final em aparelhos reais, acessibilidade completa, persistência em produção ou comportamento E2E dos formulários.
+
+
+## Atualização 31/12/2026 — Visão Geral e dashboard operacional
+
+- [x] PR #225: tema azul-marinho/azul-violeta aplicado em CSS sobre a estrutura existente; navegação, IDs e handlers preservados.
+- [x] PR #226: painel `centralLiveDashboard` adicionado dentro da página `overview`, antes do chat persistente do Gerente-Geral.
+- [x] Componentes: métricas paper abertas/realizadas/não realizadas/taxa positiva; gráfico de fechamentos; proveniência da fonte/horário; lista de posições; atalhos para Equipe de IA e Operações.
+- [x] Endpoints usados: `GET /api/paper/trades` e `GET /api/market/analysis` com fonte explícita.
+- [x] Polling 60s quando a página está visível; atualização manual.
+- [x] CI unitária e E2E desktop/mobile aprovadas na PR #226; Render deploy LIVE e /health HTTP 200.
+- [ ] Teste visual e funcional autenticado pelo CEO em PC/Android.
+- Limites: apenas paper trades; candles fechados; atualização periódica, não WebSocket; sem saldo privado/posições reais; sem execução financeira.
