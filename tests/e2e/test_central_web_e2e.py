@@ -200,6 +200,7 @@ class CentralWebE2ETests(unittest.TestCase):
     def test_okx_spot_market_analysis_requires_ceo_session_before_request(self):
         self.page.locator('nav.nav button[data-page="market"]').click()
         self.page.locator("#marketSource").select_option("okx_spot")
+        self.assertEqual(self.page.locator("#marketSymbol").input_value(), "BTC-USDT")
         self.page.locator("#marketSymbol").fill("BTC-USDT")
         self.page.locator("#marketSubmit").click()
         self.assertIn("Conecte o backend", self.page.locator("#marketStatus").inner_text())
