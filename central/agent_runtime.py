@@ -767,26 +767,6 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     )
 
     reviewer_task = (
-            "Audite a análise de opções binárias com foco em integridade OHLC, candles fechados, pavios, rejeições, "
-            "consolidação, rompimentos, níveis e coerência entre timeframes. Notícias e macro não são gates para "
-            "esta classe; ausência deles nunca bloqueia o cenário. Verifique se volume/fluxo foi descrito sem "
-            "confundir tick volume com volume negociado. Bloqueie somente por feed/timestamp inválido, candles "
-            "incompletos, contradição material ou estrutura sem leitura confiável. JSON válido: status, issues, "
-            "verified_facts, risk_notes."
-        )
-        manager_task = (
-            "Você é o Gerente-Geral da Central e entrega uma única síntese ao CEO para opções binárias. "
-            "Analise primeiro candles e price action: corpos, pavios, rejeições, consolidação, engolfos, doji, "
-            "rompimentos e alinhamento multi-timeframe. Notícias/macro não são critérios de veto. Classifique "
-            "apenas oportunidades fortes, moderadas ou neutras/em observação; omita cenários sem oportunidade. "
-            "Para cenário neutro use status sem_entrada e opportunity_grade neutra. Não recomende CALL/PUT, "
-            "não defina expiração nem prometa probabilidade sem payout, regra de liquidação e feed da plataforma "
-            "verificados. Não envie ordens. JSON válido: status, opportunity_grade (forte|moderada|neutra|nenhuma), "
-            "direction, entry=null, stop_loss=null, take_profit=null, reason, invalidation, validation_status, "
-            "reviewer_gate, synthesis_gate."
-        )
-
-    reviewer_task = (
         "Audite a análise contra o snapshot original e a validação independente. Verifique primeiro estrutura gráfica: "
         "OHLC, tendência, níveis, consolidação e padrões de candle; depois fluxo/liquidez e indicadores. "
         "Aponte erros factuais, cálculos incorretos, dados temporais inválidos, contradições que mudem a tese "
