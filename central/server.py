@@ -3822,7 +3822,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         upper,
     )
     if not pair:
-        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS"}
+        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES"}
         for candidate in re.finditer(
             r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
             upper,
