@@ -273,6 +273,34 @@ class ExecutionStateMachineTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 gateway.state_machine.all_orders()
 
+    def test_concurrent_gateway_submissions_are_atomic_and_idempotent(self):
+        import tempfile
+        from concurrent.futures import ThreadPoolExecutor
+        from pathlib import Path
+        from central.server import CentralStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = CentralStore(str(Path(directory) / "execution.sqlite3"))
+            gateways = [
+                SimulatedExecutionGateway(store=store, state_key="test:concurrent-submit"),
+                SimulatedExecutionGateway(store=store, state_key="test:concurrent-submit"),
+            ]
+            def submit(gateway):
+                return gateway.submit(
+                    client_order_id="same-client-order", payload_hash=HASH, quantity="1",
+                    dry_run_result=DRY_RUN, kill_switch_active=False,
+                )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(submit, gateways))
+            self.assertEqual([item["state"] for item in results], ["acknowledged", "acknowledged"])
+            recovered = gateways[0].state_machine.get("same-client-order")
+            self.assertEqual(recovered["state"], "acknowledged")
+            created = [
+                item for item in gateways[0].state_machine.audit_events()
+                if item["event"] == "created"
+            ]
+            self.assertEqual(len(created), 1)
+
     def test_invalid_transition_does_not_mutate_durable_state(self):
         import tempfile
         from pathlib import Path
