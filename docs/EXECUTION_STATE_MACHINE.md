@@ -3,7 +3,7 @@
 ## Escopo e garantias
 
 - Implementação exclusivamente simulada; aceita persistência opcional no `CentralStore` via `runtime_state` para sobreviver a reinícios.
-- O ledger é serializado por transação: advisory lock no PostgreSQL e `BEGIN IMMEDIATE` no SQLite; instâncias concorrentes recarregam o estado antes de aplicar cada evento.
+- O ledger é serializado por transação: advisory lock no PostgreSQL e `BEGIN IMMEDIATE` no SQLite; instâncias concorrentes recarregam o estado antes de aplicar cada evento. A submissão simulada inteira (criação, aprovação, pré-checagem, submissão e acknowledgement) é atômica, evitando corrida de dupla criação.
 - Snapshot persistido inclui ordens, auditoria e IDs de eventos já processados. Estado corrompido falha fechado; transição inválida faz rollback sem alterar o registro durável.
 - A persistência é para o simulador; não habilita execução nem substitui ledger operacional auditado para produção.
 - Sem HTTP, WebSocket, SDK de corretora, credenciais ou adaptador externo.
@@ -34,4 +34,4 @@ Sem `store` configurado, o estado permanece em memória. Com `CentralStore` conf
 
 ## Validação
 
-A cobertura automatizada está em `tests/test_execution_state_machine.py`. O status de aprovação deve ser lido no CI do SHA da PR correspondente; a existência dos testes não equivale a execução aprovada.
+A cobertura automatizada está em `tests/test_execution_state_machine.py`: fluxo nominal, transições fora de ordem, timeout antes/depois da submissão, reconciliação ausente/divergente, fills parciais e totais, excesso de quantidade, cancelamento confirmado/rejeitado, deduplicação de eventos, gates do gateway, kill switch ativo/indisponível, recuperação após reinício, estado corrompido, rollback de falha e submissão concorrente idempotente. O módulo contém 31 métodos de teste após esta ampliação. O status de aprovação deve ser lido no CI do SHA da PR correspondente; a existência dos testes não equivale a execução aprovada.
