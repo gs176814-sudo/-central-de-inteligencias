@@ -570,7 +570,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     @patch("central.server.analyze_klines", return_value=market_snapshot())
-    @patch("central.server.fetch_klines", return_value=[["closed-candle"]] * 3000)
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     def test_market_analysis_route_uses_public_candle_pipeline(self, fetch, analyze):
         response = self.client.get(
             "/api/market/analysis?symbol=BTCUSDT&interval=1h&limit=100",
