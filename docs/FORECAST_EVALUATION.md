@@ -1,10 +1,10 @@
 # Avaliação de resultados das previsões
 
-**Escopo atual:** avaliação histórica automática por candles fechados da própria origem: Binance Spot público, snapshots locais read-only do MetaTrader 5 e snapshots importados por CSV manual (IQ Option/Quotex/Other). A Central nunca usa candles Binance como substituto de MT5/CSV ou de origem desconhecida. Se o snapshot da mesma origem não estiver disponível, o horizonte permanece pendente para nova tentativa. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
+**Escopo atual:** avaliação histórica automática por candles fechados da própria origem: Binance Spot, Kraken Spot e OKX Spot públicos. MT5 e CSV de IQ Option/Quotex permanecem sem avaliador automático nesta etapa; não são substituídos por candles Binance ou de outro venue. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
 
 ## Como a avaliação funciona
 
-Cada registro é comparado com o primeiro candle fechado da mesma origem cujo fechamento ocorre no mesmo instante ou depois de cada horizonte. Binance Spot usa candles de 5 minutos; MT5 e CSV usam os candles fechados persistidos no snapshot da própria plataforma:
+Cada registro é comparado com o primeiro candle fechado da mesma origem cujo fechamento ocorre no mesmo instante ou depois de cada horizonte. Binance, Kraken e OKX usam candles públicos de 5 minutos da própria corretora. O símbolo é consultado na notação nativa de cada venue (por exemplo, XBTUSD na Kraken e BTC-USDT na OKX). MT5 e CSV aguardam um caminho de avaliação local dedicado:
 
 - 1 hora;
 - 4 horas;
@@ -13,7 +13,7 @@ Cada registro é comparado com o primeiro candle fechado da mesma origem cujo fe
 
 O relógio da avaliação começa em `last_candle_close_time`, que é o horário correspondente ao preço de referência gravado na previsão. Se esse campo estiver ausente, usa-se `observed_at`.
 
-A avaliação aguarda até 6 minutos e 30 segundos depois do horizonte para permitir o fechamento do candle e uma pequena margem de disponibilidade da fonte. A consulta Binance é limitada a 300 candles por previsão; MT5/CSV usam o snapshot local disponível para o símbolo e timeframe.
+A avaliação aguarda até 6 minutos e 30 segundos depois do horizonte para permitir o fechamento do candle e uma pequena margem de disponibilidade da fonte. A consulta Binance é limitada a 300 candles por previsão; Kraken e OKX usam seus adaptadores públicos, com limite e paginação próprios. A avaliação não mistura fontes nem faz fallback cruzado.
 
 ## Métricas registradas
 
@@ -52,9 +52,10 @@ Um candle ausente nunca é transformado em acerto ou erro. O resultado permanece
 - O campo `pending` retornado pelo endpoint representa apenas registros pendentes na janela consultada; `pending_scope=current_scan_window` deixa esse escopo explícito. Não deve ser apresentado como contagem global.
 - O agendamento é executado por GitHub Actions gratuito, sem contratar Render Cron ou worker. Cada execução processa até três previsões maduras; o cursor persistente retoma a varredura em chamadas futuras. A execução agendada só é ativada quando o secret Actions `CENTRAL_CEO_TOKEN` existe e corresponde ao `CEO_TOKEN` do Render. Sem o secret, o workflow emite aviso e não chama a API.
 - Binance Spot é avaliada com candles públicos da própria Binance Spot.
-- MetaTrader 5 usa somente `get_mt5_snapshot` para o mesmo símbolo/timeframe; CSV manual usa somente `get_manual_market_snapshot` da venue identificada. A origem estruturada `market_data_source` prevalece sobre o rótulo humano `source`.
-- Se o snapshot local da mesma origem estiver ausente ou não contiver o candle do horizonte, a previsão não é marcada como acerto/erro nem como indisponível definitivo: continua `pending`, o endpoint registra erro e uma execução futura pode tentar novamente.
-- Origens desconhecidas não são presumidas como Binance. Registros legados sem `market_data_source` só usam fallback quando `source` identifica explicitamente Binance, MT5 ou CSV.
+- Kraken Spot usa OHLC público da Kraken, limitado a 500 candles de 5 minutos por chamada. OKX Spot usa OHLC público paginado da OKX, limitado a 500 candles de 5 minutos nesta avaliação. Ambas preservam a identidade do venue e não consultam Binance como fallback.
+- MetaTrader 5, CSV manual e origens desconhecidas não possuem avaliador automático neste fluxo; horizontes maduros são marcados como indisponíveis com motivo explícito, sem proxy de outra corretora.
+- A origem estruturada `market_data_source` prevalece sobre o rótulo humano `source`. Registros legados sem `market_data_source` só usam fallback quando `source` identifica explicitamente Binance Spot.
+- Se a fonte pública da mesma corretora falhar ou não trouxer candle fechado correspondente, a avaliação registra indisponibilidade; não inventa preço nem direção.
 - Não são consultadas contas, chaves privadas ou ordens.
 - O registro original da decisão é preservado; somente os metadados de avaliação são atualizados e auditados.
 
@@ -102,11 +103,11 @@ Acurácia é calculada a partir do sinal de retorno direcional bruto. Média e m
 
 Cada nova previsão persiste três dimensões distintas:
 
-- `market`: rótulo do mercado/plataforma (por exemplo, Binance Spot, MetaTrader 5 ou feed manual).
-- `market_data_source`: tipo/origem estruturada usado para selecionar o avaliador (por exemplo, `Binance Spot`, `MetaTrader5` ou `Manual CSV: Quotex`).
+- `market`: rótulo do mercado/plataforma (por exemplo, Binance Spot, Kraken Spot, OKX Spot, MetaTrader 5 ou feed manual).
+- `market_data_source`: tipo/origem estruturada usado para selecionar o avaliador (por exemplo, `Binance Spot`, `Kraken Spot`, `OKX Spot`, `MetaTrader5` ou `Manual CSV: Quotex`).
 - `source`: rótulo humano mais descritivo da fonte de candles.
 - `provider`: provedor/modelo de IA associado à revisão que gerou a previsão; é uma dimensão distinta da fonte de dados de mercado.
 
-A avaliação histórica usa `market_data_source` para selecionar o caminho de MT5 ou CSV; para registros anteriores à introdução desse campo, mantém fallback pelo rótulo legado `source`. O resumo estatístico agrupa por fonte de mercado e provedor de IA, além de ativo, timeframe, regime, direção e horizonte. Provedores ausentes ficam em `unknown`, sem mistura com grupos identificados. Testes regressivos verificam persistência da fonte, separação por provedor e bloqueio de avaliação cruzada de MT5/CSV com candles Binance.
+A avaliação histórica usa `market_data_source` para selecionar Binance, Kraken ou OKX. MT5/CSV permanecem bloqueados até existir avaliador próprio; para registros anteriores à introdução desse campo, mantém fallback pelo rótulo legado `source` somente quando identifica explicitamente Binance Spot. O resumo estatístico agrupa por fonte de mercado e provedor de IA, além de ativo, timeframe, regime, direção e horizonte. Provedores ausentes ficam em `unknown`, sem mistura com grupos identificados. Testes regressivos verificam persistência da fonte, separação por provedor e bloqueio de avaliação cruzada de MT5/CSV com candles Binance.
 
 **Limite:** registros históricos antigos não são retroativamente preenchidos com `market_data_source`; permanecem legíveis e avaliáveis conforme os rótulos que já armazenavam.

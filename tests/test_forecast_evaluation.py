@@ -268,6 +268,39 @@ class ForecastEvaluationTests(unittest.TestCase):
         })
         self.assertEqual({group["n"] for group in summary["groups"]}, {30})
 
+    def test_kraken_and_okx_forecasts_use_their_own_evaluation_source(self):
+        now = datetime.fromisoformat(forecast()["observed_at"]) + timedelta(hours=25)
+        for source, symbol in (("Kraken Spot", "XBTUSD"), ("OKX Spot", "BTC-USDT")):
+            with self.subTest(source=source):
+                record = forecast("long")
+                record["symbol"] = symbol
+                record["market_data_source"] = source
+                with (
+                    patch("central.forecast_evaluation.fetch_evaluation_candles", return_value=[]) as fetch,
+                    patch("central.forecast_evaluation.apply_forecast_evaluation", return_value=record) as apply,
+                ):
+                    result = evaluate_market_forecast(record, now)
+                self.assertIs(result, record)
+                fetch.assert_called_once_with(
+                    symbol, record["last_candle_close_time"], now,
+                    market_data_source=source,
+                )
+                self.assertEqual(apply.call_args.kwargs["source_label"], source + " public 5m candle close")
+
+    def test_source_specific_evaluation_fetch_uses_kraken_and_okx_adapters(self):
+        observed = forecast()["last_candle_close_time"]
+        candles = [[index, "100", "101", "99", "100", "1", index + 299999] for index in range(60)]
+        with patch("central.kraken_spot.fetch_spot_ohlc", return_value=(candles, {})) as kraken:
+            from central.forecast_evaluation import fetch_evaluation_candles
+            result = fetch_evaluation_candles("XBTUSD", observed, market_data_source="Kraken Spot")
+        self.assertEqual(result, candles)
+        kraken.assert_called_once_with("XBTUSD", "5m", 500)
+
+        with patch("central.okx_spot.fetch_spot_ohlc", return_value=(candles, {})) as okx:
+            result = fetch_evaluation_candles("BTC-USDT", observed, market_data_source="OKX Spot")
+        self.assertEqual(result, candles)
+        okx.assert_called_once_with("BTC-USDT", "5m", 500)
+
     def test_non_binance_forecasts_are_not_evaluated_using_binance_proxy(self):
         for source in ("MetaTrader5 local bridge", "Manual CSV: Quotex"):
             with self.subTest(source=source):
@@ -282,7 +315,7 @@ class ForecastEvaluationTests(unittest.TestCase):
                 fetch.assert_not_called()
                 self.assertEqual(result["evaluation_status"], "unavailable")
                 self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
-                self.assertIn("não usa candles Binance como proxy", result["evaluation"]["1h"]["reason"])
+                self.assertIn("não usa candles de outra corretora como proxy", result["evaluation"]["1h"]["reason"])
 
 
 if __name__ == "__main__":
