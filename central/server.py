@@ -2452,6 +2452,21 @@ def _build_market_agent_review(
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
+        elif data_source == "Kraken Spot":
+            snapshot["market"] = "Kraken Spot"
+            snapshot["source"] = "Kraken Spot public OHLC API"
+            snapshot["volume_source"] = "Kraken Spot base-asset traded volume (closed OHLC candle)"
+            snapshot["kraken_ohlc_context"] = mt5_data
+            snapshot["volume_source_semantics"] = "source_reported_volume"
+            snapshot.setdefault("limitations", []).extend(mt5_data.get("limitations", []))
+            snapshot["limitations"].append("Kraken OHLC público não fornece taker-buy volume; proporção de agressão compradora não é inferida.")
+            try:
+                context = fetch_kraken_spot_context(symbol)
+                snapshot["kraken_context"] = context
+                _attach_market_data_consistency(snapshot, context.get("order_book"))
+            except (KrakenDataError, ValueError, KeyError, TypeError, OverflowError):
+                snapshot["kraken_context"] = {"status": "unavailable", "venue": "kraken"}
+                _attach_market_data_consistency(snapshot, None)
         elif str(data_source).startswith("Manual CSV:"):
             _attach_manual_context(snapshot, mt5_data)
         else:
