@@ -1,6 +1,6 @@
 # Avaliação de resultados das previsões
 
-**Escopo atual:** previsões podem vir de Binance Spot público, MetaTrader 5 por ponte local read-only ou importação CSV manual (IQ Option, Quotex ou Other). A avaliação usa candles da mesma origem; não substitui MT5/CSV por candles Binance. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
+**Escopo atual:** a avaliação histórica automática por candles está implementada somente para Binance Spot público. Previsões MT5/CSV permanecem no diário, mas não são avaliadas automaticamente porque o histórico futuro completo dessas fontes ainda não é persistido. A Central nunca usa candles Binance como substituto de MT5/CSV ou de origem desconhecida. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
 
 ## Como a avaliação funciona
 
@@ -52,9 +52,9 @@ Um candle ausente nunca é transformado em acerto ou erro. O resultado permanece
 - O campo `pending` retornado pelo endpoint representa apenas registros pendentes na janela consultada; `pending_scope=current_scan_window` deixa esse escopo explícito. Não deve ser apresentado como contagem global.
 - O agendamento é executado por GitHub Actions gratuito, sem contratar Render Cron ou worker. Cada execução processa até três previsões maduras; o cursor persistente retoma a varredura em chamadas futuras. A execução agendada só é ativada quando o secret Actions `CENTRAL_CEO_TOKEN` existe e corresponde ao `CEO_TOKEN` do Render. Sem o secret, o workflow emite aviso e não chama a API.
 - Binance Spot é avaliada com candles públicos da própria Binance Spot.
-- MetaTrader 5 é avaliado somente com snapshots históricos recebidos pela ponte local read-only.
-- CSV manual é avaliado somente com snapshots históricos da origem selecionada.
-- Se a origem histórica não estiver disponível, o registro continua pendente com erro explícito e pode ser tentado novamente em uma volta posterior; não se usa outra plataforma como proxy.
+- MetaTrader 5 e CSV manual ainda não têm avaliador histórico automático: a ponte/importação atual registra snapshots, mas não persiste a série futura necessária para os horizontes de 1h/4h/12h/24h.
+- Para fontes não suportadas, cada horizonte permanece `pending` até amadurecer e então passa a `unavailable`, com a origem estruturada registrada. Isso evita encerrar previsões recém-criadas como indisponíveis.
+- Origem desconhecida também não é presumida como Binance. Registros legados sem `market_data_source` podem usar o rótulo `source` somente quando ele identifica explicitamente Binance Spot.
 - Não são consultadas contas, chaves privadas ou ordens.
 - O registro original da decisão é preservado; somente os metadados de avaliação são atualizados e auditados.
 
