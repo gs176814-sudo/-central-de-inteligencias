@@ -2,7 +2,10 @@
 
 ## Escopo e garantias
 
-- Implementação local/in-memory, exclusivamente simulada.
+- Implementação exclusivamente simulada; aceita persistência opcional no `CentralStore` via `runtime_state` para sobreviver a reinícios.
+- O ledger é serializado por transação: advisory lock no PostgreSQL e `BEGIN IMMEDIATE` no SQLite; instâncias concorrentes recarregam o estado antes de aplicar cada evento.
+- Snapshot persistido inclui ordens, auditoria e IDs de eventos já processados. Estado corrompido falha fechado; transição inválida faz rollback sem alterar o registro durável.
+- A persistência é para o simulador; não habilita execução nem substitui ledger operacional auditado para produção.
 - Sem HTTP, WebSocket, SDK de corretora, credenciais ou adaptador externo.
 - `execution_enabled` é sempre `false`; construtores rejeitam `true`.
 - O gateway exige resultado `dry_run_ready` do simulador anterior, hash idêntico ao payload e flags explícitas de não execução.
@@ -21,11 +24,13 @@ Desfechos: `partially_filled → filled`, `cancel_requested → canceled`, `reje
 - Fill parcial atualiza quantidade executada, restante e preço médio ponderado.
 - Cancelamento só vira `canceled` após confirmação simulada. Rejeição retorna a `acknowledged` ou `partially_filled`.
 - Reconciliação `not_found` permanece em `reconciliation_required`; status divergente não é corrigido silenciosamente.
-- Eventos com o mesmo `event_id` são idempotentes dentro da instância.
+- Eventos com o mesmo `event_id` são idempotentes e a deduplicação sobrevive ao reinício quando o store durável está habilitado.
+- Divergência de reconciliação só pode ser registrada após a ordem entrar em estado de submissão/acknowledgement; estados anteriores são bloqueados.
+- Reconciliação de fills parciais/finais exige quantidade e preço médio válidos.
 
 ## Limitações conhecidas
 
-O estado e a auditoria permanecem em memória e se perdem no reinício. A reconciliação recebe evidências simuladas, não consulta corretora. Persistência durável, concorrência entre processos, assinatura criptográfica de aprovação, sandbox/testnet e revisão independente não estão implementadas. Nenhum desses componentes autoriza execução real.
+Sem `store` configurado, o estado permanece em memória. Com `CentralStore` configurado, o snapshot e a trilha de eventos são recuperáveis após reinício e serializados entre processos pelo banco. A reconciliação continua recebendo evidências simuladas, não consulta corretora. Não há assinatura criptográfica de aprovação, sandbox/testnet, adaptador de corretora ou revisão de segurança independente. O snapshot persistido não deve ser confundido com um ledger de produção imutável. Nenhum desses componentes autoriza execução real.
 
 ## Validação
 
