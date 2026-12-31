@@ -16,6 +16,7 @@ Obrigatórias para a operação conectada:
 
 - `CENTRAL_API_TOKEN`: segredo aleatório forte com pelo menos 32 caracteres.
 - `CENTRAL_DATABASE_URL`: URL PostgreSQL do Neon com SSL, por exemplo com parâmetro `sslmode=require`.
+- `CENTRAL_CREDENTIAL_ENCRYPTION_KEY`: chave mestra Base64 URL-safe que decodifica exatamente 32 bytes; obrigatória antes de aceitar credenciais pessoais de corretoras. Gere com `python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"` e cadastre diretamente no Render → Environment. Nunca coloque o valor no Git, frontend, logs ou chat. Perder/rotacionar essa chave sem recriptografar o cofre torna as credenciais armazenadas irrecuperáveis.
 
 Alternativa local:
 - `CENTRAL_DATABASE_PATH`: caminho SQLite; padrão do container `/data/central.sqlite3`. Em hospedagem sem disco persistente, não usar SQLite como armazenamento de produção.
@@ -29,13 +30,12 @@ Provedores de IA opcionais:
 - `OPENROUTER_API_KEY`
 - Cloudflare Workers AI exige `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
 
-Integração privada Binance opcional:
-- `BINANCE_API_KEY` — leitura privada Spot (quando elegível); também é usada como cabeçalho `MARKET_DATA` no contexto Cross Margin.
-- `BINANCE_API_SECRET` — somente para a consulta assinada de saldos Spot; nunca é usado no módulo Margin.
+Integração Binance opcional:
+- `BINANCE_API_KEY` — cabeçalho `MARKET_DATA` do contexto Cross Margin read-only. Não é usado pela nova conexão pessoal Spot.
+- `BINANCE_API_SECRET` — não é necessário para o contexto Margin; não configure uma chave global para a conexão pessoal Spot.
+- `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` — chave mestra AES-256-GCM do cofre pessoal; configure separadamente conforme a seção abaixo.
 
-Use para Binance apenas uma chave com permissão de leitura. Não habilite saque ou negociação. A presença das chaves não significa que a conectividade foi testada. Não compartilhar os valores com o GitHub, painel público, código-fonte, logs ou chat.
-
-As credenciais devem ser cadastradas diretamente no painel de Environment do Render. A interface usa sessão de navegador; não coloque o token em variáveis de frontend nem no HTML.
+A conexão pessoal Spot recebe API Key/Secret pela tela autenticada e armazena ciphertext no banco. Use uma chave com somente leitura, sem trade, saque ou transferência. Nunca compartilhe os valores com GitHub, logs ou chat.
 
 ## Render
 
@@ -83,3 +83,12 @@ O fluxo multiagente contém dois grupos de três especialistas e um Gerente-Gera
 A versão atual oferece dados públicos Binance Spot, contexto público USD-M Futures, contexto público Binance Options e contexto Cross Margin somente leitura (este último depende de API key com permissão MARKET_DATA). A consulta privada de saldo Spot está implementada em modo somente leitura, mas foi bloqueada por HTTP 451 na última verificação; não contornar restrições regionais. A ponte local MetaTrader 5 recebe candles fechados e bid/ask, sem conta/ordens, mas depende de instalação Windows e `MT5_BRIDGE_TOKEN` configurado pelo CEO. IQ Option e Quotex possuem somente importação manual de CSV exportado pelo usuário; não há login, scraping ou API direta. Consulte `docs/PLATFORM_INTEGRATION_MATRIX.md` para o estado exato de cada conector. Nenhuma dessas integrações envia ordens.
 
 A Central não se conecta à API do ChatGPT/OpenAI nem Claude nesta implementação. O ChatGPT desta conversa atua como coordenador externo, não como uma chamada de modelo dentro da aplicação.
+
+
+## Conexão pessoal Binance Spot — etapa inicial
+
+A Central agora contém, na branch de desenvolvimento, um cofre AES-256-GCM para a API Key e API Secret da conta pessoal do CEO. O registro criptografado é armazenado no estado operacional do banco; a chave mestra fica exclusivamente em `CENTRAL_CREDENTIAL_ENCRYPTION_KEY`. A interface envia as credenciais diretamente ao backend, limpa os campos após salvar e nunca as lê novamente.
+
+A integração Binance varejista não oferece OAuth de conta; a conexão é por API Key. A chave deve ter apenas leitura, sem trade, saque ou transferência. O endpoint privado consultado é `/api/v3/account` e a rota permanece somente leitura. O host de API usado anteriormente já apresentou HTTP 451; se a resposta persistir, a conexão deve permanecer bloqueada e a elegibilidade deve ser esclarecida com a Binance, sem proxy, VPN ou mudança artificial de região.
+
+Esta entrega não habilita ordens. Não usar a chave global `BINANCE_API_KEY`/`BINANCE_API_SECRET` para a conexão pessoal: a rota do painel passa a usar exclusivamente o cofre. As variáveis globais existentes continuam reservadas ao contexto de mercado/Margin onde aplicável.

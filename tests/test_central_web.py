@@ -323,6 +323,19 @@ class WebMvpTests(unittest.TestCase):
         self.assertNotIn("Ainda não há login individual, APIs de IA, corretoras ou execução financeira.", self.html)
 
 
+    def test_personal_binance_credential_form_does_not_persist_secrets_in_browser(self):
+        self.assertIn('id="binanceApiKey" type="password" autocomplete="off"', self.html)
+        self.assertIn('id="binanceApiSecret" type="password" autocomplete="off"', self.html)
+        self.assertIn("saveBinanceCredentials", self.html)
+        self.assertIn("$('#binanceApiKey').value='';$('#binanceApiSecret').value='';", self.html)
+        script_start = self.html.index("const panel=document.getElementById('binanceAccountPanel')")
+        script_end = self.html.index("</script>", script_start)
+        broker_script = self.html[script_start:script_end]
+        self.assertNotIn("localStorage", broker_script)
+        self.assertNotIn("sessionStorage", broker_script)
+        self.assertIn("/api/exchange/binance/spot/credentials", broker_script)
+        self.assertIn("/api/exchange/binance/spot/test", broker_script)
+
     def test_broker_catalog_distinguishes_platform_capabilities_and_limits(self):
         self.assertIn('data-page="brokers"', self.html)
         self.assertIn('id="brokers" class="page"', self.html)
@@ -334,7 +347,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("CSV manual", self.html)
         self.assertIn("data-broker-target=", self.html)
         self.assertIn("broker-catalog-navigation", self.html)
-        self.assertIn("Nenhuma plataforma envia ordens reais", self.html)
+        self.assertIn("Nenhuma ordem real é enviada", self.html)
         self.assertIn("Nenhuma corretora adicional está declarada como integrada.", self.html)
 
 

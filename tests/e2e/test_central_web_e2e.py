@@ -65,7 +65,7 @@ class CentralWebE2ETests(unittest.TestCase):
     def test_primary_navigation_switches_pages_without_reload(self):
         self.page.locator('nav.nav button[data-page="brokers"]').click()
         self.assertIn("active", (self.page.locator("#brokers").get_attribute("class") or "").split())
-        self.assertEqual(self.page.locator("#brokers h2").inner_text(), "Central de Corretoras")
+        self.assertEqual(self.page.locator("#brokers h2").inner_text(), "Minhas Corretoras e fontes")
         self.page.locator('nav.nav button[data-page="market"]').click()
         self.assertIn("active", (self.page.locator("#market").get_attribute("class") or "").split())
         self.assertEqual(self.page.locator("#market h2").inner_text(), "Inteligência de mercado")
@@ -82,6 +82,29 @@ class CentralWebE2ETests(unittest.TestCase):
         artifact_dir = ROOT / "artifacts"
         artifact_dir.mkdir(exist_ok=True)
         self.page.screenshot(path=str(artifact_dir / "central-mobile.png"), full_page=True)
+
+    def test_personal_binance_connection_panel_is_present_and_secret_fields_are_masked(self):
+        self.page.locator('nav.nav button[data-page="brokers"]').click()
+        self.assertEqual(self.page.locator("#brokers h2").inner_text(), "Minhas Corretoras e fontes")
+        self.page.locator('#platform-binance-spot button[data-broker-target="binanceAccountPanel"]').click()
+        panel = self.page.locator("#binanceAccountPanel")
+        self.assertTrue(panel.is_visible())
+        self.assertTrue(self.page.get_by_role("heading", name="Conectar minha conta Binance Spot").is_visible())
+        api_key = self.page.locator("#binanceApiKey")
+        api_secret = self.page.locator("#binanceApiSecret")
+        self.assertEqual(api_key.get_attribute("type"), "password")
+        self.assertEqual(api_secret.get_attribute("type"), "password")
+        self.assertEqual(api_key.get_attribute("autocomplete"), "off")
+        self.assertEqual(api_secret.get_attribute("autocomplete"), "off")
+        self.assertTrue(self.page.locator("#saveBinanceCredentials").is_visible())
+        self.assertTrue(self.page.locator("#testBinanceConnection").is_visible())
+        self.assertTrue(self.page.locator("#removeBinanceCredentials").is_visible())
+        self.assertFalse(self.page.evaluate("Object.keys(localStorage).some(k => /binance|credential|secret/i.test(k))"))
+        artifact_dir = ROOT / "artifacts"
+        artifact_dir.mkdir(exist_ok=True)
+        self.page.screenshot(path=str(artifact_dir / "binance-connection-desktop.png"), full_page=True)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.screenshot(path=str(artifact_dir / "binance-connection-mobile.png"), full_page=True)
 
     def test_desktop_viewport_renders_and_captures_visual_evidence(self):
         self.page.set_viewport_size({"width": 1440, "height": 1000})

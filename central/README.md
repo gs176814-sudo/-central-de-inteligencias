@@ -59,3 +59,14 @@ Nunca coloque tokens, chaves de IA, credenciais de corretora ou URLs de conexão
 - Planos gratuitos podem suspender o serviço, impor cotas ou alterar limites. A aplicação não oferece SLA nem substitui backups.
 
 Consulte [DEPLOYMENT.md](DEPLOYMENT.md) para a configuração de Render e Neon.
+
+
+## Conexão pessoal de corretoras — desenvolvimento
+
+- A primeira conexão de conta em desenvolvimento é Binance Spot, restrita à sessão única do CEO.
+- Binance não fornece OAuth de conta varejista para este fluxo; utiliza API Key + Secret com permissão somente de leitura.
+- As credenciais são armazenadas com AES-256-GCM no cofre de estado operacional; `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` é obrigatória e permanece fora do banco.
+- Rotas: `GET /api/exchange/binance/spot/status`, `POST /api/exchange/binance/spot/credentials`, `POST /api/exchange/binance/spot/test`, `DELETE /api/exchange/binance/spot/credentials`.
+- A UI nunca recebe o segredo de volta; o formulário não usa localStorage. A auditoria registra eventos sem valores secretos.
+- A conexão é somente leitura. Execução real permanece desativada. IQ Option e Quotex não são conectadas por login automatizado ou protocolo privado; seguem pendentes de integração oficialmente autorizada.
+- A branch de desenvolvimento ainda requer CI, revisão, merge, configuração da chave mestra no Render e deploy manual antes de uso.
