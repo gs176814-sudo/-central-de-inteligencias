@@ -779,7 +779,12 @@ function render(data){
  }
 const button=$('#marketSubmit');
 $('#marketSource').addEventListener('change',()=>{
- $('#marketVenueWrap').classList.toggle('hidden',$('#marketSource').value!=='manual_csv');
+ const source=$('#marketSource').value;
+ $('#marketVenueWrap').classList.toggle('hidden',source!=='manual_csv');
+ const symbol=$('#marketSymbol').value.trim().toUpperCase();
+ if(source==='okx_spot'&&symbol==='BTCUSDT')$('#marketSymbol').value='BTC-USDT';
+ else if(source==='kraken_spot'&&symbol==='BTCUSDT')$('#marketSymbol').value='XBTUSD';
+ else if(source==='binance_spot'&&(symbol==='BTC-USDT'||symbol==='XBTUSD'))$('#marketSymbol').value='BTCUSDT';
 });
 form.addEventListener('submit',async event=>{
  event.preventDefault();
