@@ -3805,26 +3805,36 @@ def manager_chat_history(
 
 
 def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
-    """Extract an explicit Spot pair and intent from a CEO chat message."""
+    """Route explicit trading requests to market data, never to stale snapshot chat."""
     raw = str(message or "")
-    normalized = re.sub(r"\s+", " ", raw).strip().casefold()
-    intent = any(phrase in normalized for phrase in (
+    normalized = re.sub(r"\\s+", " ", raw).strip().casefold()
+    trade_intent = any(phrase in normalized for phrase in (
+        "entrada", "stop", "stop loss", "stop-loss", "stop gain", "stop-gain",
+        "stop gem", "alvo", "trade", "operar", "operação", "operacao",
+        "compra", "venda", "comprar", "vender", "oportunidade",
+    ))
+    scan_intent = any(phrase in normalized for phrase in (
         "procurar oportunidades", "buscar oportunidades", "varrer o mercado",
         "varrer mercado", "radar de oportunidades", "scan do mercado",
-        "analisar", "análise", "analise", "oportunidade", "preço atual",
-        "preco atual", "candles", "gráfico", "grafico",
+        "alguma oportunidade", "oportunidades no mercado",
     ))
-    if not intent:
+    analysis_intent = any(phrase in normalized for phrase in (
+        "analisar", "análise", "analise", "preço atual", "preco atual",
+        "candles", "gráfico", "grafico",
+    ))
+    is_futures = bool(re.search(r"\\b(?:future|futures|futuro|futuros)\\b", normalized))
+    if not (trade_intent or scan_intent or analysis_intent or is_futures):
         return None
+
     upper = raw.upper()
     pair = re.search(
-        r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
+        r"\\b([A-Z0-9]{2,12})\\s*[/\\-]\\s*(USDT|USDC|BRL|USD|BTC|ETH)\\b",
         upper,
     )
     if not pair:
-        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES"}
+        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
         for candidate in re.finditer(
-            r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            r"\\b([A-Z0-9]{2,12})\\s+(USDT|USDC|BRL|USD|BTC|ETH)\\b",
             upper,
         ):
             if candidate.group(1) not in stopwords:
@@ -3832,15 +3842,35 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
                 break
     if not pair:
         pair = re.search(
-            r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            r"\\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\\b",
             upper,
         )
     if not pair:
+        if scan_intent or trade_intent or is_futures:
+            return {
+                "market_type": "futures" if is_futures else "spot",
+                "needs_symbol": True,
+                "requested_symbol": None,
+                "interval": "1h",
+                "limit": 100,
+                "candidates": [],
+            }
         return None
+
     base, quote = pair.group(1), pair.group(2)
     compact_symbol = base + quote
-    interval_match = re.search(r"\b(15m|1h|4h|1d)\b", normalized)
+    interval_match = re.search(r"\\b(15m|1h|4h|1d)\\b", normalized)
     interval = interval_match.group(1) if interval_match else "1h"
+    if is_futures:
+        return {
+            "market_type": "futures",
+            "needs_symbol": False,
+            "requested_symbol": base + "/" + quote,
+            "futures_symbol": compact_symbol,
+            "interval": interval,
+            "limit": 100,
+            "candidates": [],
+        }
     source_hint = (
         "okx_spot" if "okx" in normalized
         else "kraken_spot" if "kraken" in normalized
@@ -3857,12 +3887,13 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         "binance_spot", "okx_spot", "kraken_spot"
     ]
     return {
+        "market_type": "spot",
+        "needs_symbol": False,
         "requested_symbol": base + "/" + quote,
         "interval": interval,
         "limit": 100,
         "candidates": [(source, symbols[source]) for source in sources],
     }
-
 
 def _format_manager_market_review(
     requested_symbol: str, snapshot: dict[str, Any], review: dict[str, Any]
@@ -3955,6 +3986,66 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
     previous = store.list_chat_messages(payload.conversation_id, limit=12)
     store.create_chat_message(payload.conversation_id, "user", payload.message)
     market_request = _parse_manager_market_request(payload.message)
+    if market_request and market_request.get("needs_symbol"):
+        if market_request.get("market_type") == "futures":
+            content = (
+                "Você pediu uma varredura de Binance USD-M Futures, mas não informou o contrato. "
+                "A varredura multiactivo de Futures ainda não está habilitada no chat. "
+                "Informe um contrato, por exemplo BTC/USDT, para consultar o contexto público de mark/index, "
+                "funding, open interest, livro e volume 24h. Esse contexto não substitui candles técnicos "
+                "nem gera entrada, stop ou alvo automaticamente."
+            )
+        else:
+            content = (
+                "Para identificar oportunidades com dados atuais, informe o par (por exemplo BTC/USDT) "
+                "e opcionalmente o timeframe. Sem ativo explícito, use o Radar para a varredura multiactivo. "
+                "Não vou inferir oportunidades a partir do snapshot antigo."
+            )
+        message = store.create_chat_message(
+            payload.conversation_id, "assistant", content,
+            "Central", "manager-market-analysis-router", "completed",
+        )
+        return {"status": "completed", "message": message, "provider": "Central",
+                "model": "manager-market-analysis-router", "route": "market_analysis_help"}
+
+    if market_request and market_request.get("market_type") == "futures":
+        symbol = market_request["futures_symbol"]
+        try:
+            context = fetch_futures_context(symbol)
+            book = context.get("order_book") or {}
+            ticker = context.get("ticker_24h") or {}
+            def _futures_fmt(value: Any, digits: int = 8) -> str:
+                try:
+                    return f"{float(value):,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+                except (TypeError, ValueError, OverflowError):
+                    return "indisponível"
+            content = "\\n".join([
+                f"CONTEXTO PÚBLICO — BINANCE USD-M FUTURES — {market_request['requested_symbol']}",
+                f"Status da coleta: {context.get('status', 'indisponível')} • observado em {context.get('observed_at', 'horário não informado')}.",
+                f"Mark price: {_futures_fmt(context.get('mark_price'))} {market_request['requested_symbol'].split('/')[-1]} • Index price: {_futures_fmt(context.get('index_price'))}.",
+                f"Basis mark/index: {_futures_fmt(context.get('mark_index_basis_pct'), 4)}% • Funding: {_futures_fmt(context.get('last_funding_rate_pct'), 6)}% • viés de funding: {context.get('funding_bias', 'indisponível')}.",
+                f"Open interest: {_futures_fmt(context.get('open_interest_contracts'), 4)} contratos • notional estimado: {_futures_fmt(context.get('open_interest_notional_usdt_estimate'), 2)} USDT.",
+                f"Livro: spread {_futures_fmt(book.get('spread_bps'), 2)} bps • profundidade bid/ask em 1%: {_futures_fmt(book.get('bid_depth_quote_1pct'), 2)} / {_futures_fmt(book.get('ask_depth_quote_1pct'), 2)} USDT • imbalance {_futures_fmt(book.get('depth_imbalance'), 4)}.",
+                f"Ticker 24h: variação {_futures_fmt(ticker.get('price_change_pct'), 2)}% • volume cotado {_futures_fmt(ticker.get('quote_volume_usdt'), 2)} USDT • negócios {_futures_fmt(ticker.get('trade_count'), 0)}.",
+                "",
+                "Limite desta consulta: contexto de derivativos, não análise técnica completa de candles Futures. Não há base aqui para indicar entrada, stop-loss ou alvo. Open interest e funding não determinam direção isoladamente.",
+                "Execução financeira real: DESABILITADA. Nenhuma ordem foi enviada.",
+                "Limitações: " + " ".join(str(item) for item in context.get("limitations", [])[:4]),
+            ])[:4000]
+        except (FuturesDataError, ValueError, TypeError) as exc:
+            content = (
+                f"Não foi possível obter o contexto público de Binance USD-M Futures para {symbol}: "
+                + str(exc)[:300]
+                + ". Nenhuma fonte Spot foi usada como substituta."
+            )
+        message = store.create_chat_message(
+            payload.conversation_id, "assistant", content,
+            "Central", "manager-futures-context-router", "completed",
+        )
+        return {"status": "completed", "message": message, "provider": "Central",
+                "model": "manager-futures-context-router", "route": "futures_context",
+                "market_data_source": "Binance USD-M Futures", "symbol": symbol}
+
     if market_request:
         failures: list[str] = []
         for source, market_symbol in market_request["candidates"]:
