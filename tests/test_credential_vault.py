@@ -1,4 +1,4 @@
-import base64, os, unittest
+import base64, os, secrets, unittest
 from unittest.mock import patch
 from central.server import CentralStore
 from central.credential_vault import (
