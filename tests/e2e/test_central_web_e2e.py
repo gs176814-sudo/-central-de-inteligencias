@@ -115,5 +115,20 @@ class CentralWebE2ETests(unittest.TestCase):
         self.page.screenshot(path=str(artifact_dir / "central-desktop.png"), full_page=True)
 
 
+    def test_kraken_spot_broker_card_is_visible_and_handles_missing_session(self):
+        self.page.locator('nav.nav button[data-page="brokers"]').click()
+        card = self.page.locator("#platform-kraken-spot")
+        self.assertTrue(card.is_visible())
+        self.assertEqual(self.page.locator("#krakenPair").input_value(), "XBTUSD")
+        self.assertTrue(self.page.locator("#loadKrakenContext").is_visible())
+        self.page.locator("#loadKrakenContext").click()
+        self.assertIn("Conecte a sessão", self.page.locator("#krakenContextResult").inner_text())
+        artifact_dir = ROOT / "artifacts"
+        artifact_dir.mkdir(exist_ok=True)
+        self.page.screenshot(path=str(artifact_dir / "kraken-spot-desktop.png"), full_page=True)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.screenshot(path=str(artifact_dir / "kraken-spot-mobile.png"), full_page=True)
+
+
 if __name__ == "__main__":
     unittest.main()
