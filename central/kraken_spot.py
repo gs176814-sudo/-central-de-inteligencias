@@ -150,6 +150,9 @@ def _parse_book(result: dict[str, Any], requested_pair: str) -> dict[str, Any]:
         "bid_depth_quote_1pct": bid_depth, "ask_depth_quote_1pct": ask_depth,
         "depth_imbalance": (bid_depth - ask_depth) / total if total > 0 else None,
         "levels_received": min(len(bids), len(asks)),
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "observed_at_source": "local_receipt_time",
+        "source": "Kraken Spot public order book",
     }
 
 
