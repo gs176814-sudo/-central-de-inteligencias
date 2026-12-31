@@ -763,7 +763,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "de prioridade média e só alteram a leitura com evento relevante e canal causal. Entregue cenários "
         "forte, moderado ou antecipado/em observação, com gatilho, entrada potencial, invalidação, alvos e risco. "
         "Use sem oportunidade somente quando não houver estrutura negociável ou risco-retorno razoável. "
-        "Inclua ativo, venue, timeframe, preço, timestamps, evidências e limitações. Compare todos os timeframes em multi_timeframe_context quando houver. Não invente probabilidades."
+        "Inclua ativo, venue, timeframe, preço, timestamps, evidências e limitações. Compare todos os timeframes em multi_timeframe_context e examine os recent_candles OHLC de cada período quando houver. Não invente probabilidades."
     )
 
     reviewer_task = (
@@ -818,7 +818,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
             "Você está analisando opções binárias (IQ Option/Quotex). Use abordagem distinta de Spot/Futures: "
             "price action e leitura de candles são soberanos. Priorize sequência de candles fechados, corpo e pavios, "
             "rejeição de níveis, consolidação/expansão, rompimento falso/verdadeiro, engolfo, pin bar, doji, "
-            "topos/fundos e contexto dos timeframes curtos. Avalie fluxo somente pelo que o feed realmente oferece; "
+            "topos/fundos e contexto dos timeframes curtos. Leia os recent_candles OHLC de cada período e compare corpos/pavios. Avalie fluxo somente pelo que o feed realmente oferece; "
             "volume de ticks não é volume negociado centralizado. Ignore notícias e macro como critérios de entrada "
             "ou veto; só registre evento extraordinário como risco de volatilidade se isso estiver explicitamente "
             "nos dados. Compare os timeframes recebidos e classifique oportunidade forte, moderada, neutra/em "
