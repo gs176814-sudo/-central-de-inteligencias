@@ -788,7 +788,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "entregue proposta hipotética/paper com direção, entrada, stop, alvo, risco-retorno, evidências, confiança "
         "qualitativa e invalidação. Proposta não executa nem abre posição; execução real permanece desabilitada. "
         "Só proponha plano paper com preço/candle atuais, stop coerente e RR >= 1.5. JSON válido sem markdown: "
-        "status (proposta|sem_entrada), opportunity_grade (forte|moderada|antecipada|nenhuma), "
+        "status (proposta|sem_entrada), opportunity_grade (forte|moderada|antecipada|neutra|nenhuma), "
         "direction (long|short|null), entry, stop_loss, take_profit, reason, invalidation, validation_status, "
         "reviewer_gate, synthesis_gate. Se não houver proposta, diferencie sem oportunidade de análise inconclusiva."
     )
