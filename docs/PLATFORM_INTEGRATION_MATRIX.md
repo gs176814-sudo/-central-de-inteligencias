@@ -323,3 +323,14 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - [ ] Render: confirmar Environment Group e projeto Neon associados à variável `CENTRAL_DATABASE_URL`, sem copiar o valor.
 - [ ] Validar escrita integrada Render→Neon em teste não destrutivo, com backup/registro e sem alterar dados de produção existentes.
 - [ ] Aceite visual no Android/PC e teste autenticado do relatório CEO.
+
+## Kraken Spot — adaptador read-only em revisão (PR #214)
+
+- Módulo isolado `central.kraken_spot` consulta endpoints públicos Ticker e Depth sem credenciais.
+- Normaliza último preço, bid/ask, spread, volume base móvel de 24h, VWAP, high/low, contagem de negócios, profundidade quote em 1% do mid e imbalance.
+- Preserva `venue=kraken`, `market=Kraken Spot`, fonte e horário; nunca agrega volume Kraken com Binance ou outros venues.
+- Rota autenticada CEO `GET /api/market/kraken?pair=XBTUSD` adicionada; retorna `execution=disabled`.
+- Testes automatizados cobrem dados válidos, falha parcial, indisponibilidade, par inválido, livro cruzado, resposta ambígua e autenticação da rota.
+- **Estado:** PR #214 aberta, ainda não integrada/publicada. Fixtures de teste não comprovam conectividade live. A integração não cobre OHLC/trades históricos nem conecta ainda o radar/interface.
+- **Próximos gates:** CI verde; revisão do contrato de dados e limites de rate; merge; deploy manual após revisão; validação live no Render se elegível; só então integrar o feed ao radar sem misturar venues.
+- Nenhuma chave privada, conta, saldo, ordem ou permissão de trading é utilizada.
