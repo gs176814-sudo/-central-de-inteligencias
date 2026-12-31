@@ -2188,7 +2188,7 @@ def binance_spot_connection_status(_: str = Depends(require_ceo)) -> dict[str, A
         **status_data,
         "encryption_ready": encryption_key_ready(),
         "execution_enabled": False,
-        "connection_method": "API Key + Secret (API oficial; sem OAuth de conta varejista)",
+        "connection_method": "API Key + Secret manual; Fast API OAuth depende de entidade verificada e aprovação KYB da Binance",
     }
 
 
