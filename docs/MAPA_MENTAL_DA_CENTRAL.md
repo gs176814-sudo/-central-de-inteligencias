@@ -1640,3 +1640,9 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 
 - **Hardening adicional:** commit `6ca29af21d9c55f7b89aa7b3259e0d5ae3001016` limita a fila a no máximo cinco comandos pendentes/claimed por dispositivo, com recusa explícita quando cheia. Commit `739d1490d7ead46d03ae333982fa5fceb253c5cd` adiciona teste do limite. Esse controle evita crescimento ilimitado da fila mesmo na fase de ping.
 - **CI para os commits de hardening:** novo HEAD `739d1490d7ead46d03ae333982fa5fceb253c5cd`; aguardando workflow correspondente. O run #917 (`52957711998`) está associado ao HEAD anterior `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd`; E2E passou, mas a suíte unitária ainda estava em andamento na última consulta. Não atribuir os resultados do #917 ao novo HEAD.
+
+
+### Atualização de CI — PR #212, run #917 e HEAD mais recente
+
+- Run #917 (`52957711998`) do HEAD anterior `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd` concluiu **success**: 569 testes unitários aprovados em 10,411s e job web-e2e aprovado com Chromium/screenshots. Corrige a observação anterior de que unit-tests ainda estava em andamento.
+- O HEAD atual `739d1490d7ead46d03ae333982fa5fceb253c5cd` inclui ainda o limite da fila e seu teste; workflow #919 (`52957876680`) está em execução. O resultado do #917 não cobre o teste novo de fila e não deve ser usado como aprovação do HEAD atual.
