@@ -35,7 +35,7 @@ def start_pairing(store: Any) -> dict[str, str]:
     expires = now + timedelta(minutes=5)
     store.initialize()
     with store.session() as db:
-        db.execute("DELETE FROM execution_bridge_pairings WHERE expires_at <= ?", (_iso(now),))
+        db.execute("DELETE FROM execution_bridge_pairings WHERE consumed_at IS NULL OR expires_at <= ?", (_iso(now),))
         db.execute(
             "INSERT INTO execution_bridge_pairings(code_hash, created_at, expires_at, consumed_at) VALUES (?, ?, ?, NULL)",
             (_digest(code), _iso(now), _iso(expires)),
