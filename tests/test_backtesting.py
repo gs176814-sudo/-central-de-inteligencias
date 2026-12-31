@@ -43,15 +43,15 @@ class BacktestTests(unittest.TestCase):
         self.assertGreater(result["folds_count"], 0)
         with self.assertRaises(ValueError):
             run_walk_forward_backtest(
-                make_candles([100.0 + index * 0.01 for index in range(1000)]),
+                make_candles([100.0 + index * 0.01 for index in range(3001)]),
                 train_window=200, test_window=100,
             )
 
-    def test_accepts_999_candles_and_rejects_1000(self):
+    def test_accepts_999_candles_and_rejects_above_3000(self):
         result = run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(999)]))
         self.assertEqual(result["candles"], 999)
         with self.assertRaises(ValueError):
-            run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(1000)]))
+            run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(3001)]))
 
     def test_final_liquidation_costs_are_included_in_drawdown_and_equity_curve(self):
         closes = [100 + i for i in range(100)]
