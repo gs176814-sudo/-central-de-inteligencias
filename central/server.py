@@ -3804,24 +3804,145 @@ def manager_chat_history(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
+    """Extract an explicit Spot pair and intent from a CEO chat message."""
+    raw = str(message or "")
+    normalized = re.sub(r"\s+", " ", raw).strip().casefold()
+    intent = any(phrase in normalized for phrase in (
+        "procurar oportunidades", "buscar oportunidades", "varrer o mercado",
+        "varrer mercado", "radar de oportunidades", "scan do mercado",
+        "analisar", "análise", "analise", "oportunidade", "preço atual",
+        "preco atual", "candles", "gráfico", "grafico",
+    ))
+    if not intent:
+        return None
+    upper = raw.upper()
+    pair = re.search(
+        r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
+        upper,
+    )
+    if not pair:
+        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES"}
+        for candidate in re.finditer(
+            r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            upper,
+        ):
+            if candidate.group(1) not in stopwords:
+                pair = candidate
+                break
+    if not pair:
+        pair = re.search(
+            r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            upper,
+        )
+    if not pair:
+        return None
+    base, quote = pair.group(1), pair.group(2)
+    compact_symbol = base + quote
+    interval_match = re.search(r"\b(15m|1h|4h|1d)\b", normalized)
+    interval = interval_match.group(1) if interval_match else "1h"
+    source_hint = (
+        "okx_spot" if "okx" in normalized
+        else "kraken_spot" if "kraken" in normalized
+        else "binance_spot" if "binance" in normalized
+        else "auto"
+    )
+    kraken_base = "XBT" if base == "BTC" else base
+    symbols = {
+        "binance_spot": compact_symbol,
+        "okx_spot": base + "-" + quote,
+        "kraken_spot": kraken_base + quote,
+    }
+    sources = [source_hint] if source_hint != "auto" else [
+        "binance_spot", "okx_spot", "kraken_spot"
+    ]
+    return {
+        "requested_symbol": base + "/" + quote,
+        "interval": interval,
+        "limit": 100,
+        "candidates": [(source, symbols[source]) for source in sources],
+    }
+
+
+def _format_manager_market_review(
+    requested_symbol: str, snapshot: dict[str, Any], review: dict[str, Any]
+) -> str:
+    """Format real candles, chart evidence and the seven-role review for chat."""
+    indicators = snapshot.get("indicators") if isinstance(snapshot.get("indicators"), dict) else {}
+    technical = snapshot.get("technical_evidence") if isinstance(snapshot.get("technical_evidence"), dict) else {}
+    volume = snapshot.get("volume_evidence") if isinstance(snapshot.get("volume_evidence"), dict) else {}
+    liquidity = snapshot.get("liquidity") if isinstance(snapshot.get("liquidity"), dict) else {}
+    levels = snapshot.get("levels") if isinstance(snapshot.get("levels"), dict) else {}
+    price_action = snapshot.get("price_action") if isinstance(snapshot.get("price_action"), dict) else {}
+    chart_candles = snapshot.get("chart_candles") if isinstance(snapshot.get("chart_candles"), list) else []
+
+    def fmt(value: Any, digits: int = 4) -> str:
+        try:
+            number = float(value)
+            return f"{number:,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+        except (TypeError, ValueError, OverflowError):
+            return "indisponível"
+
+    taker_buy = indicators.get("taker_buy_ratio_20")
+    taker_text = f"{fmt(taker_buy * 100, 2)}%" if isinstance(taker_buy, (int, float)) else "não fornecida pela fonte"
+    lines = [
+        f"ANÁLISE AUTOMÁTICA — {requested_symbol}",
+        f"Fonte efetivamente consultada: {snapshot.get('market_data_source') or snapshot.get('market') or 'não informada'}.",
+        f"Timeframe: {snapshot.get('interval', '—')} • amostra técnica: {technical.get('sample_size', len(chart_candles))} candles fechados • candles entregues para visualização: {len(chart_candles)}.",
+        f"Preço de referência: {fmt(snapshot.get('price'), 8)} • viés técnico descritivo: {snapshot.get('bias', 'indisponível')}.",
+        f"Técnica: SMA20 {fmt(indicators.get('sma20'), 8)} • SMA50 {fmt(indicators.get('sma50'), 8)} • RSI14 {fmt(indicators.get('rsi14'), 2)}.",
+        f"Gráfico/estrutura: pivôs {price_action.get('structure', 'indisponível')} • rompimento {price_action.get('breakout', 'não avaliado')} • último candle {price_action.get('last_candle_read', 'não avaliado')}.",
+        f"Faixa dos últimos 20 candles: suporte observado {fmt(levels.get('support_20'), 8)} • resistência observada {fmt(levels.get('resistance_20'), 8)}.",
+        f"Volume: último candle/média dos 20 anteriores {fmt(indicators.get('volume_vs_avg20'), 2)}x • qualidade {volume.get('status', 'indisponível')} • taker-buy {taker_text}.",
+        f"Liquidez: spread {fmt(liquidity.get('spread_bps'), 2)} bps • profundidade bid/ask em 1% {fmt(liquidity.get('bid_depth_quote_1pct'), 2)} / {fmt(liquidity.get('ask_depth_quote_1pct'), 2)}.",
+        f"Validação OHLC: {technical.get('ohlc_validation', 'não informada')} • ordem temporal: {technical.get('chronological_order', 'não informada')} • continuidade: {technical.get('continuity_status', 'não avaliada')}.",
+    ]
+    plan = review.get("trade_plan") if isinstance(review.get("trade_plan"), dict) else {}
+    manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
+    if not plan:
+        plan = manager.get("trade_plan") if isinstance(manager.get("trade_plan"), dict) else {}
+    if plan.get("status") == "proposta":
+        lines.append(
+            "Decisão analítica: PROPOSTA PENDENTE DE APROVAÇÃO — "
+            + str(plan.get("direction") or "direção não informada").upper()
+            + f" • entrada {fmt(plan.get('entry'), 8)} • stop {fmt(plan.get('stop_loss'), 8)}"
+            + f" • alvo {fmt(plan.get('take_profit'), 8)} • R:R {fmt(plan.get('risk_reward'), 2)}."
+        )
+    else:
+        lines.append("Decisão analítica: SEM ENTRADA — " + str(plan.get("reason") or "os critérios não sustentaram uma proposta."))
+    report = str(review.get("manager_report") or manager.get("finding") or "").strip()
+    if report:
+        lines.extend(["", "SÍNTESE DO GERENTE-GERAL", report[:1800]])
+    roles = review.get("roles") if isinstance(review.get("roles"), list) else []
+    if roles:
+        lines.extend(["", "REVISÃO DOS PAPÉIS ESPECIALIZADOS"])
+        for role in roles[:7]:
+            if isinstance(role, dict):
+                lines.append(
+                    f"- {role.get('agent', 'Agente')} ({role.get('status', 'sem estado')}): "
+                    + str(role.get("finding") or "sem conclusão")[:260]
+                )
+    limitations = snapshot.get("limitations") if isinstance(snapshot.get("limitations"), list) else []
+    if limitations:
+        lines.extend(["", "Limitações: " + " ".join(str(item) for item in limitations[:4])])
+    lines.extend([
+        "",
+        "A leitura combina estrutura de preço, candles fechados e, quando disponível, livro de ofertas da mesma fonte. "
+        "Volume ou agressão não fornecidos não são estimados. A análise é informativa; não é probabilidade calibrada.",
+        "Execução financeira real: DESABILITADA. Nenhuma ordem foi enviada.",
+    ])
+    return "\n".join(lines)[:4000]
+
+
 def _is_live_market_request(message: str) -> bool:
-    """Detect requests that require current market data and the guided review engine."""
-    text = str(message or "").casefold()
-    normalized = re.sub(r"\s+", " ", text).strip()
-    scan_intent = any(phrase in normalized for phrase in (
+    """Detect requests that require current market data and the analysis engine."""
+    if _parse_manager_market_request(message):
+        return True
+    normalized = re.sub(r"\s+", " ", str(message or "").casefold()).strip()
+    return any(phrase in normalized for phrase in (
         "procurar oportunidades", "buscar oportunidades", "varrer o mercado",
         "varrer mercado", "radar de oportunidades", "scan do mercado",
     ))
-    symbol = re.search(
-        r"\b[A-Z0-9]{2,12}\s*/?\s*(?:USDT|USDC|USD|BTC|ETH)\b",
-        str(message or "").upper(),
-    )
-    action = re.search(
-        r"\b(?:analis\w*|an[aá]lis\w*|oper\w*|entrad\w*|stop(?:\s*loss)?|"
-        r"alvo\w*|sinal\w*|oportunidad\w*|trade|compra|venda|pre[cç]o atual|agora|hoje)\b",
-        normalized,
-    )
-    return scan_intent or bool(symbol and action)
 
 
 @app.post("/api/chat")
@@ -3833,20 +3954,63 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
     role = "Gerente-Geral • Orquestrador"
     previous = store.list_chat_messages(payload.conversation_id, limit=12)
     store.create_chat_message(payload.conversation_id, "user", payload.message)
-    if _is_live_market_request(payload.message):
+    market_request = _parse_manager_market_request(payload.message)
+    if market_request:
+        failures: list[str] = []
+        for source, market_symbol in market_request["candidates"]:
+            try:
+                snapshot, review = _build_market_agent_review(
+                    market_symbol, market_request["interval"], market_request["limit"],
+                    source=source,
+                )
+                content = _format_manager_market_review(
+                    market_request["requested_symbol"], snapshot, review
+                )
+                message = store.create_chat_message(
+                    payload.conversation_id, "assistant", content,
+                    "Central", "manager-market-analysis-router", "completed",
+                )
+                return {
+                    "status": "completed", "message": message,
+                    "provider": "Central", "model": "manager-market-analysis-router",
+                    "route": "market_analysis", "market_data_source": snapshot.get("market_data_source"),
+                    "symbol": snapshot.get("symbol"), "interval": snapshot.get("interval"),
+                }
+            except HTTPException as exc:
+                if exc.status_code == 503:
+                    content = "A análise automática não foi executada: " + str(exc.detail)
+                    message = store.create_chat_message(
+                        payload.conversation_id, "assistant", content,
+                        "Central", "manager-market-analysis-router", "unavailable",
+                    )
+                    return {"status": "unavailable", "message": message,
+                            "route": "market_analysis", "attempted_source": source}
+                failures.append(f"{source} ({market_symbol}): {str(exc.detail)[:160]}")
         content = (
-            "Essa solicitação precisa de dados atuais e validação dos agentes. "
-            "O chat livre não consulta cotações em tempo real nem deve inventar entrada, stop, alvo ou probabilidades. "
-            "Use o Assistente de análise guiada nesta página: escolha Binance Spot, selecione o ativo ou execute o Radar, "
-            "defina o timeframe e inicie a revisão dos sete agentes. Se as condições não forem suficientes, a decisão será SEM ENTRADA. "
-            "Uma proposta válida ficará pendente da sua aprovação e será revalidada antes de entrar no painel de Operações. "
-            "Nenhuma ordem real será enviada."
+            f"Não encontrei uma fonte Spot pública utilizável para {market_request['requested_symbol']}. "
+            "Não vou substituir o ativo por outro par nem misturar dados de corretoras. "
+            + " | ".join(failures[:3])
+            + " | Confirme se o par está listado ou escolha manualmente Binance, OKX ou Kraken."
         )
         message = store.create_chat_message(
             payload.conversation_id, "assistant", content,
-            "Central", "guided-market-router", "completed",
+            "Central", "manager-market-analysis-router", "unavailable",
         )
-        return {"status": "completed", "message": message, "route": "guided_market_workflow"}
+        return {"status": "unavailable", "message": message, "route": "market_analysis",
+                "attempted_sources": [source for source, _ in market_request["candidates"]]}
+    if _is_live_market_request(payload.message):
+        content = (
+            "Para executar uma pesquisa automática no chat, informe o par no formato BASE/QUOTE "
+            "(por exemplo, BNB/BRL) e, se desejar, o timeframe (15m, 1h, 4h ou 1d). "
+            "Sem um ativo explícito, use o Radar para uma varredura multiactivo. "
+            "A análise automática consulta candles fechados e contexto de liquidez da mesma fonte, "
+            "coordena os sete papéis e não envia ordens."
+        )
+        message = store.create_chat_message(
+            payload.conversation_id, "assistant", content,
+            "Central", "manager-market-analysis-router", "completed",
+        )
+        return {"status": "completed", "message": message, "route": "market_analysis_help"}
     provider = resolve_provider(role)
     if provider is None:
         content = "O chat está autenticado, mas nenhum provedor de IA está configurado para o Gerente-Geral."
