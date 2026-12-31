@@ -524,25 +524,34 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(low_rr["status"], "sem_entrada")
         self.assertIn("1,5:1", low_rr["reason"])
 
-    @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
-    def test_manager_blocks_trade_plan_when_one_specialist_is_unavailable(self, mocked, _sleep):
+    def test_manager_blocks_trade_plan_when_reviewer_flags_material_issue(self, mocked):
+        reviewer_json = json.dumps({
+            "status": "review_required",
+            "issues": ["Volume e Liquidez sem evidência suficiente."],
+            "verified_facts": [],
+            "risk_notes": ["Não liberar proposta."],
+        })
         proposal = json.dumps({
             "status": "proposta", "direction": "long",
             "entry": 101, "stop_loss": 98, "take_profit": 107,
             "reason": "Teste", "invalidation": "Teste",
+            "validation_status": "passed", "reviewer_gate": "clear", "synthesis_gate": "clear",
         })
         def answer(role, task, context, prior=None):
-            if role == "Gerente-Geral • Orquestrador":
-                return {"agent": role, "status": "concluído", "model": "test", "finding": proposal}
-            if role == "Volume e Liquidez":
-                return {"agent": role, "status": "indisponível", "model": "test", "finding": "429"}
-            return {"agent": role, "status": "concluído", "model": "test", "finding": "Análise concluída."}
+            if role == "Analista de Mercado":
+                return {"agent": role, "status": "concluído", "model": "test", "finding": "Análise concluída."}
+            if role == "Revisor Cético e de Risco":
+                return {"agent": role, "status": "concluído", "model": "test", "finding": reviewer_json}
+            return {"agent": role, "status": "concluído", "model": "test", "finding": proposal}
         mocked.side_effect = answer
         with patch("central.agent_runtime.runtime_status", return_value={"configured": True, "model": "test"}):
-            result = generate_multi_agent_review(self._fresh_snapshot())
+            with patch("central.agent_runtime.validate_market_snapshot", return_value={"status": "passed", "checks": []}):
+                result = generate_multi_agent_review(self._fresh_snapshot())
+        self.assertEqual(mocked.call_count, 3)
         self.assertEqual(result["manager"]["trade_plan"]["status"], "sem_entrada")
-        self.assertIn("Volume e Liquidez", result["manager"]["trade_plan"]["reason"])
+        self.assertEqual(result["reviewer_gate"]["status"], "blocked")
+        self.assertIn("Volume e Liquidez", result["reviewer_gate"]["issues"][0])
 
 
 
