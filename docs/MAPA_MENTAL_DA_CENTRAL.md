@@ -1816,3 +1816,45 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 - [ ] Publicar backend no Render após autorização/revisão do CEO.
 - [ ] Validar ticker, livro e OHLC live pelo Render em região elegível.
 - [ ] Integrar Kraken ao backtest/walk-forward histórico e radar multiactivo (limite público OHLC: até 720 candles fechados por resposta; não equivale ao histórico de 3.000 candles da Binance).
+
+
+## Auditoria operacional — 31/12/2026, após deploy LIVE do backend
+
+### Render / publicação
+- Serviço `srv-dco4dr4ipgvc73e945r0` consultado novamente: ativo (`not_suspended`), plano Free, branch `main`, AutoDeploy desligado, health check configurado em `/health`.
+- Deploy atual: `dep-dcr4v7dckfvc73b9a87g`, status `live`, commit `7afd462069a544f0aa575903579855ed848bb178`, finalizado em `2026-12-31T12:51:14Z`. O commit é documental e sucede a main que já contém PRs #211 e #214–#216; o deploy anterior #210 foi desativado após o novo deploy.
+- Eventos Render confirmaram build succeeded e deploy succeeded. Logs após a publicação mostram `/health` HTTP 200 e respostas HTTP 200 em rotas da aplicação (`/api/browser/devices`, `/api/paper/trades`, `/api/snapshot`, `/api/market/proposals`, `/api/chat/history`, `/api/market/forecasts`). Isso comprova disponibilidade e resposta das rotas consultadas, não a validação funcional autenticada de cada fluxo.
+- Lista de variáveis diretas do serviço contém `CENTRAL_API_TOKEN` e `CENTRAL_DATABASE_URL`; não contém `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` nem `MT5_BRIDGE_TOKEN`. O conector Render não lista variáveis herdadas de Environment Groups; portanto, a ausência definitiva ainda depende de inspeção desses grupos. Valores secretos não foram lidos.
+- Não alterar ou gerar chave mestra sem plano de guarda/backup pelo CEO: perda da chave pode tornar credenciais cifradas irrecuperáveis. Não cadastrar API key Binance antes de confirmar a chave mestra.
+- AutoDeploy continua desligado; commits futuros não publicam automaticamente. O deploy atual contém as alterações até PR #216.
+
+### Kraken Spot — estado após deploy
+- PRs #214, #215 e #216 estão incorporadas na main e o backend que as contém está LIVE no Render.
+- O deploy e os health checks foram confirmados; ainda não foi possível comprovar uma chamada autenticada de análise Kraken no Render. A consulta de logs desde o deploy não encontrou chamadas a `/api/market/analysis` ou `/api/market/kraken`; logo, não marcar conectividade live funcional como concluída.
+- OHLC público Kraken continua limitado a até 720 candles fechados mais o candle atual retornado; backtest/walk-forward Kraken e inclusão no radar multiactivo continuam pendentes. Não inferir taker-buy volume ausente.
+- Não misturar dados, volume ou liquidez entre venues.
+
+### Neon / persistência
+- Projeto Neon `summer-feather-93843327`, nome `central-de-inteligencias.`, região `aws-sa-east-1`; branch production/default `br-falling-smoke-b6h6a632` está `ready`.
+- Schema contém as tabelas da aplicação: `runtime_state`, `market_forecasts`, `audit_log`, `trade_proposals`, `paper_trades`, `manual_market_snapshots`, entre outras.
+- Leitura e escrita temporária com rollback no Neon foram previamente comprovadas. A variável `CENTRAL_DATABASE_URL` existe no Render, mas seu valor não foi lido; não é possível provar que aponta para este projeto/branch. Falta validação integrada Render → Neon por fluxo não destrutivo e autorizado.
+
+### PR #212 — ponte local Binance
+- Último estado conhecido permanece Draft, não integrada; implementação atual aceita somente `ping`. Não consulta saldo/posições, não lê Binance e não envia ordens.
+- CI do HEAD registrado anteriormente: 569 testes unitários + web-e2e aprovados. Isso valida o código testado, não pareamento real.
+- Não promover/mesclar a PR enquanto o escopo de leitura Binance não estiver implementado e revisado. Nenhum pairing code ou token foi gerado.
+
+### Bloqueios que dependem do CEO / dispositivo
+1. Inspecionar Environment Groups do Render para confirmar se `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` está herdada; se não estiver, gerar e guardar a chave mestra com backup seguro fora do chat antes de cadastrar no Render.
+2. Confirmar no painel Render qual Environment Group e qual projeto/branch Neon correspondem a `CENTRAL_DATABASE_URL`; não copiar nem compartilhar a connection string.
+3. Testar relatório com sessão CEO autenticada; não compartilhar token/cookie no chat.
+4. Extensão Chrome: atualizar, parear e autorizar uma aba no Chrome real, se a frente permanecer no escopo vigente.
+5. MT5: validar ponte local no PC Windows; não compartilhar tokens.
+6. IQ Option e Quotex: fornecer CSVs reais exportados das contas, sem credenciais.
+7. Aceite visual final em Android/PC.
+
+### Próxima engenharia autônoma
+- Prosseguir com auditoria funcional do backend publicado e da análise Kraken sem credenciais; implementar backtest/radar Kraken apenas após revisar limites e proveniência.
+- Revisar a PR #212 e manter Draft até que a leitura local Binance esteja implementada e coberta por testes.
+- Continuar validação estatística das previsões com separação OOS, origem e custos; não confundir processamento agendado com performance preditiva.
+- Preservar execução financeira real desabilitada. Nenhuma ordem real foi enviada.
