@@ -570,7 +570,7 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     @patch("central.server.analyze_klines", return_value=market_snapshot())
-    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]] * 3000)
     def test_market_analysis_route_uses_public_candle_pipeline(self, fetch, analyze):
         response = self.client.get(
             "/api/market/analysis?symbol=BTCUSDT&interval=1h&limit=100",
@@ -682,8 +682,8 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["market"], "Binance Spot")
         self.assertEqual(response.json()["market_data_source"], "Binance Spot public klines")
         self.assertEqual(response.json()["requested_closed_candles"], 3000)
-        self.assertEqual(response.json()["received_closed_candles"], 1)
-        self.assertEqual(response.json()["historical_data_status"], "insufficient")
+        self.assertEqual(response.json()["received_closed_candles"], 3000)
+        self.assertEqual(response.json()["historical_data_status"], "complete")
         self.assertEqual(response.json()["historical_pagination"], "backward_endTime")
         self.assertEqual(response.json()["trades"], 0)
         fetch.assert_called_once_with("BTCUSDT", "1h", 3000)
@@ -714,6 +714,19 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(walk_forward.call_args.kwargs["train_window"], 200)
         self.assertEqual(walk_forward.call_args.kwargs["test_window"], 100)
         fetch.assert_called_once_with("BTCUSDT", "1h", 3000)
+
+    @patch("central.server.run_sma_backtest")
+    @patch("central.server.fetch_klines", return_value=[["incomplete"]])
+    def test_backtest_refuses_incomplete_history_before_calculation(self, fetch, backtest):
+        response = self.client.post(
+            "/api/market/backtest",
+            headers=self.headers,
+            json={"symbol": "BTCUSDT", "interval": "1h", "limit": 3000,
+                  "initial_capital": 1000, "fee_bps": 10, "slippage_bps": 5, "spread_bps": 20},
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("Histórico incompleto", response.json()["detail"])
+        backtest.assert_not_called()
 
     def test_backtest_routes_reject_more_than_3000_closed_candles(self):
         payload = {
