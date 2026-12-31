@@ -26,7 +26,18 @@ def select_test_files(
     for path in changed:
         name = Path(path).name
 
-        # Build/dependency/workflow changes can affect every module.
+        # The two maintained Central workflows have dedicated configuration tests.
+        if path in {
+            ".github/workflows/central-tests.yml",
+            ".github/workflows/forecast-evaluation.yml",
+        }:
+            required = {"test_ci_test_selection.py", "test_forecast_workflow.py"}
+            if not required.issubset(available):
+                return None
+            selected.update(required)
+            continue
+
+        # Unknown workflows and build/dependency changes can affect every module.
         if (
             path.startswith(".github/workflows/")
             or path.startswith("requirements")
