@@ -2046,3 +2046,9 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - Execução real permanece desabilitada; nenhuma ordem real foi enviada.
 - Contexto de Futures é derivativos público read-only; não substituir por Spot.
 - A busca multiativo de Futures e a análise técnica de candles Futures no chat continuam fora do escopo desta correção e devem permanecer explicitamente indisponíveis até implementação própria.
+
+
+### Correção de regressão identificada pela CI — 31/12/2026
+- [x] Primeira CI PR #227 run #992 / 53003776859 executou 630 testes e apontou uma regressão: perguntas educativas como “Explique o que é stop loss e como funciona” não podem ser encaminhadas ao fluxo de trading.
+- [x] Parser ajustado para distinguir perguntas educativas de comandos operacionais; mensagens educativas sem ativo permanecem no chat explicativo.
+- [ ] CI de confirmação PR #227 run #994 / 53004050088 está em andamento; aguardar resultado final.
