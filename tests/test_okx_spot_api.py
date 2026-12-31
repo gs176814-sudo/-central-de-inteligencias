@@ -1,4 +1,7 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -82,11 +85,19 @@ class OkxSpotAdapterTests(unittest.TestCase):
 
 class OkxSpotApiTests(unittest.TestCase):
     def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {
+            "CENTRAL_API_TOKEN": TOKEN,
+            "CENTRAL_DATABASE_PATH": str(Path(self.temp.name) / "okx-api.sqlite3"),
+        }, clear=True)
+        self.env.start()
         self.client = TestClient(app, base_url="https://example.test")
         self.headers = {"Authorization": "Bearer " + TOKEN}
 
     def tearDown(self):
         self.client.close()
+        self.env.stop()
+        self.temp.cleanup()
 
     @patch("central.server.fetch_okx_spot_context", return_value={
         "status": "available", "venue": "okx", "market": "OKX Spot",
