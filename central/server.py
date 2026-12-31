@@ -2104,6 +2104,10 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
     try:
         symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
         candles = fetch_klines(symbol, interval, limit)
+        if len(candles) != limit:
+            raise MarketDataError(
+                f"Histórico incompleto: {len(candles)} de {limit} candles fechados solicitados."
+            )
         result = run_sma_backtest(
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
@@ -2132,6 +2136,10 @@ def historical_walk_forward_backtest(
     try:
         symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
         candles = fetch_klines(symbol, interval, limit)
+        if len(candles) != limit:
+            raise MarketDataError(
+                f"Histórico incompleto: {len(candles)} de {limit} candles fechados solicitados."
+            )
         result = run_walk_forward_backtest(
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
