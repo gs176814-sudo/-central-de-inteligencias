@@ -300,3 +300,26 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - Continuar a implementação read-only da Kraken Spot (prioridade já aprovada), com testes direcionados, proveniência por venue, limites/backoff e sem chaves privadas. Não misturar volume entre corretoras.
 - Continuar auditoria do relatório CEO autenticado e avaliação estatística; manter avaliação somente leitura.
 - Preservar execução financeira real desabilitada. Nenhuma ordem real foi enviada.
+
+
+## Continuidade após abertura da PR #214 — 31/12/2026
+
+- Foi criada a PR #214: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/214 — adaptador Kraken Spot público somente leitura.
+- Branch: `feat/kraken-spot-readonly-adapter`; HEAD mais recente registrado: `035f53d679c5b1ba62b637f59de61b1999bc8831`.
+- Escopo: módulo `central/kraken_spot.py` para Ticker e Depth públicos; normalização de bid/ask, spread, volume móvel 24h, VWAP, high/low, negócios, profundidade 1% do mid e imbalance; proveniência Kraken; resposta parcial quando uma fonte falha; sem credenciais/endpoints privados/ordens.
+- Rota autenticada CEO adicionada em `GET /api/market/kraken?pair=XBTUSD`; execução explicitamente desabilitada.
+- Testes adicionados: `tests/test_kraken_spot.py` e `tests/test_kraken_spot_api.py`; fixtures simuladas cobrem sucesso, falha parcial, falha total, par inválido, livro cruzado, resposta ambígua e autenticação.
+- Documentação criada em `docs/KRAKEN_SPOT_READONLY.md`; matriz atualizada na branch da PR.
+- **Estado:** PR aberta, não integrada nem publicada. No momento da auditoria não havia status/run de CI visível para o HEAD; não marcar testes como aprovados. O conector ainda não foi ligado ao radar/interface e não tem validação de conectividade live no Render. Volume Kraken deve permanecer isolado de Binance e demais venues.
+- Próximos passos autônomos: aguardar/inspecionar CI; corrigir falhas; revisão técnica; depois integrar rota/feed no radar com seleção explícita de venue, sem fallback cruzado. Não fazer deploy até CI e revisão passarem.
+- Nenhuma ordem real enviada; execução financeira real continua desabilitada.
+
+### Checklist operacional CEO — atualizado
+- [ ] Render: conferir Environment Groups além das variáveis diretas para `CENTRAL_CREDENTIAL_ENCRYPTION_KEY`; se ausente, gerar localmente e cadastrar sem compartilhar o valor.
+- [ ] Autorizar deploy manual da PR #211 após chave mestra configurada e revisão do commit; depois testar apenas leitura privada Binance com chave read-only. Se HTTP 451, parar e consultar suporte oficial; sem bypass regional.
+- [ ] Atualizar extensão no Chrome real, parear PC e validar comando ping/histórico.
+- [ ] MT5: parear ponte local read-only no PC Windows e validar dados de mercado, sem conta/ordens.
+- [ ] IQ Option e Quotex: exportar CSV real de cada plataforma e validar importação.
+- [ ] Render: confirmar Environment Group e projeto Neon associados à variável `CENTRAL_DATABASE_URL`, sem copiar o valor.
+- [ ] Validar escrita integrada Render→Neon em teste não destrutivo, com backup/registro e sem alterar dados de produção existentes.
+- [ ] Aceite visual no Android/PC e teste autenticado do relatório CEO.
