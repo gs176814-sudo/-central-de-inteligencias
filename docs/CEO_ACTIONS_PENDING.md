@@ -6,7 +6,7 @@
 
 - PR #224 integrada: análise de mercado diretamente pelo chat do Gerente-Geral; parsing de pares BASE/QUOTE e símbolos compactos; seleção automática e explícita de fonte; candles, estrutura gráfica, volume, liquidez e revisão dos sete papéis apresentados no chat.
 - CI PR #224: run #984 `52980007576`, 624 testes unitários e E2E Chromium aprovados.
-- Render deploy `dep-dcr683mc6qcc738ka2jg` acionado para merge commit `9e5a9e80feba01f3973c43a372877838acc066f4`; status inicial build_in_progress, aguardando LIVE/health.
+- Render deploy `dep-dcr683mc6qcc738ka2jg` para merge commit `9e5a9e80feba01f3973c43a372877838acc066f4` concluído LIVE; logs confirmam startup complete, GET /health HTTP 200 e nenhum error/fatal na janela consultada.
 - O chat mantém o Radar e a análise guiada manuais; nenhuma ordem real é enviada nem execução financeira é ativada.
 - PRs #219, #221 e #222 permanecem integradas conforme histórico vigente abaixo.
 - `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` e `CENTRAL_DATABASE_URL` constam na lista de variáveis diretas do serviço Render; valores secretos não foram lidos. O conector não expõe os Environment Groups nem o destino da connection string.
