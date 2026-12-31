@@ -1,6 +1,6 @@
 # Arquitetura de segurança para execução futura
 
-**Estado atual: planejamento/documentação. Execução real permanece desabilitada.** Este documento não autoriza conexão de negociação, envio de ordens ou uso de capital real.
+**Estado atual: Fase 1 simulada implementada; execução financeira real permanece desabilitada.** O simulador/gateway e a máquina de estados operam sem conexão externa; o ledger durável é opcional e restrito ao modo simulado. Este documento não autoriza conexão de negociação, envio de ordens ou uso de capital real.
 
 ## 1. Princípios invioláveis
 
@@ -19,7 +19,7 @@
 - **Proposal service:** gera proposta descritiva e registra preço, origem, timestamps, plano e hash.
 - **CEO approval service:** registra decisão explícita e de uso único, com validade curta e trilha de auditoria.
 - **Pre-trade risk engine:** valida limites e filtros da corretora; não envia ordens.
-- **Execution gateway:** componente isolado, inexistente/desativado até aprovação formal do CEO e revisão de segurança.
+- **Execution gateway real:** inexistente/desativado até aprovação formal do CEO e revisão de segurança. Existe somente `SimulatedExecutionGateway`, local/dry-run, sem rede ou adaptador.
 - **Broker adapter:** implementação independente por corretora e mercado; começar somente com Binance Spot se e quando houver autorização.
 - **Reconciliation worker:** compara intenção, resposta da corretora e estado final; trata execução parcial e cancelamentos.
 - **Audit log:** eventos append-only, com hashes e referências cruzadas; sem segredos ou dados pessoais desnecessários.
