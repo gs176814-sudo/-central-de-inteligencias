@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from central.agent_validation import (
-    parse_reviewer_gate, parse_synthesis_gate, validate_market_snapshot,
+    analyze_price_action, parse_reviewer_gate, parse_synthesis_gate, validate_market_snapshot,
 )
 
 
@@ -40,6 +40,27 @@ def valid_snapshot(now=None):
 
 
 class AgentValidationTests(unittest.TestCase):
+    def test_price_action_detects_bullish_engulfing_and_trend(self):
+        candles = []
+        for index in range(18):
+            base = 100 + index * 0.2
+            candles.append({"open": base, "high": base + 0.4, "low": base - 0.2,
+                            "close": base + 0.2, "volume": 10})
+        candles.extend([
+            {"open": 104.0, "high": 104.2, "low": 102.8, "close": 103.0, "volume": 12},
+            {"open": 102.7, "high": 104.3, "low": 102.5, "close": 104.1, "volume": 15},
+        ])
+        result = analyze_price_action(candles)
+        self.assertEqual(result["status"], "computed")
+        self.assertIn("engolfo_de_alta", result["last_candle_patterns"])
+        self.assertIn(result["trend"], {"altista", "lateral", "baixista"})
+        self.assertGreater(result["resistance_zone"], result["support_zone"])
+
+    def test_price_action_reports_insufficient_ohlc_instead_of_inventing_patterns(self):
+        result = analyze_price_action([{"close": 100.0}, {"close": 101.0}])
+        self.assertEqual(result["status"], "insufficient_ohlc")
+        self.assertNotIn("last_candle_patterns", result)
+
     def test_valid_snapshot_passes_all_deterministic_checks(self):
         result = validate_market_snapshot(valid_snapshot())
         self.assertEqual(result["status"], "passed")
@@ -89,13 +110,14 @@ class AgentValidationTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("source_temporal_integrity", result["critical_failures"])
 
-    def test_missing_audit_or_order_book_is_inconclusive(self):
+    def test_missing_optional_audit_or_order_book_is_disclosed_but_not_automatic_block(self):
         snapshot = valid_snapshot()
         snapshot.pop("calculation_audit")
         snapshot.pop("liquidity")
         result = validate_market_snapshot(snapshot)
-        self.assertEqual(result["status"], "inconclusive")
-        self.assertFalse(result["can_propose"])
+        self.assertEqual(result["status"], "passed_with_gaps")
+        self.assertTrue(result["can_propose"])
+        self.assertGreater(result["checks_inconclusive"], 0)
 
     def test_reviewer_gate_requires_explicit_clear_json(self):
         clear = parse_reviewer_gate('{"status":"clear","issues":[],"verified_facts":["spread recalculado"]}')
