@@ -62,10 +62,12 @@ def complete_pairing(store: Any, pairing_code: Any, device_label: Any) -> dict[s
         ).fetchone()
         if not row or row["consumed_at"] is not None or row["expires_at"] <= _iso(now):
             raise ExecutionBridgeError("Código expirado, inválido ou já utilizado.")
-        db.execute(
+        consumed = db.execute(
             "UPDATE execution_bridge_pairings SET consumed_at = ? WHERE code_hash = ? AND consumed_at IS NULL",
             (_iso(now), code_hash),
         )
+        if consumed.rowcount != 1:
+            raise ExecutionBridgeError("Código de pareamento já utilizado.")
         db.execute(
             "INSERT INTO execution_bridge_devices(id, label, token_hash, status, created_at, last_seen_at, revoked_at) "
             "VALUES (?, ?, ?, 'active', ?, NULL, NULL)",
