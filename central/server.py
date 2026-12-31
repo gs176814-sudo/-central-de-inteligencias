@@ -3863,6 +3863,8 @@ def _format_manager_market_review(
     technical = snapshot.get("technical_evidence") if isinstance(snapshot.get("technical_evidence"), dict) else {}
     volume = snapshot.get("volume_evidence") if isinstance(snapshot.get("volume_evidence"), dict) else {}
     liquidity = snapshot.get("liquidity") if isinstance(snapshot.get("liquidity"), dict) else {}
+    levels = snapshot.get("levels") if isinstance(snapshot.get("levels"), dict) else {}
+    price_action = snapshot.get("price_action") if isinstance(snapshot.get("price_action"), dict) else {}
     chart_candles = snapshot.get("chart_candles") if isinstance(snapshot.get("chart_candles"), list) else []
 
     def fmt(value: Any, digits: int = 4) -> str:
@@ -3880,6 +3882,8 @@ def _format_manager_market_review(
         f"Timeframe: {snapshot.get('interval', '—')} • amostra técnica: {technical.get('sample_size', len(chart_candles))} candles fechados • candles entregues para visualização: {len(chart_candles)}.",
         f"Preço de referência: {fmt(snapshot.get('price'), 8)} • viés técnico descritivo: {snapshot.get('bias', 'indisponível')}.",
         f"Técnica: SMA20 {fmt(indicators.get('sma20'), 8)} • SMA50 {fmt(indicators.get('sma50'), 8)} • RSI14 {fmt(indicators.get('rsi14'), 2)}.",
+        f"Gráfico/estrutura: pivôs {price_action.get('structure', 'indisponível')} • rompimento {price_action.get('breakout', 'não avaliado')} • último candle {price_action.get('last_candle_read', 'não avaliado')}.",
+        f"Faixa dos últimos 20 candles: suporte observado {fmt(levels.get('support_20'), 8)} • resistência observada {fmt(levels.get('resistance_20'), 8)}.",
         f"Volume: último candle/média dos 20 anteriores {fmt(indicators.get('volume_vs_avg20'), 2)}x • qualidade {volume.get('status', 'indisponível')} • taker-buy {taker_text}.",
         f"Liquidez: spread {fmt(liquidity.get('spread_bps'), 2)} bps • profundidade bid/ask em 1% {fmt(liquidity.get('bid_depth_quote_1pct'), 2)} / {fmt(liquidity.get('ask_depth_quote_1pct'), 2)}.",
         f"Validação OHLC: {technical.get('ohlc_validation', 'não informada')} • ordem temporal: {technical.get('chronological_order', 'não informada')} • continuidade: {technical.get('continuity_status', 'não avaliada')}.",
