@@ -8,6 +8,10 @@ class ForecastWorkflowConfigurationTests(unittest.TestCase):
             Path(__file__).resolve().parents[1]
             / ".github" / "workflows" / "forecast-evaluation.yml"
         ).read_text(encoding="utf-8")
+        self.ci_workflow = (
+            Path(__file__).resolve().parents[1]
+            / ".github" / "workflows" / "central-tests.yml"
+        ).read_text(encoding="utf-8")
 
     def test_schedule_and_manual_dispatch_are_enabled(self):
         self.assertIn('cron: "*/15 * * * *"', self.workflow)
@@ -32,12 +36,12 @@ class ForecastWorkflowConfigurationTests(unittest.TestCase):
         self.assertIn("/api/market/forecasts/evaluate?limit=3", self.workflow)
 
     def test_chromium_e2e_only_runs_for_web_or_e2e_changes(self):
-        self.assertIn("Detect changes that affect the web interface", self.workflow)
-        self.assertIn("central/web/", self.workflow)
-        self.assertIn("tests/e2e/", self.workflow)
-        self.assertIn("tests/test_.*web.*\\.py", self.workflow)
-        self.assertIn("Skipping Chromium E2E", self.workflow)
-        self.assertIn("steps.web-changes.outputs.web == 'true'", self.workflow)
+        self.assertIn("Detect changes that affect the web interface", self.ci_workflow)
+        self.assertIn("central/web/", self.ci_workflow)
+        self.assertIn("tests/e2e/", self.ci_workflow)
+        self.assertIn("tests/test_.*web.*\\.py", self.ci_workflow)
+        self.assertIn("Skipping Chromium E2E", self.ci_workflow)
+        self.assertIn("steps.web-changes.outputs.web == 'true'", self.ci_workflow)
 
     def test_zero_checked_is_reported_as_no_matured_not_completed(self):
         self.assertIn('processing_status = "no_matured_forecasts" if not errors else "blocked_or_partial"', self.workflow)
