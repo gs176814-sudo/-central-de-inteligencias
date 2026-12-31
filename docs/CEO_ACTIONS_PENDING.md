@@ -427,13 +427,16 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 Limites: polling a cada 60 segundos, não feed tick-a-tick; PnL aberto usa último candle fechado e custos estimados, não fill; saldo real de corretora e posições privadas não estão conectados ao dashboard. Execução real segue desabilitada.
 
 
-## Nova pendência identificada no teste do CEO — PR #227
 
-- O teste do chat revelou resposta de provedor sem texto final, fallback para snapshot persistido antigo e roteamento insuficiente para “entrada”, “stop”, “alvo” e “alguma oportunidade?”.
-- PR #227 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/227 — corrigir intents de trading, impedir resposta de oportunidade baseada em snapshot antigo, separar contexto Binance USD-M Futures do Spot e permitir fallback gratuito para saída malformada.
-- CI PR #227 run #992 / 53003776859 está em andamento; não integrar nem publicar até conclusão verde.
-- Depois da integração/publicação, CEO deve repetir no chat: BTC/USDT. Faça uma entrada no modo simulado com stop loss e stop gain. E Procure oportunidades no mercado Futures da Binance (sem ativo, deve pedir o contrato; com contrato, deve exibir somente contexto Futures e suas limitações).
-- Não declarar entrada simulada aberta sem confirmação do estado no painel Operações. Não enviar ordens reais.
+## Correção do chat do Gerente-Geral — integrada e publicada (31/12/2026)
 
-- CI inicial #992 / 53003776859: 629 testes passaram e 1 teste falhou por roteamento indevido de pergunta educativa sobre stop loss; correção aplicada no parser.
-- CI de confirmação #994 / 53004050088 está em andamento; não integrar nem publicar até resultado verde.
+- [x] PR #227 integrada: merge commit `ad6c8ab8693db1260c00499946015e05d40f98a4`.
+- [x] Corrigidos roteamento de entrada/stop/alvo/oportunidades, uso indevido de snapshot antigo, separação Binance USD-M Futures/Spot e fallback para saída vazia/malformada.
+- [x] CI de regressão equivalente: run #996 / 53004249131, 630 testes unitários aprovados; E2E skipped por não haver alteração web.
+- [x] Render deploy manual `dep-dcr8kc0n74is739919jg`, commit `ad6c8ab8693db1260c00499946015e05d40f98a4`, LIVE.
+- [x] PRs duplicadas #228 e #229 encerradas sem merge.
+- [ ] CEO: repetir teste autenticado do Gerente-Geral com BTC/USDT, entrada simulada, stop-loss e stop gain.
+- [ ] CEO: testar busca Futures sem contrato e depois com BTC/USDT, confirmando que dados Spot não são usados como substitutos.
+- [ ] CEO: confirmar no painel Operações o estado da simulação; nenhuma posição deve ser considerada aberta sem confirmação.
+
+Limite: consulta Futures nesta correção apresenta contexto público de derivativos (mark/index, funding, open interest, livro e ticker 24h); não implementa varredura multiactivo ou análise técnica completa de candles Futures. Execução financeira real permanece desabilitada.
