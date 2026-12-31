@@ -1600,3 +1600,17 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 - [x] IQ Option/Quotex: CSV manual implementado/testado com fixtures; falta arquivo real de cada plataforma.
 - [ ] CEO: validar painéis Binance com sessão autenticada no Render; configurar token MT5 e parear; importar CSV real IQ Option e Quotex.
 - Segurança: nenhuma ordem real enviada; execução financeira real desabilitada.
+
+
+---
+
+## Continuidade técnica — PR #212, ponte local pareada (31/12/2026)
+
+- PR #212: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/212 — branch `feat/local-binance-execution-bridge`, HEAD revisado `9dc7dd4a5f76bb684f92bf3798d83d9e89087673`. Aberta como draft; não integrada nem publicada no Render.
+- Implementa pareamento one-time (código de 5 minutos, somente hash persistido), token aleatório de dispositivo (somente SHA-256 persistido, exibido uma vez), rotas CEO-only para gerar/listar/revogar, rotas device-only para polling/resultado, fila persistente com TTL/claim, auditoria sem segredos, cliente local Windows Python stdlib e painel em Minhas Corretoras.
+- O agente só aceita o comando `ping`: não há Binance no agente, leitura de saldo, credenciais, posições, ordens ou execução. Execução live permanece desabilitada.
+- CI run `52957105995`: **567 testes unitários aprovados** em 18,243s; job web-e2e aprovado com Chromium e evidência desktop/mobile. Artefato `central-web-visual-checks`, ID `18325644075`. Não repetir sem alteração/falha nova.
+- Revisão técnica registrada no PR (review ID `6573648847`): antes de ampliar autoridade, exigir HTTPS para hosts não-loopback em `CENTRAL_URL`; rejeitar finalização após `expires_at`; verificar dispositivo ativo dentro da transação de polling/finalização para efeito imediato de revogação. Requisitos antes de credenciais/comandos financeiros.
+- Avisos sem falha: actions com Node.js 20 e módulo `punycode` deprecados.
+- Pendências operacionais: PR draft não integrada; Render AutoDeploy desligado; ponte local não instalada/pareada no PC. Nenhum código ou token foi gerado/compartilhado.
+- Próxima etapa: corrigir hardening e cobrir com testes; depois protocolo read-only de saúde local e integração Binance separada, sem ordens. Gateway financeiro exige máquina de estados, limites independentes da IA, idempotência, timeout, partial fill, cancelamento, reconciliação e kill switch.
