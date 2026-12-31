@@ -301,3 +301,18 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [ ] Publicar backend no Render após autorização/revisão do CEO.
 - [ ] Validar ticker, livro e OHLC live pelo Render em região elegível.
 - [ ] Integrar Kraken ao backtest/walk-forward histórico e radar multiactivo (limite público OHLC: até 720 candles fechados por resposta; não equivale ao histórico de 3.000 candles da Binance).
+
+
+## Atualização operacional — 31/12/2026 após deploy LIVE
+
+- [x] Backend Render publicado no deploy `dep-dcr4v7dckfvc73b9a87g`, commit `7afd462069a544f0aa575903579855ed848bb178`, status LIVE.
+- [x] Build e deploy concluídos com sucesso; `/health` HTTP 200 e rotas da aplicação consultadas com HTTP 200.
+- [x] PRs #211 e #214–#216 estão no código publicado.
+- [ ] Kraken: chamada autenticada de análise no Render ainda não comprovada; logs pós-deploy não mostram chamada às rotas Kraken.
+- [ ] Render → Neon: `CENTRAL_DATABASE_URL` existe, mas o projeto/branch de destino ainda não foi confirmado.
+- [ ] Render Environment Groups: verificar se `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` e `MT5_BRIDGE_TOKEN` são herdadas; não aparecem na lista de variáveis diretas.
+- [ ] Binance privado: chave mestra ainda não confirmada; não cadastrar credenciais até confirmar e guardar backup da chave.
+- [ ] PR #212 permanece Draft e ping-only; não mesclar antes de implementar leitura Binance e validar.
+- [ ] Ações com dispositivo/CEO: sessão autenticada para relatório, Chrome real/pareamento se mantido no escopo, ponte MT5 local e CSVs reais IQ Option/Quotex.
+- [ ] Kraken backtest/radar e validação estatística OOS permanecem pendentes.
+- Segurança: execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
