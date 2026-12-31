@@ -674,6 +674,12 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
         data = json.loads(raw[start:end + 1])
         status = data.get("status")
         if status == "sem_entrada":
+            if independent_validation is not None and independent_validation.get("status") not in {"passed", "passed_with_gaps"}:
+                return {**empty, "reason": "Classificação bloqueada: validação independente não liberou os dados."}
+            if reviewer_gate is not None and reviewer_gate.get("status") != "clear":
+                return {**empty, "reason": "Classificação bloqueada: Revisor Cético identificou questão material."}
+            if synthesis_gate is not None and synthesis_gate.get("status") != "clear":
+                return {**empty, "reason": "Classificação bloqueada: gate da síntese não foi liberado."}
             grade = data.get("opportunity_grade")
             if grade not in {"forte", "moderada", "antecipada", "neutra", "nenhuma"}:
                 grade = "nenhuma"
