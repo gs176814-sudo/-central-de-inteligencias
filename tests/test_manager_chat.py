@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from central.server import app, configured_store
+from central.server import app, configured_store, _parse_manager_market_request
 
 
 TOKEN = "test-token-that-is-long-enough-123456"
@@ -83,6 +83,99 @@ class ManagerChatApiTests(unittest.TestCase):
             [event["event"] for event in audit],
             ["created", "manager_chat_message_created", "manager_chat_message_created"],
         )
+
+    def test_manager_market_request_parses_base_quote_and_timeframe(self):
+        parsed = _parse_manager_market_request(
+            "BNB BRL, procure oportunidades no gráfico e nos candles em 4h"
+        )
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["requested_symbol"], "BNB/BRL")
+        self.assertEqual(parsed["interval"], "4h")
+        self.assertEqual(
+            parsed["candidates"],
+            [
+                ("binance_spot", "BNBBRL"),
+                ("okx_spot", "BNB-BRL"),
+                ("kraken_spot", "BNBBRL"),
+            ],
+        )
+
+    def test_manager_chat_runs_market_engine_without_manual_guided_steps(self):
+        snapshot = {
+            "symbol": "BNBBRL", "market": "Binance Spot",
+            "market_data_source": "Binance Spot", "interval": "1h",
+            "price": 600.0, "bias": "altista",
+            "indicators": {
+                "sma20": 598.0, "sma50": 590.0, "rsi14": 57.0,
+                "volume_vs_avg20": 1.4, "taker_buy_ratio_20": 0.53,
+            },
+            "technical_evidence": {
+                "status": "validated", "sample_size": 100,
+                "ohlc_validation": "passed", "chronological_order": "strictly_increasing",
+                "continuity_status": "continuous",
+            },
+            "volume_evidence": {"status": "available"},
+            "liquidity": {
+                "spread_bps": 4.2, "bid_depth_quote_1pct": 120000,
+                "ask_depth_quote_1pct": 110000,
+            },
+            "chart_candles": [{"time": index} for index in range(80)],
+            "limitations": ["Amostra sintética usada somente neste teste."],
+        }
+        review = {
+            "manager_report": "A estrutura é positiva, mas aguarde confirmação.",
+            "trade_plan": {"status": "sem_entrada", "reason": "Confirmação insuficiente."},
+            "roles": [{"agent": f"Especialista {i}", "status": "concluído", "finding": "Revisão concluída."}
+                      for i in range(1, 8)],
+        }
+        with patch("central.server._build_market_agent_review", return_value=(snapshot, review)) as run:
+            response = self.client.post(
+                "/api/chat",
+                json={
+                    "conversation_id": self.conversation_id,
+                    "message": "BNB/BRL, procure oportunidades no gráfico e nos candles",
+                },
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["route"], "market_analysis")
+        self.assertEqual(data["market_data_source"], "Binance Spot")
+        self.assertEqual(run.call_args.args, ("BNBBRL", "1h", 100))
+        self.assertEqual(run.call_args.kwargs["source"], "binance_spot")
+        self.assertIn("candles disponibilizados para visualização: 80", data["message"]["content"])
+        self.assertIn("REVISÃO DOS PAPÉIS ESPECIALIZADOS", data["message"]["content"])
+        self.assertIn("SEM ENTRADA", data["message"]["content"])
+        self.assertNotIn("Use o Assistente de análise guiada", data["message"]["content"])
+
+    def test_manager_market_chat_tries_other_venue_without_mixing_sources(self):
+        from fastapi import HTTPException
+
+        snapshot = {
+            "symbol": "BNB-BRL", "market_data_source": "OKX Spot", "interval": "1h",
+            "price": 600.0, "bias": "neutro", "indicators": {},
+            "technical_evidence": {"sample_size": 100, "ohlc_validation": "passed"},
+            "volume_evidence": {"status": "available"}, "liquidity": {},
+            "chart_candles": [], "limitations": [],
+        }
+        review = {"manager_report": "Sem vantagem clara.", "trade_plan": {"status": "sem_entrada"}}
+        with patch(
+            "central.server._build_market_agent_review",
+            side_effect=[HTTPException(status_code=502, detail="Par não disponível na Binance."),
+                         (snapshot, review)],
+        ) as run:
+            response = self.client.post(
+                "/api/chat",
+                json={"conversation_id": self.conversation_id,
+                      "message": "BNB BRL procure oportunidades"},
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["market_data_source"], "OKX Spot")
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args[0], "BNBBRL")
+        self.assertEqual(run.call_args_list[1].args[0], "BNB-BRL")
+        self.assertEqual(run.call_args_list[1].kwargs["source"], "okx_spot")
 
     def test_chat_history_is_isolated_by_conversation(self):
         store = configured_store()
