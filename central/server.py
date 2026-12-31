@@ -42,6 +42,7 @@ from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient, _snapshot_freshness_reason
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
+from central.credential_vault import (CredentialVaultError, encryption_key_ready, save_binance_credentials, load_binance_credentials, get_binance_credential_status, record_binance_test, delete_binance_credentials)
 from central.economic_calendar import CalendarDataError, fetch_economic_calendar
 from central.browser_control import build_router as build_browser_router
 
@@ -2182,7 +2183,47 @@ def historical_walk_forward_backtest(
 
 @app.get("/api/exchange/binance/spot/status")
 def binance_spot_connection_status(_: str = Depends(require_ceo)) -> dict[str, Any]:
-    return account_connection_status()
+    status_data = get_binance_credential_status(configured_store())
+    return {
+        **status_data,
+        "encryption_ready": encryption_key_ready(),
+        "execution_enabled": False,
+        "connection_method": "API Key + Secret (API oficial; sem OAuth de conta varejista)",
+    }
+
+
+@app.post("/api/exchange/binance/spot/credentials")
+def save_binance_spot_credentials(payload: dict[str, Any], _: str = Depends(require_ceo)) -> dict[str, Any]:
+    if not encryption_key_ready():
+        raise HTTPException(status_code=503, detail="Cofre bloqueado: configure CENTRAL_CREDENTIAL_ENCRYPTION_KEY no Render antes de inserir credenciais.")
+    try:
+        return save_binance_credentials(configured_store(), payload.get("api_key"), payload.get("api_secret"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except CredentialVaultError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.delete("/api/exchange/binance/spot/credentials")
+def remove_binance_spot_credentials(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return delete_binance_credentials(configured_store())
+
+
+@app.post("/api/exchange/binance/spot/test")
+def test_binance_spot_connection(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        api_key, api_secret = load_binance_credentials(configured_store())
+        result = fetch_spot_account(api_key=api_key, api_secret=api_secret)
+        record_binance_test(configured_store(), True, "Leitura privada da conta concluída.")
+        return result
+    except CredentialVaultError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BinanceAccountUnavailable as exc:
+        try:
+            record_binance_test(configured_store(), False, str(exc))
+        except CredentialVaultError:
+            pass
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/connectors/status")
@@ -2352,9 +2393,18 @@ def connector_status(
 @app.get("/api/exchange/binance/spot/account")
 def binance_spot_readonly_account(_: str = Depends(require_ceo)) -> dict[str, Any]:
     try:
-        return fetch_spot_account()
-    except BinanceAccountUnavailable as exc:
+        api_key, api_secret = load_binance_credentials(configured_store())
+        result = fetch_spot_account(api_key=api_key, api_secret=api_secret)
+        record_binance_test(configured_store(), True, "Leitura privada da conta concluída.")
+        return result
+    except CredentialVaultError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BinanceAccountUnavailable as exc:
+        try:
+            record_binance_test(configured_store(), False, str(exc))
+        except CredentialVaultError:
+            pass
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/agents/ai-status")
