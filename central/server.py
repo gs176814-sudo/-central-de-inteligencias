@@ -3897,14 +3897,6 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         else None
     )
     binary_mode = bool(binary_venue or "opções binárias" in normalized or "opcoes binarias" in normalized)
-    if binary_mode and not binary_venue:
-        return {
-            "market_type": "forex", "platform_mode": "binary_options",
-            "needs_symbol": True, "needs_platform": True, "requested_symbol": None,
-            "interval": None, "scan_intervals": ["1m", "5m", "15m", "30m"],
-            "limit": 100, "candidates": [],
-        }
-
     pair = re.search(
         r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
         upper,
@@ -3933,7 +3925,8 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         if scan_intent or trade_intent or is_futures:
             return {
                 "market_type": "futures" if is_futures else "spot",
-                "needs_symbol": True, "requested_symbol": None,
+                "needs_symbol": True, "needs_platform": bool(binary_mode and not binary_venue),
+                "requested_symbol": None,
                 "interval": "1h", "limit": 100, "candidates": [],
             }
         return None
@@ -3942,7 +3935,16 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     compact_symbol = base + quote
     interval_match = re.search(r"\b(1m|5m|15m|30m|1h|4h|1d)\b", normalized)
     interval = interval_match.group(1) if interval_match else None
-    is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and base != quote
+    is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "CAD", "CHF", "JPY"} and base != quote
+    if is_fx and binary_mode and not binary_venue:
+        return {
+            "market_type": "forex", "platform_mode": "binary_options",
+            "needs_symbol": False, "needs_platform": True,
+            "requested_symbol": base + "/" + quote, "symbol": compact_symbol,
+            "interval": interval or "5m",
+            "scan_intervals": [interval] if interval else ["1m", "5m", "15m", "30m"],
+            "limit": 100, "candidates": [],
+        }
     if is_futures:
         return {
             "market_type": "futures", "needs_symbol": False,
