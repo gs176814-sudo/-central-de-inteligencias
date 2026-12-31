@@ -40,8 +40,8 @@ def validate_request(symbol: str, interval: str, limit: int) -> tuple[str, str, 
         raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
     if interval not in SUPPORTED_INTERVALS:
         raise ValueError("Intervalo não suportado.")
-    if not 60 <= limit <= 999:
-        raise ValueError("A quantidade de candles deve ficar entre 60 e 999.")
+    if not 60 <= limit <= 3000:
+        raise ValueError("A quantidade de candles deve ficar entre 60 e 3000.")
     return symbol, interval, limit
 
 
@@ -176,13 +176,13 @@ def evaluate_radar_data_gates(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[list]:
-    symbol, interval, limit = validate_request(symbol, interval, limit)
-    # Request one extra row so removing the still-forming candle does not
-    # reduce the requested number of completed candles.
-    url = BINANCE_KLINES_URL + "?" + urlencode({
-        "symbol": symbol, "interval": interval, "limit": limit + 1,
-    })
+def _fetch_klines_page(
+    symbol: str, interval: str, limit: int, end_time: int | None = None,
+) -> list[list]:
+    params = {"symbol": symbol, "interval": interval, "limit": limit}
+    if end_time is not None:
+        params["endTime"] = end_time
+    url = BINANCE_KLINES_URL + "?" + urlencode(params)
     request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
     try:
         with urlopen(request, timeout=8) as response:
@@ -197,13 +197,61 @@ def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[li
         ) from exc
     if not isinstance(payload, list):
         raise MarketDataError("A fonte retornou candles em formato inválido.")
+    return payload
+
+
+def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> list[list]:
+    """Fetch closed Spot candles; paginate backward only when more than 999 are requested."""
+    symbol, interval, limit = validate_request(symbol, interval, limit)
     now_ms = int(time.time() * 1000)
-    try:
-        completed = [row for row in payload if int(row[6]) < now_ms]
-    except (IndexError, TypeError, ValueError) as exc:
-        raise MarketDataError("A fonte retornou candles com horário de fechamento inválido.") from exc
+
+    if limit <= 999:
+        # Request one extra row so removing the still-forming candle does not
+        # reduce the requested number of completed candles.
+        payload = _fetch_klines_page(symbol, interval, limit + 1)
+        try:
+            completed = [row for row in payload if int(row[6]) < now_ms]
+        except (IndexError, TypeError, ValueError) as exc:
+            raise MarketDataError("A fonte retornou candles com horário de fechamento inválido.") from exc
+        if len(completed) < limit:
+            raise MarketDataError("A fonte retornou candles fechados insuficientes para a análise.")
+        return completed[-limit:]
+
+    # Binance caps each klines response at 1,000 rows. Walk backward using
+    # endTime; de-duplicate by open time and apply one consistent close-time cut.
+    collected: dict[int, list] = {}
+    end_time: int | None = None
+    previous_oldest: int | None = None
+    while len(collected) < limit:
+        remaining = limit - len(collected)
+        page_limit = min(1000, remaining + 1)
+        payload = _fetch_klines_page(symbol, interval, page_limit, end_time)
+        if not payload:
+            break
+        try:
+            oldest_open_time = int(payload[0][0])
+            for row in payload:
+                if not isinstance(row, list) or len(row) < 7:
+                    raise ValueError("Candle incompleto.")
+                open_time = int(row[0])
+                close_time = int(row[6])
+                if close_time < now_ms:
+                    collected[open_time] = row
+        except (IndexError, TypeError, ValueError, OverflowError) as exc:
+            raise MarketDataError("A fonte retornou candles com timestamps inválidos.") from exc
+
+        if previous_oldest is not None and oldest_open_time >= previous_oldest:
+            raise MarketDataError("Paginação histórica sem avanço cronológico; dados duplicados ou inconsistentes.")
+        previous_oldest = oldest_open_time
+        if len(payload) < page_limit:
+            break
+        end_time = oldest_open_time - 1
+
+    completed = [collected[key] for key in sorted(collected)]
     if len(completed) < limit:
-        raise MarketDataError("A fonte retornou candles fechados insuficientes para a análise.")
+        raise MarketDataError(
+            f"A fonte retornou apenas {len(completed)} candles fechados; {limit} foram solicitados."
+        )
     return completed[-limit:]
 
 
