@@ -765,7 +765,26 @@ function render(data){
   const gateHtml=gate.status?'<div class="notice"><strong>'+esc(gateLabel)+'</strong>'+(gate.reasons&&gate.reasons.length?'<ul>'+gate.reasons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</div>':'';
   $('#marketResult').innerHTML=`<div class="market-head"><div><h3>${esc(data.symbol)} <span class="tag">${esc(data.market)} • ${esc(data.interval)}</span></h3><p class="muted small">Fonte: ${esc(data.source)} • Observado em ${esc(new Date(data.observed_at).toLocaleString('pt-BR'))} • Último candle fechado: ${esc(data.last_candle_close_time||'indisponível')} • Frescor: ${esc(data.freshness_status||'não informado')}</p></div><span class="tag ${data.bias==='altista'?'green':data.bias==='baixista'?'red':'yellow'}">Viés ${esc(data.bias)}</span></div><div class="market-grid"><div class="market-value"><span>Último preço</span><strong>${fmt(data.price,8)}</strong></div><div class="market-value"><span>RSI 14</span><strong>${fmt(i.rsi14)}</strong></div><div class="market-value"><span>SMA 20</span><strong>${fmt(i.sma20,8)}</strong></div><div class="market-value"><span>SMA 50</span><strong>${fmt(i.sma50,8)}</strong></div><div class="market-value"><span>Volume / média anterior 20</span><strong>${i.volume_vs_avg20==null?'—':fmt(i.volume_vs_avg20)+'x'}</strong></div><div class="market-value"><span>Volume do candle</span><strong>${fmt(data.volume,8)}</strong></div></div><div class="market-levels"><div><span>Resistência observada (20)</span><strong>${fmt(l.resistance_20,8)}</strong></div><div><span>Suporte observado (20)</span><strong>${fmt(l.support_20,8)}</strong></div></div><h4>Gráfico de candles • leitura visual</h4>${candleChart(data.chart_candles)}<h4>Estrutura de preço (OHLCV)</h4><div class="market-levels"><div><span>Estrutura</span><strong>${esc(pa.structure||"indisponível")}</strong></div><div><span>Rompimento no fechamento</span><strong>${esc(pa.breakout||"indisponível")}</strong></div><div><span>Leitura do candle</span><strong>${esc(pa.last_candle_read||"indisponível")}</strong></div><div><span>Volatilidade</span><strong>${esc(pa.volatility_state||"indisponível")}</strong></div></div><p class="market-rationale">${esc(pa.structure_reason||"Estrutura não calculada.")}</p><p class="small muted">${esc(pa.classification_warning||"")}</p>${volumeHtml}${liquidityHtml}${technicalHtml}${gateHtml}<p class="market-rationale">${esc(data.rationale)}</p><h4>Limitações desta leitura</h4><ul>${(data.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`;
  }
-catch(err){$('#marketResult').innerHTML='<div class="notice">'+esc(err.message)+'</div>';$('#marketStatus').textContent='Consulta não concluída.';}
+const button=$('#marketSubmit');
+$('#marketSource').addEventListener('change',()=>{
+ $('#marketVenueWrap').classList.toggle('hidden',$('#marketSource').value!=='manual_csv');
+});
+form.addEventListener('submit',async event=>{
+ event.preventDefault();
+ const symbol=$('#marketSymbol').value.trim().toUpperCase();
+ const interval=$('#marketInterval').value;
+ const source=$('#marketSource').value||'binance_spot';
+ const params=new URLSearchParams({symbol,interval,limit:'100',source,include_liquidity:'true'});
+ if(source==='manual_csv')params.set('venue',$('#marketVenue').value);
+ const token=window.centralGetApiToken?.();
+ if(!token){$('#marketStatus').textContent='Conecte o backend pelo botão no topo antes de consultar.';$('#marketResult').innerHTML='<div class="notice">Sessão CEO não conectada. Nenhuma consulta foi enviada.</div>';return;}
+ button.disabled=true;button.textContent='Consultando...';$('#marketStatus').textContent='Consultando '+source+' • '+symbol+' / '+interval+'...';
+ try{
+  const response=await fetch('/api/market/analysis?'+params.toString(),{headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store'});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Falha ao consultar fonte de mercado.');
+  render(data);
+  $('#marketStatus').textContent='Análise concluída • '+data.market_data_source+' • '+data.freshness_status+'.';
+ }catch(err){$('#marketResult').innerHTML='<div class="notice">'+esc(err.message)+'</div>';$('#marketStatus').textContent='Consulta não concluída.';}
  finally{button.disabled=false;button.textContent='Analisar ativo';}
 });
 })();
