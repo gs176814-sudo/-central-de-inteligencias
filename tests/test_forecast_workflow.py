@@ -31,6 +31,14 @@ class ForecastWorkflowConfigurationTests(unittest.TestCase):
         self.assertIn('Authorization: Bearer ${CENTRAL_CEO_TOKEN}', self.workflow)
         self.assertIn("/api/market/forecasts/evaluate?limit=3", self.workflow)
 
+    def test_zero_checked_is_reported_as_no_matured_not_completed(self):
+        self.assertIn('processing_status = "no_matured_forecasts" if not errors else "blocked_or_partial"', self.workflow)
+        self.assertIn('result["processing_status"] = processing_status', self.workflow)
+        self.assertIn("processing_status:** {processing_status}", self.workflow)
+
+    def test_nonzero_checked_distinguishes_errors_from_clean_evaluation(self):
+        self.assertIn('processing_status = "evaluated_with_errors" if errors else "evaluated"', self.workflow)
+
     def test_result_checks_persistence_and_never_enables_execution(self):
         self.assertIn('result.get("cursor_persisted") is not True', self.workflow)
         self.assertIn('result.get("execution") != "disabled"', self.workflow)
