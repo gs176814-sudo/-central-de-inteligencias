@@ -159,3 +159,43 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 9. Execução financeira continua desabilitada; qualquer fase futura exigirá autorização específica do CEO e revisão de risco.
 
 **Regra de governança:** se qualquer critério essencial não puder ser demonstrado, a integração permanece pendente e a Central informa a limitação em vez de improvisar um acesso.
+
+## Avaliação de outras plataformas — 31/12/2026
+
+**Escopo:** avaliar venues adicionais de criptoativos com APIs oficiais, dados públicos sem chave, custo de API R$0 e utilidade para análise técnica/volume/liquidez. A avaliação documental não confirma disponibilidade regional no Brasil nem conectividade a partir do Render. Nenhuma conta foi conectada e nenhuma ordem foi enviada.
+
+| Plataforma | Dados públicos/documentação | Limitações relevantes | Prioridade |
+|---|---|---|---|
+| Kraken Spot | OHLCV, trades e livro L2 sem autenticação. OHLC fornece até 720 candles fechados mais o candle atual; trades até 1.000 por chamada; livro até 500 níveis por lado. | REST público tem rate limit por IP/par; Kraken recomenda chamadas em torno de 1/s para OHLC e Depth, 1–2/s para Trades. Parser precisa mapear símbolos internos/altname e descartar candle em formação. | **1 — protótipo recomendado** |
+| OKX Spot/Swap/Futures/Options | Market Data não exige autenticação; tickers 24h, candles, livro. API identifica tipos SPOT, SWAP, FUTURES e OPTION. Ticker tem volume 24h, bid/ask e timestamp; book inclui timestamp/seqId. | Limites variam por endpoint e IP; docs alertam que serviços/cache independentes podem devolver snapshots em ordem temporal não monotônica. Exigir comparação de timestamps e não presumir sequência entre endpoints. | **2 — protótipo recomendado** |
+| Bybit Spot/Linear/Inverse/Options | Klines para Spot/Linear/Inverse, livro para Spot/USDT/USDC/Inverse/Options; timestamps de servidor e sequence IDs no book. | Klines vêm em ordem reversa; candle mais recente pode estar aberto. Limite IP documentado de 600 requests/5s, além dos limites por endpoint/UID. | **3 — avaliar após OKX** |
+| Coinbase Exchange / Advanced Trade | Coinbase Exchange declara Market Data API pública; candles até 300 por chamada e sem candles em intervalos sem trades. Advanced Trade combina REST e WebSocket; Global Derivatives é gateway separado. | Separar cuidadosamente Exchange API pública da Advanced Trade; não presumir que todos os endpoints Advanced Trade são anônimos. Cobertura de produtos e elegibilidade de conta/região precisam de validação específica. | **4 — avaliar depois** |
+| Deribit | API pública de dados sem autenticação: instrumentos, trades, candles, mark/funding e order book; especialmente útil para opções cripto. | API anônima está sujeita a limites por IP mais estritos e risco de bloqueio; para dados em tempo real recomenda-se WebSocket. Histórico de book não é disponibilizado pelo endpoint snapshot. | **Especializada — opções** |
+| Bitget Spot/Futures | API pública documenta order book e candles; até 1.000 candles por chamada e rate limit documentado de 20 req/s/IP nos endpoints consultados. | Validar cobertura de instrumentos, estabilidade dos endpoints e disponibilidade regional antes de priorizar. | **6 — secundária** |
+
+### Decisão técnica recomendada
+1. Implementar Kraken Spot primeiro como adaptador independente read-only: instrumentos/pares, OHLC, ticker, trades e L2 book. Normalizar timestamps UTC, volume base/quote e unidade de quantidade; validar candle fechado, continuidade, spread, profundidade e frescor.
+2. Em seguida, OKX com Spot e Swap/Futures; manter Options como fase separada após validar unidade de contratos e convenções do instrumento.
+3. Bybit depois, preservando categoria e sem misturar Spot com Linear/Inverse/Options.
+4. Coinbase permanece em avaliação até separar endpoints públicos da Exchange API dos endpoints que exigem autenticação em Advanced Trade.
+5. Deribit pode enriquecer a cobertura de opções, mas não substituirá a Binance Options sem validar cobertura e política de limites anônimos.
+6. Bitget é alternativa secundária, não prioridade inicial.
+
+### Gates antes de qualquer integração
+- Confirmar por chamada pública de baixa frequência que o endpoint responde a partir do ambiente Render, sem proxy, VPN ou troca artificial de região.
+- Confirmar disponibilidade do serviço no Brasil e termos de uso aplicáveis.
+- Fixar limites conservadores, cache local, backoff para 429/5xx e circuit breaker.
+- Registrar venue, endpoint, símbolo nativo, timestamp da exchange, timestamp local de recebimento, unidade de volume e profundidade.
+- Não comparar volumes entre venues como se fossem volume consolidado; mostrar fonte/venue e moeda de cotação.
+- Não usar candle aberto em análise de fechamento; não sincronizar snapshots de book de caches independentes sem tolerância temporal.
+- Nenhuma chave privada, dado de conta, saldo ou permissão de trading; execução real continua desabilitada.
+
+### Fontes oficiais consultadas
+- Kraken histórico, OHLC/trades/depth e limites: https://docs.kraken.com/exchange/guides/general/historical-data ; https://support.kraken.com/br/articles/206548367-what-are-the-api-rate-limits-
+- OKX market data, autenticação pública, tickers, books e candles: https://www.okx.com/docs-v5/en/
+- Bybit Kline, Orderbook e limites: https://bybit-exchange.github.io/docs/v5/market/kline ; https://bybit-exchange.github.io/docs/v5/market/orderbook ; https://bybit-exchange.github.io/docs/v5/rate-limit
+- Coinbase Exchange Market Data e limites de candles: https://docs.cdp.coinbase.com/exchange/introduction/welcome ; https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles
+- Deribit autenticação, limites e coleta de dados: https://docs.deribit.com/articles/authentication ; https://docs.deribit.com/articles/rate-limits ; https://docs.deribit.com/articles/market-data-collection-best-practices
+- Bitget dados de mercado: https://www.bitget.com/docs/catalog/market/market-data
+
+**Estado:** avaliação documental concluída; nenhuma dessas seis plataformas foi integrada ou validada por chamada live no Render. Próxima etapa de engenharia é o adaptador Kraken, sujeito aos gates acima.
