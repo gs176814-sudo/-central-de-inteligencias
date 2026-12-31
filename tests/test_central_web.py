@@ -187,7 +187,7 @@ class WebMvpTests(unittest.TestCase):
 
     def test_walk_forward_ui_calls_oos_endpoint_and_shows_folds(self):
         self.assertIn('id="runWalkForward"', self.html)
-        self.assertIn("Backtest histórico • Binance Spot • simulação", self.html)
+        self.assertIn("Backtest histórico • Binance / Kraken Spot • simulação", self.html)
         self.assertIn("/api/market/backtest/walk-forward", self.html)
         self.assertIn("data.out_of_sample_compounded_return_pct", self.html)
         self.assertIn("data.folds_count", self.html)
@@ -396,7 +396,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("Sinal informativo • avaliação manual do CEO", self.html)
         self.assertIn('id="marketSource"', self.html)
         self.assertIn('id="marketVenue"', self.html)
-        self.assertIn("Buscando candles da fonte selecionada", self.html)
+        self.assertIn("Buscando candles e livro da", self.html)
         self.assertNotIn("ponte local em etapa posterior", self.html)
         self.assertNotIn("importação CSV em etapa posterior", self.html)
 
@@ -440,7 +440,7 @@ class WebMvpTests(unittest.TestCase):
             "platform==='kraken'?'kraken_spot'",
             "Par Kraken Spot",
             "Ex.: XBTUSD",
-            "Kraken Spot: análise técnica de candles fechados",
+            "Kraken Spot: radar e análise multiagente com OHLC e livro da própria venue",
             "include_liquidity:'true'",
             "marketSource",
             "Análise concluída",
@@ -460,7 +460,7 @@ class WebMvpTests(unittest.TestCase):
             "krakenEvidenceHtml",
             "latest_closed_candle_trade_count",
             "Não fornecido pela API pública",
-            "Kraken Spot: análise técnica de candles fechados",
+            "Kraken Spot: radar e análise multiagente com OHLC e livro da própria venue",
         ):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.html)
