@@ -234,7 +234,7 @@ def fetch_spot_ohlc(inst_id: str, interval: str, limit: int = 100) -> tuple[list
             low = _number(raw[3], "low", positive=True)
             close = _number(raw[4], "close", positive=True)
             volume_base = _number(raw[5], "vol", nonnegative=True)
-            volume_quote_ccy = _number(raw[6], "volCcy", nonnegative=True)
+            _number(raw[6], "volCcy", nonnegative=True)
             volume_quote = _number(raw[7], "volCcyQuote", nonnegative=True)
             if low > min(open_price, close) or high < max(open_price, close) or low > high:
                 raise OkxDataError("Candle OHLC OKX com faixa inconsistente.")
