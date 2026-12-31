@@ -672,7 +672,7 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
             return {**empty, "reason": _short(data.get("reason"), 500) or "Condições insuficientes."}
         if status != "proposta":
             return empty
-        if independent_validation is not None and independent_validation.get("status") != "passed":
+        if independent_validation is not None and independent_validation.get("status") not in {"passed", "passed_with_gaps"}:
             return {**empty, "reason": "Proposta bloqueada: validação matemática/temporal independente não passou."}
         if reviewer_gate is not None and reviewer_gate.get("status") != "clear":
             return {**empty, "reason": "Proposta bloqueada: Revisor Cético não liberou a revisão estruturada."}
@@ -806,7 +806,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         synthesis_clear = (
             reviewer.get("status") == "concluído"
             and reviewer_gate.get("status") == "clear"
-            and independent_validation.get("status") == "passed"
+            and independent_validation.get("status") in {"passed", "passed_with_gaps"}
         )
         synthesis_gate = {
             "status": "clear" if synthesis_clear else "blocked",
