@@ -12,6 +12,7 @@ O módulo `central.kraken_spot` consulta exclusivamente endpoints públicos da K
 - Proveniência preservada por `venue=kraken`, `market=Kraken Spot`, fonte e horário de observação.
 - Os dados Kraken não podem ser agregados aos volumes Binance ou de qualquer outro venue.
 - Pares usam a nomenclatura pública Kraken (ex.: `XBTUSD` para BTC/USD).
+- Chamadas REST públicas são sequenciais, com intervalo mínimo de 1 segundo para respeitar a orientação pública da Kraken; não fazer polling agressivo.
 - Volume 24h é janela móvel, não volume de candle; livro é snapshot, não garantia de execução.
 
 ## Integração na API
@@ -19,6 +20,10 @@ A rota CEO autenticada `GET /api/market/kraken?pair=XBTUSD` expõe o contexto p�
 
 ## Limites
 Este primeiro adaptador não implementa candles OHLC, trades históricos, autenticação, saldo, posições, margem ou execução. A conexão de rede live deve ser validada no ambiente permitido; testes automatizados usam respostas simuladas e não provam conectividade de produção. O conector ainda precisa ser ligado ao seletor de fonte/radar/interface antes de ser tratado como fonte de análise integrada.
+
+## Referências oficiais
+- [Kraken Public Endpoint Examples](https://support.kraken.com/pt/articles/360000919986-public-endpoint-examples-you-can-try-them-directly-in-a-web-browser-)
+- [Kraken API Rate Limits](https://support.kraken.com/br/articles/206548367-what-are-the-api-rate-limits-)
 
 ## Testes
 - `tests/test_kraken_spot.py`: 6 cenários do adaptador.
