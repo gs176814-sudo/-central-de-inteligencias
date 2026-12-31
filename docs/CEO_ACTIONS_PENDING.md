@@ -120,3 +120,16 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [ ] Implementar e testar adaptador Kraken Spot read-only, com testes unitários novos e direcionados; validar conectividade pública no Render em baixa frequência.
 - [ ] Avaliar implementação OKX depois da validação Kraken.
 - [ ] Não presumir elegibilidade no Brasil: verificar termos e acesso regional sem contornar restrições. Nenhuma chave, conta ou permissão foi criada.
+
+
+## Atualização de pendências — 31/12/2026
+
+- [x] Simulador de gateway dry-run e máquina de estados (PRs #197/#199).
+- [x] Cenários de timeout pré/pós-submissão, fill parcial/total, overfill, cancelamento confirmado/rejeitado, reconciliação e idempotência.
+- [x] Revisão dos bloqueios simulados: oito gates obrigatórios, aprovação/hash, modo dry-run e kill switch fail-closed.
+- [x] Resiliência: submissão simulada atômica, serialização entre instâncias PostgreSQL/SQLite e rollback de transição inválida.
+- [x] Recuperação após reinício e deduplicação persistente de eventos, com falha fechada diante de ledger corrompido.
+- [x] Cenários adicionais de fill durante cancelamento pendente, reconciliação sem redução de fills confirmados e evidência CI na PR #213.
+- **Evidência:** PR #213 integrada na main em `9fcdf77f71795d979f5b4b54d13dba72a166d281`; CI PR run #921 `52960469788` concluído `success`. E2E foi ignorado corretamente por ausência de alterações web.
+- **Limite:** os gates de mercado/saldo/filtros ainda são dados de entrada do simulador, não verificações independentes na corretora. Testnet oficial, integração read-only e revisão independente permanecem etapas separadas.
+- Execução financeira real continua desabilitada. Nenhuma ordem real foi enviada. Não foi necessário deploy Render porque não houve mudança de rota, UI ou conector de runtime.
