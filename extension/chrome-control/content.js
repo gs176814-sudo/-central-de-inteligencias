@@ -16,7 +16,7 @@ chrome.runtime.onMessage.addListener((msg,_sender,reply)=>{
   if(!el||!el.isConnected||el.disabled||el.getAttribute("aria-disabled")==="true")throw Error("Elemento não encontrado ou indisponível.");
   safe(el);
   if(msg.action==="click"){
-   if(!el.matches("button,a,[role=button],input[type=button],input[type=reset]"))throw Error("Clique permitido somente em controles simples.");
+   if(!el.matches("button,[role=button],input[type=button],input[type=reset]")||el.tagName==="A")throw Error("Clique permitido somente em controles simples; use Navegar para abrir links.");
    if(el.closest("form"))throw Error("Clique dentro de formulário bloqueado.");
    el.click();reply({ok:true,title:document.title,url:location.href,message:"Clique acionado; resultado visual deve ser conferido na aba.",finished_at:new Date().toISOString()});return;
   }
