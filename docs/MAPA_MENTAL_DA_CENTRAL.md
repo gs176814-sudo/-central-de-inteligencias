@@ -1436,7 +1436,7 @@ Observação do workflow: o run #52856267940 terminou success, mas as etapas de 
 ### Histórico de testes — não repetir sem mudança relevante
 1. CI run #52866855105, HEAD `9f0773ba433b93bdc60bd975a168c4276c110609`: job `web-e2e` passou; job `unit-tests` executou 513 testes, mas terminou com 3 erros no teste de origens privadas/financeiras. Causa: `start_pairing` deixava escapar `ValueError` em vez de converter para HTTP 422.
 2. Correção no commit `6b1b2421ed80ffadd9746998d8319e1ecad81ace`: captura de `ValueError` no endpoint de início de pareamento e resposta HTTP 422.
-3. CI final run #52867064526, HEAD `6b1b2421ed80ffadd9746998d8319e1ecad81ace`: jobs `unit-tests` e `web-e2e` aprovados; 513 testes unitários passaram; E2E responsivo passou; artefatos desktop/mobile gerados.
+3. CI final run #52867064526, HEAD `6b1b2421ed80ffadd9746998d8319e1ecad81ace`: jobs `unit-tests` e `web-e2e` aprovados; 513 testes unitários passaram; E2E responsivo passou; artefatos desktop/mobile gerados: artifact `18288704346` (`central-web-visual-checks`, 813.395 bytes, expira em 07/01/2027). Render confirmou `GET /health` HTTP 200 durante o deploy e inicialização completa da aplicação.
 4. Merge e deploy executados somente após CI verde. Deploy confirmado `live`; não repetir CI nem build sem alteração posterior.
 5. Testes de contrato da extensão validam Manifest V3, permissões, autorização de aba/origem, bloqueios de campos/formulários, ausência de execução arbitrária e presença dos controles no painel. Esses testes automatizados não substituem o teste com extensão instalada no Chrome real.
 
