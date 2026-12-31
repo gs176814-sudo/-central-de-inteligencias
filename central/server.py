@@ -4071,6 +4071,13 @@ def _format_manager_market_review(
             + " • direção observada: " + str(plan.get("direction") or "neutra").upper()
             + " • " + str(plan.get("reason") or "aguardando confirmação.")
         )
+    elif plan.get("opportunity_grade") in {"forte", "moderada", "antecipada"}:
+        lines.append(
+            "CENÁRIO DIRECIONAL EM OBSERVAÇÃO (SEM PLANO OPERACIONAL): "
+            + str(plan.get("opportunity_grade")).upper()
+            + " • direção observada: " + str(plan.get("direction") or "ainda indefinida").upper()
+            + " • " + str(plan.get("reason") or "aguardando gatilho/validação.")
+        )
     elif plan.get("opportunity_grade") == "neutra":
         lines.append("CENÁRIO NEUTRO / EM OBSERVAÇÃO — " + str(plan.get("reason") or "sem direção suficientemente clara."))
     else:
