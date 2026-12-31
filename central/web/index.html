@@ -226,6 +226,14 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div><label for="krakenPair">Par Kraken</label><input id="krakenPair" value="XBTUSD" maxlength="20" autocomplete="off"></div><button type="button" class="primary" id="loadKrakenContext">Consultar mercado Kraken</button></div>
 <div id="krakenContextResult" class="notice" style="margin-top:10px" aria-live="polite">Nenhuma consulta Kraken realizada nesta sessão.</div>
 </article>
+<article class="broker-card" id="platform-okx-spot">
+<div class="broker-head"><h3>OKX Spot</h3><span class="tag green">Dados públicos • read-only</span></div>
+<p>Consulta da API pública oficial OKX, sem API Key, login ou permissão de conta. Ticker 24h, livro de ofertas e candles fechados com paginação histórica.</p>
+<ul><li>Último preço, bid/ask, spread e volume-base/quote 24h.</li><li>Livro público com profundidade quote em 1% do mid e imbalance.</li><li>OHLC fechado com proveniência e paginação, até 3.000 candles por consulta.</li><li>Conta, saldo, margem e ordens: não acessados; execução desabilitada.</li></ul>
+<div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div><label for="okxInstrument">Instrumento OKX Spot</label><input id="okxInstrument" value="BTC-USDT" maxlength="32" autocomplete="off"></div><button type="button" class="primary" id="loadOkxContext">Consultar mercado OKX</button></div>
+<div id="okxContextResult" class="notice" style="margin-top:10px" aria-live="polite">Nenhuma consulta OKX realizada nesta sessão.</div>
+<button type="button" data-broker-target="spotMarketPanel">Abrir análise técnica Spot</button>
+</article>
 <article class="broker-card" id="platform-binance-futures">
 <div class="broker-head"><h3>Binance USD-M Futures</h3><span class="tag yellow">Contexto read-only</span></div>
 <p>Contexto público de funding, mark/index basis e open interest. Ainda não é um fluxo completo de análise e simulação de futuros.</p>
@@ -1704,6 +1712,35 @@ loadDevices();
 })();
 </script>
 
+<script id="okx-spot-market-panel">
+(()=>{'use strict';
+const button=document.getElementById('loadOkxContext');
+const output=document.getElementById('okxContextResult');
+const instrumentInput=document.getElementById('okxInstrument');
+if(!button||!output||!instrumentInput)return;
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:8});
+button.addEventListener('click',async()=>{
+ const token=window.centralGetApiToken?.();
+ if(!token){output.textContent='Conecte a sessão CEO para consultar o feed OKX.';return;}
+ const instId=instrumentInput.value.trim().toUpperCase();
+ if(!instId){output.textContent='Informe o instrumento no formato OKX Spot, por exemplo BTC-USDT.';return;}
+ button.disabled=true;output.textContent='Consultando ticker e livro públicos da OKX...';
+ try{
+  const response=await fetch('/api/market/okx?inst_id='+encodeURIComponent(instId),{headers:{Authorization:'Bearer '+token}});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Falha ao consultar OKX Spot.');
+  const ticker=data.ticker_24h||{},book=data.order_book||{};
+  const tickerText=ticker.status==='available'
+   ?'Último: '+fmt(ticker.last_price)+' • Bid/ask: '+fmt(ticker.best_bid)+' / '+fmt(ticker.best_ask)+' • Spread: '+fmt(ticker.spread_bps)+' bps • Volume 24h: '+fmt(ticker.volume_24h_base)+' base / '+fmt(ticker.volume_24h_quote)+' quote'
+   :'Ticker 24h indisponível';
+  const bookText=book.status==='available'
+   ?'Livro: bid/ask '+fmt(book.best_bid)+' / '+fmt(book.best_ask)+' • Spread: '+fmt(book.spread_bps)+' bps • Profundidade bid/ask 1%: '+fmt(book.bid_depth_quote_1pct)+' / '+fmt(book.ask_depth_quote_1pct)+' quote • Imbalance: '+fmt(book.depth_imbalance_1pct)+' • Níveis: '+fmt(book.levels_received)
+   :'Livro indisponível';
+  output.innerHTML='<article class="item"><strong>'+esc(data.market)+' • '+esc(data.symbol)+' • '+esc(data.status)+'</strong><p>'+esc(tickerText)+'</p><p>'+esc(bookText)+'</p><p class="small muted">Fonte: '+esc(data.source)+' • Observado: '+esc(data.observed_at)+' • Execução: '+esc(data.execution)+'</p><p class="small muted">'+(data.limitations||[]).map(esc).join(' ')+'</p></article>';
+ }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
+});
+})();
+</script>
 <script id="kraken-spot-market-panel">
 (()=>{'use strict';
 const button=document.getElementById('loadKrakenContext');
