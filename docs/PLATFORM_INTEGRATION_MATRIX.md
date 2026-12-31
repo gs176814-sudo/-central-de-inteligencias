@@ -412,3 +412,19 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - Kraken não fornece taker-buy no endpoint OHLC; o campo permanece indisponível, não estimado. Spread histórico bid-ask não existe nessa fonte e continua premissa informada.
 - E2E adicionados para seleção de fonte/limites do backtest e para confirmar que as oito consultas do radar usam `source=kraken_spot`.
 - **Estado:** PR aberta, aguardando CI e revisão. Não marcar como integrado/publicado até CI verde e merge. Nenhuma ordem é enviada; execução permanece desabilitada.
+
+
+## Correção de status após PR #217 e deploy Render — 31/12/2026
+
+Este bloco substitui as declarações anteriores de que o backend Render ainda não continha PRs #211/#214–#216 e de que PR #217 estava pendente.
+
+- [x] PR #217 integrada por squash; merge commit 30b8d07fd086f7041bd390857525bb214e37ffda.
+- [x] CI PR #217 run #948 (52969683572): 591 testes unitários aprovados e 9 E2E Chromium aprovados.
+- [x] PR #217 publicada no backend Render pelo deploy dep-dcr56ojtqb8s738f1k1g, commit 90a95366239b84221ecda7564de4e6ab2a4b52af, status LIVE em 2026-12-31 13:07:11 UTC.
+- [x] Build Render succeeded; health checks /health HTTP 200 após a publicação.
+- [x] Consulta de logs de nível error/fatal desde o deploy retornou zero registros na janela consultada.
+- [x] Kraken Spot agora está disponível no backtest e walk-forward por fonte explícita, limitado a 500 candles fechados por execução, e no radar multiactivo de oito pares.
+- [ ] Validar chamadas autenticadas de análise, backtest e radar Kraken com dados live pelo Render; health check não comprova conectividade da Kraken.
+- [ ] Integrar Kraken ao processamento estatístico de previsões, caso seja aprovado como objetivo distinto do backtest/walk-forward.
+
+Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
