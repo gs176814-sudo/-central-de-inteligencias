@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -77,7 +78,7 @@ class MT5BridgeTests(unittest.TestCase):
         self.assertIn("/api/connectors/mt5/snapshot", request.full_url)
 
     def test_bridge_source_has_no_trading_or_account_access_calls(self):
-        source = open(bridge.__file__, encoding="utf-8").read()
+        source = Path(bridge.__file__).read_text(encoding="utf-8")
         for forbidden in ("order_send(", "positions_get(", "orders_get(", "account_info(", "login("):
             self.assertNotIn(forbidden, source)
 
