@@ -1513,3 +1513,20 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 ### Estado de segurança
 - Execução financeira real permanece desabilitada.
 - Nenhuma ordem foi enviada; mudanças são de análise, simulação, avaliação e apresentação de evidências.
+
+
+## Atualização de execução — PR #203: status da avaliação agendada e seleção eficiente de CI — 31/12/2026
+
+- PR #203: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/203
+- [x] Integrada por squash na main; merge commit `cadd5d94be4068c67d5d76d5a62d607ceee9ea16`.
+- [x] Workflow agendado agora rotula `checked=0` como `no_matured_forecasts` (ou `blocked_or_partial` se houver erros), sem declarar avaliação concluída.
+- [x] Contadores `checked` e `updated` rejeitam booleanos.
+- [x] CI E2E só instala Chromium e executa Playwright quando mudam `central/web/`, `tests/e2e/` ou testes web; workflow-only/backend-only não repetem E2E.
+- [x] Seletor direciona mudanças nos dois workflows mantidos para os testes de configuração e do seletor; workflow desconhecido/dependências continuam exigindo suíte completa.
+- CI run #52871450474, run number 872, HEAD `364d14aaaf659ec137e12758cd27998ba0e452b7`: sucesso.
+  - 13 testes de seleção + 8 testes de configuração do workflow = 21 testes aprovados.
+  - Job `web-e2e` concluiu success e pulou setup Python, Playwright, Chromium, testes E2E e upload por não haver mudança de UI. Esse skip é intencional.
+- Histórico de falhas anteriores preservado no mapa canônico Obsidian: #52870973119, #52871071664, #52871104012, #52871198193 e #52871228907. Causas foram erros de teste de configuração (arquivo errado e entrada mista de paths), corrigidos antes do HEAD aprovado. Não repetir esses testes sem alteração relevante.
+- [ ] Secret GitHub `CENTRAL_CEO_TOKEN` ainda depende de configuração manual pelo CEO; usar o mesmo valor de `CENTRAL_API_TOKEN` do Render, sem colar no chat.
+- [ ] Após configurar o secret, rodar `Scheduled forecast evaluation` e verificar counters, cursor, erros e artefato. `checked=0` deve permanecer rotulado `no_matured_forecasts`.
+- Execução financeira real permanece desabilitada.
