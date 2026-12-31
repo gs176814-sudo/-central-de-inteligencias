@@ -291,7 +291,10 @@ def build_router(configured_store, require_ceo) -> APIRouter:
     @router.post("/api/browser/pairing/start")
     def start_pairing(body: PairingStart, _: str = Depends(require_ceo)):
         store = configured_store()
-        origins = sorted({_public_https_origin(origin) for origin in body.allowed_origins})
+        try:
+            origins = sorted({_public_https_origin(origin) for origin in body.allowed_origins})
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         code = secrets.token_urlsafe(9).replace("_", "A").replace("-", "B").upper()
         record = store.create_record(RESOURCE, {
             "kind": "browser_pairing", "code_hash": digest(code),
