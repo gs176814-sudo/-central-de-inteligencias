@@ -248,6 +248,7 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "asset_class": _short(snapshot.get("asset_class"), 24),
         "platform_mode": _short(snapshot.get("platform_mode"), 32),
         "volume_semantics": _short(snapshot.get("volume_semantics"), 160),
+        "volume_source": _short(snapshot.get("volume_source"), 120),
         "interval": _short(snapshot.get("interval"), 12),
         "multi_timeframe_context": (snapshot.get("multi_timeframe_context") or [])[:5],
         "source": _short(snapshot.get("source"), 100),
