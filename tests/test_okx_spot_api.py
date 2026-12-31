@@ -61,6 +61,8 @@ class OkxSpotAdapterTests(unittest.TestCase):
         self.assertEqual(candles, sorted(candles, key=lambda x: x[0]))
         self.assertEqual(meta["venue"], "okx")
         self.assertEqual(meta["taker_buy_volume"], "unavailable_from_public_OHLC")
+        self.assertEqual(candles[-1][7], "1200.0")
+        self.assertEqual(meta["latest_closed_candle_volume_quote"], 1200.0)
         self.assertEqual(meta["pages_fetched"], 2)
         self.assertEqual(fetch.call_count, 2)
         self.assertNotIn(1798747200000 + 3_600_000, [x[0] for x in candles])
