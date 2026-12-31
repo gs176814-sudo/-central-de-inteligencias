@@ -351,6 +351,7 @@ class PaperTradeCloseInput(BaseModel):
 class BacktestInput(BaseModel):
     symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
     interval: str = "1h"
+    source: str = "binance_spot"
     limit: int = Field(default=500, ge=60, le=3000)
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
@@ -361,6 +362,7 @@ class BacktestInput(BaseModel):
 class BacktestWalkForwardInput(BaseModel):
     symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
     interval: str = "1h"
+    source: str = "binance_spot"
     limit: int = Field(default=500, ge=300, le=3000)
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
@@ -2135,28 +2137,52 @@ def close_paper_trade_endpoint(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _load_backtest_candles(
+    symbol: str, interval: str, limit: int, source: str
+) -> tuple[str, str, int, list[list], str, str, dict[str, Any] | None]:
+    """Load an explicitly selected, venue-isolated history for backtesting."""
+    source = str(source or "").strip().lower()
+    if source not in {"binance_spot", "kraken_spot"}:
+        raise ValueError("Backtest disponível somente para Binance Spot ou Kraken Spot nesta versão.")
+    if source == "kraken_spot" and limit > 500:
+        raise ValueError("Kraken Spot permite no máximo 500 candles fechados por backtest nesta versão.")
+    symbol, interval, limit, candles, market, metadata = _load_market_candles(
+        symbol, interval, limit, source=source
+    )
+    if len(candles) != limit:
+        raise MarketDataError(
+            f"Histórico incompleto de {market}: {len(candles)} de {limit} candles fechados solicitados."
+        )
+    source_label = (
+        str(metadata.get("source") or "Kraken Spot public OHLC endpoint")
+        if isinstance(metadata, dict) else "Binance Spot public klines"
+    )
+    return symbol, interval, limit, candles, market, source_label, metadata
+
+
 @app.post("/api/market/backtest")
 def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -> dict[str, Any]:
-    """Run a historical simulation using public Binance Spot candles only."""
+    """Run a historical simulation on one explicitly selected supported Spot venue."""
     try:
-        symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
-        candles = fetch_klines(symbol, interval, limit)
-        if len(candles) != limit:
-            raise MarketDataError(
-                f"Histórico incompleto: {len(candles)} de {limit} candles fechados solicitados."
-            )
+        symbol, interval, limit, candles, market, source_label, metadata = _load_backtest_candles(
+            payload.symbol, payload.interval, payload.limit, payload.source
+        )
         result = run_sma_backtest(
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
             spread_bps=payload.spread_bps,
         )
         result.update({
-            "symbol": symbol, "market": "Binance Spot", "interval": interval,
-            "market_data_source": "Binance Spot public klines",
+            "symbol": symbol, "market": market, "interval": interval,
+            "market_data_source": source_label,
             "requested_closed_candles": limit,
             "received_closed_candles": len(candles),
-            "historical_data_status": "complete" if len(candles) == limit else "insufficient",
-            "historical_pagination": "backward_endTime" if limit > 999 else "single_request",
+            "historical_data_status": "complete",
+            "historical_pagination": (
+                "kraken_single_response_max_500" if payload.source == "kraken_spot"
+                else "backward_endTime" if limit > 999 else "single_request"
+            ),
+            "source_limitations": metadata.get("limitations", []) if isinstance(metadata, dict) else [],
         })
         return result
     except ValueError as exc:
@@ -2171,12 +2197,9 @@ def historical_walk_forward_backtest(
 ) -> dict[str, Any]:
     """Run expanding-window in-sample selection and later out-of-sample tests."""
     try:
-        symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
-        candles = fetch_klines(symbol, interval, limit)
-        if len(candles) != limit:
-            raise MarketDataError(
-                f"Histórico incompleto: {len(candles)} de {limit} candles fechados solicitados."
-            )
+        symbol, interval, limit, candles, market, source_label, metadata = _load_backtest_candles(
+            payload.symbol, payload.interval, payload.limit, payload.source
+        )
         result = run_walk_forward_backtest(
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
@@ -2184,12 +2207,16 @@ def historical_walk_forward_backtest(
             train_window=payload.train_window, test_window=payload.test_window,
         )
         result.update({
-            "symbol": symbol, "market": "Binance Spot", "interval": interval,
-            "market_data_source": "Binance Spot public klines",
+            "symbol": symbol, "market": market, "interval": interval,
+            "market_data_source": source_label,
             "requested_closed_candles": limit,
             "received_closed_candles": len(candles),
-            "historical_data_status": "complete" if len(candles) == limit else "insufficient",
-            "historical_pagination": "backward_endTime" if limit > 999 else "single_request",
+            "historical_data_status": "complete",
+            "historical_pagination": (
+                "kraken_single_response_max_500" if payload.source == "kraken_spot"
+                else "backward_endTime" if limit > 999 else "single_request"
+            ),
+            "source_limitations": metadata.get("limitations", []) if isinstance(metadata, dict) else [],
         })
         return result
     except ValueError as exc:
