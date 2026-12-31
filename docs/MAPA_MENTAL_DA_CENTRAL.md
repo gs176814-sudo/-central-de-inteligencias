@@ -2194,10 +2194,11 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - Sem CSV da plataforma, a análise binária deve retornar indisponível, sem usar dados de outro mercado como substituto.
 
 ### Estado de validação
+- [x] Job web-e2e sem falha, mas checks reais de browser/responsividade foram pulados porque não houve alteração de interface; não contabilizar como E2E executado.
 - [x] PR criada: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/232.
 - [x] Branch: `feat/forex-multitimeframe-binary-options-profiles`.
-- [ ] CI do SHA da PR e revisão do diff.
-- [ ] Integrar somente após CI verde.
-- [ ] Publicar manualmente no Render (AutoDeploy desligado) após merge e verificar deploy/health.
+- [x] CI no SHA final `3718bee8c323290dd8438505a3ee0f5460d38f27`, run #53028100930: 640 testes unitários aprovados.
+- [x] PR #232 integrada por squash; merge commit `f80b19d78e1fa26e886f3a328f582cc01ddbd477`.
+- [x] Deploy manual Render iniciado após merge: `dep-dcrb3s0n74is739hhtk0`; aguardando LIVE e verificação de health/logs.
 - [ ] CEO: teste autenticado hoje enviando exatamente `EURUSD procura oportunidades` sem timeframe; confirmar períodos retornados, fonte MT5, timestamps e coordenação das três etapas.
 - [ ] CEO: teste separado de IQ Option ou Quotex após importar CSV próprio; confirmar que notícias/macro não bloqueiam a leitura gráfica.
