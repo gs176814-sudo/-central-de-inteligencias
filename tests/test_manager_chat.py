@@ -91,6 +91,10 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertIsNotNone(parsed)
         self.assertEqual(parsed["requested_symbol"], "BNB/BRL")
         self.assertEqual(parsed["interval"], "4h")
+        natural_language_pair = _parse_manager_market_request(
+            "Faça uma análise do BTC/USDT e me traga entrada e stop."
+        )
+        self.assertEqual(natural_language_pair["requested_symbol"], "BTC/USDT")
         self.assertEqual(
             parsed["candidates"],
             [
