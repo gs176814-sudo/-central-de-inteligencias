@@ -1649,3 +1649,12 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 
 
 - **Ocorrência operacional durante acompanhamento do CI #919:** tentativa de obter logs do job `unit-tests` enquanto ainda estava em execução retornou HTTP 404 `BlobNotFound` da API de artefatos/logs. O estado do job continuava `in_progress`, sem indicação de falha; classificado como indisponibilidade temporária de logs durante execução, não como falha de teste. Reconsultar após conclusão.
+
+
+## Pesquisa ampliada IQ Option / Quotex — 31/12/2026
+
+A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execução que cumpra simultaneamente segurança, autorização do fornecedor e custo R$0:
+- OTCharts tem APIs terceiras read-only para candles/preços de IQ Option e Quotex, sem senha ou sessão da corretora. Não é API oficial nem afiliada. O free é limitado a 200 requisições no primeiro mês/5 ativos e sem stream; a página de planos detalhados avisa que o tier Free está pausado/retorna HTTP 402. API Lite a partir de US$15/mês; descartado por incompatibilidade com R$0. Fontes: https://otcharts.com/iq-option-api ; https://otcharts.com/quotex-api ; https://otcharts.com/plans ; https://otcharts.com/pricing
+- IQ Option: wrappers `iqoptionapi` e `iqair` usam login/senha ou tráfego/backend não documentado; o projeto comunitário alerta para não usar em conta real. Sem autorização escrita, não integrar nem recolher credenciais. Fontes: https://github.com/iqoptionapi/iqoptionapi ; https://github.com/Omerhrr/iqair
+- Quotex: `pyquotex` é wrapper WebSocket não oficial e descreve emulação de fingerprint TLS/JA3 para ultrapassar 403/Cloudflare. Não adotar bypass. Regras oficiais seção 2.5.2 restringem automação de operações sem participação direta do cliente; acordo também prevê medidas contra uso abusivo de sistemas automatizados. Fontes: https://github.com/cleitonleonel/pyquotex ; https://quotex.io/documents/pt/Rules_of_Trading_operations_QTX.pdf ; https://quotex.io/documents/pt/Service_Agreement_QTX.pdf
+- Decisão: manter CSV/manual e análise local; solicitar confirmação escrita às corretoras sobre API para pessoa física, escopos, demo, autenticação e termos. Execução automática só após autorização/documentação verificável. Não usar scraping, SSID/cookies, endpoints privados, protocolos internos ou contorno de anti-bot.
