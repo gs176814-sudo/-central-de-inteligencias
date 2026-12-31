@@ -42,6 +42,7 @@ from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, resolve_automatic_exit_spread, summarize_paper_trades
 from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient, _snapshot_freshness_reason
+from central.agent_validation import analyze_price_action
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 from central.credential_vault import (CredentialVaultError, encryption_key_ready, save_binance_credentials, load_binance_credentials, get_binance_credential_status, record_binance_test, delete_binance_credentials)
@@ -1944,6 +1945,18 @@ def market_analysis(
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
+        snapshot["platform_mode"] = platform_mode or (
+            "binary_options" if str(data_source).startswith("Manual CSV:") and venue in {"IQ Option", "Quotex"}
+            else "forex_chart" if data_source == "MetaTrader5" and re.fullmatch(r"(?:EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(?:USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)", symbol)
+            else "spot"
+        )
+        snapshot["asset_class"] = "forex" if snapshot["platform_mode"] in {"forex_chart", "binary_options"} else "crypto"
+        snapshot["multi_timeframe_context"] = multi_timeframe_context or []
+        if snapshot["platform_mode"] == "binary_options":
+            snapshot["volume_semantics"] = "platform candle tick/activity volume only; not centralized traded volume"
+            snapshot.setdefault("limitations", []).append(
+                "Opções binárias: feed manual da plataforma é necessário; volume de ticks não equivale a volume negociado centralizado."
+            )
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
         elif data_source == "Kraken Spot":
@@ -2602,9 +2615,43 @@ def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return check_provider_connection()
 
 
+def _collect_multi_timeframe_context(
+    symbol: str, intervals: list[str], limit: int,
+    source: str, venue: str | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Collect independent closed-candle snapshots without multiplying LLM calls."""
+    contexts: list[dict[str, Any]] = []
+    failures: list[str] = []
+    for interval in intervals:
+        try:
+            _, _, _, candles, data_source, _ = _load_market_candles(
+                symbol, interval, limit, source=source, venue=venue
+            )
+            item = analyze_klines(symbol, interval, candles)
+            item["price_action"] = analyze_price_action(item.get("chart_candles"))
+            contexts.append({
+                "interval": interval,
+                "source": data_source,
+                "price": item.get("price"),
+                "bias": item.get("bias"),
+                "indicators": item.get("indicators", {}),
+                "levels": item.get("levels", {}),
+                "price_action": item.get("price_action", {}),
+                "technical_evidence": item.get("technical_evidence", {}),
+                "last_candle_close_time": item.get("last_candle_close_time"),
+                "candle_count": len(item.get("chart_candles") or []),
+            })
+        except (ValueError, MarketDataError, HTTPException) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            failures.append(f"{interval}: {str(detail)[:140]}")
+    return contexts, failures
+
+
 def _build_market_agent_review(
     symbol: str, interval: str, limit: int,
     source: str = "auto", venue: str | None = None,
+    multi_timeframe_context: list[dict[str, Any]] | None = None,
+    platform_mode: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fetch public market context and run the hierarchical review once."""
     if not runtime_status()["configured"]:
@@ -2658,15 +2705,20 @@ def _build_market_agent_review(
             except (MarketDataError, ValueError):
                 snapshot["liquidity"] = None
                 snapshot["liquidity_status"] = "unavailable"
-        try:
-            snapshot["macro"] = fetch_brazil_macro_snapshot()
-        except MacroDataError:
-            snapshot["macro"] = None
-        snapshot["official_news"] = fetch_global_central_bank_news()
-        try:
-            snapshot["economic_calendar"] = fetch_economic_calendar(days=45)
-        except (CalendarDataError, ValueError) as exc:
-            snapshot["economic_calendar"] = {"status": "unavailable", "events": [], "sources": [], "error": str(exc)[:200]}
+        if snapshot["platform_mode"] == "binary_options":
+            snapshot["macro"] = {"status": "not_applicable", "reason": "Opções binárias são avaliadas prioritariamente pelo gráfico e pela microestrutura de candles."}
+            snapshot["official_news"] = {"status": "not_applicable", "items": [], "available_sources": 0}
+            snapshot["economic_calendar"] = {"status": "not_applicable", "events": [], "sources": []}
+        else:
+            try:
+                snapshot["macro"] = fetch_brazil_macro_snapshot()
+            except MacroDataError:
+                snapshot["macro"] = None
+            snapshot["official_news"] = fetch_global_central_bank_news()
+            try:
+                snapshot["economic_calendar"] = fetch_economic_calendar(days=45)
+            except (CalendarDataError, ValueError) as exc:
+                snapshot["economic_calendar"] = {"status": "unavailable", "events": [], "sources": [], "error": str(exc)[:200]}
         try:
             if data_source == "Binance Spot":
                 snapshot["futures_context"] = fetch_futures_context(symbol)
@@ -2722,55 +2774,59 @@ def _build_market_agent_review(
             }
         review = generate_multi_agent_review(snapshot)
         if data_source != "Binance Spot":
-            is_binary_platform = (
-                data_source.startswith("Manual CSV:")
-                and mt5_data.get("venue") in {"IQ Option", "Quotex"}
-            )
+            is_binary_platform = snapshot["platform_mode"] == "binary_options"
             original_plan = review.get("trade_plan")
             if not isinstance(original_plan, dict):
                 original_manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
                 original_plan = original_manager.get("trade_plan")
+            original_plan = original_plan if isinstance(original_plan, dict) else {}
             if (
                 not is_binary_platform
-                and isinstance(original_plan, dict)
                 and original_plan.get("status") == "proposta"
                 and data_source in {"MetaTrader5", "Manual CSV: Other"}
             ):
                 review["manual_signal"] = {
-                    **original_plan,
-                    "status": "manual_only",
-                    "source": data_source,
+                    **original_plan, "status": "manual_only", "source": data_source,
                     "execution": "manual_by_CEO_only",
-                    "note": "Sinal informativo para avaliação manual do CEO. A Central não envia ordem nem abre paper trade nesta fonte.",
+                    "note": "Sinal informativo para avaliação manual. A Central não envia ordem nem abre posição simulada nesta fonte.",
                 }
+            opportunity_grade = original_plan.get("opportunity_grade", "nenhuma")
+            direction = original_plan.get("direction")
             if is_binary_platform:
                 policy_reason = (
-                    "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
-                    "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+                    "Perfil de opções binárias: análise direcional e classificação de oportunidade apenas. "
+                    "Não emitir CALL/PUT, expiração ou entrada operacional sem payout, expiração, regra de liquidação "
+                    "e feed/timestamp verificados da própria plataforma."
                 )
                 review["binary_options_policy"] = {
-                    "mode": "directional_context_only", "trade_proposal_allowed": False,
-                    "reason": policy_reason,
+                    "mode": "chart_first_directional_only", "trade_proposal_allowed": False,
+                    "news_macro_veto": False, "reason": policy_reason,
+                }
+                blocked_plan = {
+                    "status": "analysis_only", "opportunity_grade": opportunity_grade,
+                    "direction": direction, "entry": None, "stop_loss": None,
+                    "take_profit": None, "risk_reward": None,
+                    "reason": original_plan.get("reason") or policy_reason,
+                    "invalidation": original_plan.get("invalidation"),
                 }
             else:
                 policy_reason = (
-                    "Análise informativa da fonte selecionada. Propostas e paper trading estão restritos "
-                    "nesta fase à Binance Spot long, cuja revalidação e custos foram implementados e testados."
+                    "Análise informativa da fonte selecionada. Propostas e paper trading permanecem restritos "
+                    "à Binance Spot nesta fase; nenhuma ordem foi enviada."
                 )
-            blocked_plan = {
-                "status": "sem_entrada", "direction": None, "entry": None,
-                "stop_loss": None, "take_profit": None, "risk_reward": None,
-                "reason": policy_reason,
-                "invalidation": "Habilitar propostas somente após modelo de risco, preço de referência, custos e monitoramento específicos da plataforma.",
-            }
+                blocked_plan = {
+                    "status": "sem_entrada", "opportunity_grade": opportunity_grade,
+                    "direction": direction, "entry": None, "stop_loss": None,
+                    "take_profit": None, "risk_reward": None,
+                    "reason": policy_reason,
+                    "invalidation": "A proposta operacional exige modelo de risco, custos e monitoramento específicos da plataforma.",
+                }
             manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
             manager["trade_plan"] = blocked_plan
             manager["policy_note"] = policy_reason
             review["manager"] = manager
             original_report = str(review.get("manager_report") or manager.get("finding") or "")
-            review["manager_report"] = (
-                original_report + "\n\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
-            ).strip()
+            review["manager_report"] = (original_report + "\\n\\nPOLÍTICA DA PLATAFORMA: " + policy_reason).strip()
             review["trade_plan"] = blocked_plan
             decision = review.get("decision") if isinstance(review.get("decision"), dict) else {}
             decision["stance"] = "analysis_only"
