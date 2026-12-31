@@ -367,8 +367,10 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [x] Render LIVE: deploy dep-dcr5btavcj2c73abnugg, build succeeded; /health e / retornaram HTTP 200 nos logs.
 - [x] GitHub Pages workflow #104 sucesso.
 - [x] OKX Spot read-only adicionado: ticker 24h, livro 20 níveis, profundidade/imbalance, OHLC fechado paginado, proveniência e UI.
-- [ ] CI pós-merge main #965 / 52971601965 estava em andamento na última consulta.
+- [x] CI pós-merge main #965 / 52971601965 concluído: E2E Chromium 11/11 aprovados; job unit-tests skipped (603 unitários já aprovados na CI da PR).
 - [ ] Teste autenticado OKX BTC-USDT no app Render depende de sessão CEO; E2E cobre bloqueio sem sessão.
 - [ ] Confirmar Environment Groups/chave mestra Binance, destino Render→Neon, geração de relatório com sessão, extensão Chrome em navegador real, ponte MT5 local, CSVs IQ Option/Quotex e validação estatística OOS.
 - [ ] PR #212 segue Draft/ping-only, sem leitura Binance; não integrar.
 - Segurança: OKX não acessa contas/ordens; execução financeira real desabilitada; nenhuma ordem real enviada.
+
+- [ ] PR #212: branch feat/local-binance-execution-bridge está 22 commits à frente e 55 atrás da main (diverged); não é mergeable. Precisa rebase/port controlado antes de nova revisão. Continua Draft e ping-only.
