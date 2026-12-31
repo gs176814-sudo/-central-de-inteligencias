@@ -2100,3 +2100,52 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - O tamanho de contexto anunciado por um modelo não equivale a tokens/minuto ou requisições/dia disponíveis no plano gratuito.
 - Nenhuma alteração foi ainda implementada, testada, integrada ou publicada como parte deste plano.
 - Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## Implementação e publicação da arquitetura de três etapas — PR #230 — 31/12/2026
+
+### Estado de entrega
+- [x] PR #230 integrada por squash à main: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/230.
+- [x] Merge commit: `1b313ee6ae5757cec2371908f36bf3166c436780`.
+- [x] Branch de implementação: `feat/three-agent-market-review`; a branch preliminar `fix/agent-runtime-payload-budget` não é a branch final integrada.
+- [x] Fluxo padrão alterado para até três chamadas sequenciais: Analista de Mercado → Revisor Cético e de Risco → Gerente-Geral.
+- [x] Funções de macro/notícias, técnica, volume, liquidez e risco continuam como módulos determinísticos/de dados do snapshot; não geram uma chamada LLM individual obrigatória em cada análise.
+- [x] O Revisor recebe snapshot de mercado e análise primária; o Gerente recebe análise, revisão independente e gates.
+- [x] Falha do Analista ou do Revisor interrompe as etapas seguintes e gera estado inconclusivo/bloqueado; não mascara falha como “sem oportunidade”.
+- [x] Gate determinístico exige validação independente aprovada e revisão `clear` antes de qualquer proposta paper.
+- [x] Diário de previsões ajustado para exigir os dois especialistas obrigatórios e o Gerente, não os seis papéis antigos.
+- [x] Interface e histórico atualizados para as três etapas. Relatório determinístico separado passou a ser descrito como sete módulos analíticos, não sete chamadas LLM.
+
+### Correção do orçamento de contexto
+- [x] Removido o limite rígido anterior de 16 KB que causava `Conteúdo da análise excedeu o limite interno seguro após compactação`.
+- [x] Novo orçamento progressivo: até 13.000 bytes para conteúdo do usuário e 22.000 bytes para a requisição total, incluindo system prompt.
+- [x] Reserva de 900 tokens de saída no estimador de quota; orçamento de bytes é aproximação conservadora, não contagem exata de tokens.
+- [x] Compactação por etapas e por papel; primeiro reduz redundância, narrativa, candles excedentes, notícias e eventos.
+- [x] Contexto do Revisor preserva vetores essenciais para auditoria: SMA20/SMA50, RSI14 (51 fechamentos), níveis de 20 candles, volume de 20 candles, até 12 candles recentes e checks críticos de validação.
+- [x] Contexto do Gerente prioriza síntese, revisão, limitações e gates; evita reenviar vetores extensos já auditados.
+- [x] Chamadas serializadas para evitar rajadas de consumo de quota.
+
+### Testes, integração e publicação
+- [x] CI PR #230 run #1008 / 53011518123: 211 testes unitários aprovados; E2E responsivo desktop/mobile aprovado.
+- [x] CI PR #230 run #1009 / 53011652986: 211 testes unitários aprovados; E2E responsivo desktop/mobile aprovado.
+- [x] CI pós-merge main run #1010 / 53011861952: unit-tests e web-e2e concluídos com sucesso.
+- [x] GitHub Pages workflow #110 / 53011861950: publicação concluída com sucesso.
+- [x] Render AutoDeploy estava desligado; deploy manual executado: `dep-dcr9ch0u01pc73866h10`.
+- [x] Render deploy LIVE no commit `1b313ee6ae5757cec2371908f36bf3166c436780`.
+- [x] Logs pós-deploy: inicialização completa, GET / HTTP 200 e /health HTTP 200.
+- [x] Consulta de logs error/fatal entre 17:52:04Z e 17:53:00Z: nenhum erro novo.
+- [ ] Teste funcional autenticado pelo CEO com provedor real e dados de mercado atuais ainda não executado; CI e health check não substituem a chamada real autenticada.
+
+### Validações pendentes do CEO
+- [ ] Abrir https://central-de-inteligencias-2vea.onrender.com com sessão autenticada.
+- [ ] Executar análise de BTC/USDT e confirmar três etapas, fonte, venue, timeframe, preço e timestamps atuais.
+- [ ] Executar análise de BNB/BRL ou outro ativo e confirmar que não retorna o erro de limite de payload/compactação.
+- [ ] Conferir que o Revisor apresenta gate e evidências, e que o Gerente-Geral entrega a síntese final.
+- [ ] Confirmar que uma etapa indisponível resulta em análise inconclusiva/bloqueada, sem falsa conclusão.
+- [ ] Confirmar que nenhuma posição simulada é aberta automaticamente e que execução financeira real permanece desabilitada.
+
+### Limites ainda explícitos
+- A meta de até quatro análises completas por dia é uma referência operacional, não um limite persistente implementado pela aplicação. Não foi criado contador diário compartilhado de análises; os limites e rate limits dos provedores continuam aplicáveis.
+- O tamanho de contexto anunciado pelo modelo não equivale a TPM/RPD gratuito disponível. Quotas dependem da conta e do provedor.
+- Não foi feita chamada autenticada a provedores de IA em produção nesta publicação; o CEO precisa executar o teste funcional no app.
+- Execução financeira real continua desabilitada; nenhuma ordem real foi enviada.
