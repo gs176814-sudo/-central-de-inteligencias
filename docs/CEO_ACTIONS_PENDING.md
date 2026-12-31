@@ -471,3 +471,13 @@ Limite: consulta Futures nesta correção apresenta contexto público de derivat
 - [x] PR #230 integrada; CI PR #1008/#1009 e CI pós-merge #1010 aprovados; GitHub Pages #110 sucesso.
 - [x] Render deploy `dep-dcr9ch0u01pc73866h10` LIVE; /health e GET / HTTP 200; nenhum erro novo no intervalo pós-deploy consultado.
 - Segurança: nenhuma ordem real enviada; execução real desabilitada.
+
+
+## Nova prioridade aprovada — 31/12/2026 (implementação em andamento)
+- [ ] Revisar PR e CI da análise gráfica prioritária.
+- [ ] Validar price action com candles OHLCV reais: tendência, suportes/resistências, consolidação, rompimentos/retestes, engolfo de alta/baixa, martelo, estrela cadente, pin bar e doji.
+- [ ] Confirmar que ausência de notícias ou indicadores opcionais não gera automaticamente SEM ENTRADA.
+- [ ] Confirmar classificação de oportunidades forte/moderada/antecipada e exposição explícita das limitações.
+- [ ] Testar proposta paper hipotética com stop, alvo e RR; nenhuma posição deve ser aberta automaticamente.
+- [ ] Após CI verde e merge, executar deploy manual Render e verificar /health/logs.
+- [ ] CEO: teste autenticado em diferentes ativos/timeframes; registrar todos os resultados prospectivos, inclusive sinais perdedores.
