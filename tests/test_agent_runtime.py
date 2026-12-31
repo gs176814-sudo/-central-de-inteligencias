@@ -15,6 +15,18 @@ from central.agent_runtime import (
 
 
 class AgentRuntimeTests(unittest.TestCase):
+    def test_neutral_opportunity_grade_is_preserved_without_trade_plan(self):
+        result = _validated_trade_plan(
+            json.dumps({
+                "status": "sem_entrada", "opportunity_grade": "neutra",
+                "direction": None, "reason": "Estrutura em consolidação, sem direção clara.",
+            }),
+            {"symbol": "EURUSD", "interval": "15m"},
+        )
+        self.assertEqual(result["status"], "sem_entrada")
+        self.assertEqual(result["opportunity_grade"], "neutra")
+        self.assertIn("consolidação", result["reason"])
+
     def test_reports_unconfigured_without_secret(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(runtime_status()["configured"])
