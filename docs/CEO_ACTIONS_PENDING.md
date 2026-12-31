@@ -214,3 +214,11 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - Teste de escrita isolado executado em transação: criação de tabela TEMP, INSERT de uma linha, SELECT confirmando a linha e ROLLBACK. Resultado: 1 linha inserida e lida; transação revertida, sem tabela ou registro permanente.
 - Isso comprova leitura e escrita transacional do endpoint Neon. **Não comprova que o Render esteja ligado a esse mesmo projeto**, porque o valor de `CENTRAL_DATABASE_URL` não foi lido nem compartilhado. Falta confirmar no painel o Environment Group e o projeto associado, e fazer teste integrado pela aplicação.
 - O Render não apresentou registros de chamada `/api/market/report` na janela consultada de 31/12; portanto, a validação do clique/geração com sessão CEO continua pendente.
+
+
+## Continuidade da avaliação automática — evidência adicional 31/12/2026
+
+- Foram encontrados 13 runs agendados recentes do workflow `Scheduled forecast evaluation`, todos concluídos com `success` entre 00:50 e 12:10 UTC em 31/12.
+- Último run inspecionado: `52962170494`, event `schedule`, concluído `success`; chamada autenticada à rota de avaliação retornou HTTP 200.
+- Resultado desse run: `updated=1`, `pending=6`, `errors=0`, `processing_status=evaluated`; artifact `18328658084` publicado.
+- Isso comprova execução agendada recorrente e processamento sem erro nessa janela. Não comprova esgotamento do histórico nem validade estatística/desempenho preditivo; a validação estatística permanece pendente.
