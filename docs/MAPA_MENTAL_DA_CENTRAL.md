@@ -1449,3 +1449,55 @@ Observação do workflow: o run #52856267940 terminou success, mas as etapas de 
 - Polling por alarmes do Chrome (intervalo nominal de 30 segundos); o navegador pode atrasar a execução ao suspender o service worker.
 - A extensão não consegue garantir que um clique produziu a alteração visual esperada; a confirmação visual exige abrir a aba no Chrome do CEO.
 - Não declarar autonomia ponta a ponta concluída até o pareamento e o teste real acima.
+
+
+## Atualização de execução — PR #202: robustez walk-forward, evidência de custos e proveniência — 31/12/2026
+
+### Escopo implementado na branch
+- [x] Seleção de parâmetros walk-forward com score robusto: mediana dos retornos líquidos internos menos 1,4826 × MAD, penalizando instabilidade entre blocos.
+- [x] Gate de evidência OOS: menos de 5 folds ou menos de 30 trades OOS recebe `insufficient_oos_evidence`.
+- [x] Resultados rotulados como descritivos; `statistical_validation=not_established`. Atingir os mínimos operacionais não é prova de significância nem de vantagem estatística.
+- [x] Spread do backtest explicitamente identificado como premissa informada, aplicado simetricamente na entrada e saída; não é spread histórico observado.
+- [x] Proveniência estruturada `market_data_source` priorizada em relação a rótulos humanos, preservando fallback para registros legados explicitamente identificados.
+- [x] Avaliação histórica por horizonte maduro, sem tratar horizonte futuro como indisponível antes do vencimento.
+- [x] Origem desconhecida/não suportada não é presumida como Binance; nenhum proxy cruzado é usado.
+- [x] Resumos separam origem estruturada, rótulo, ativo, timeframe, provedor IA, regime, direção e horizonte.
+- [x] Interface exibe status OOS, razões de insuficiência, score robusto/MAD, tipo estruturado de fonte e ressalva sobre spread.
+
+### PR e commits
+- PR #202: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/202
+- Branch: `feat/statistical-evidence-forecast-provenance`.
+- HEAD validado no CI: `b08113b1aac182bacebaef327bffd75748402a63`.
+- PR aberta, não integrada no momento deste registro.
+- 9 arquivos alterados; 18 commits na branch segundo metadados do PR. Não considerar deploy/publicação concluídos.
+
+### Histórico de testes — registrar para evitar repetição desnecessária
+CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `success`; HEAD `b08113b1aac182bacebaef327bffd75748402a63`.
+- Job `unit-tests`: aprovado.
+  - 17 testes em 0,871 s.
+  - 52 testes em 5,126 s.
+  - 36 testes em 0,030 s.
+  - 18 testes em 0,005 s.
+  - 46 testes em 2,800 s.
+  - Total: 169 testes unitários nos cinco módulos selecionados.
+- Job `web-e2e`: aprovado; 4 testes Chromium em 1,427 s:
+  - desktop viewport e captura visual;
+  - mobile viewport e captura visual;
+  - navegação primária sem reload;
+  - skip link e navegação por teclado.
+- Artefato visual: `central-web-visual-checks`, ID `18289852835`, 813.395 bytes, retenção de 7 dias a partir do run.
+- Avisos não bloqueantes nos logs: depreciação Node.js 20 em actions e avisos de depreciação Python/Node; nenhum teste falhou.
+- Regra: não repetir esses 173 testes no mesmo HEAD sem alteração de código, alteração de dependências/ambiente ou exigência de CI. Se houver mudança posterior, executar apenas a suíte afetada localmente/CI conforme o workflow e registrar o novo HEAD e resultado.
+
+### Limitações e pendências que permanecem
+- [ ] PR #202 ainda precisa de revisão final, integração e publicação; CI verde não significa deploy.
+- [ ] Spread de saída histórico real permanece não observado: requer série bid/ask sincronizada no tempo com os candles/eventos. O simulador atual continua usando premissa explícita.
+- [ ] A amostra atual de até 999 candles continua limitada. Os limites de 5 folds/30 trades são gates operacionais mínimos, não prova estatística.
+- [ ] Para inferência estatística mais forte ainda faltam período OOS independente maior, análise de dependência temporal/previsões sobrepostas, múltiplos testes, sensibilidade a custos e validação fora da amostra em outros regimes.
+- [ ] Avaliação histórica por plataforma depende de candles futuros persistidos da mesma origem; não substituir MT5/CSV por Binance.
+- [ ] Avaliação automática agendada continua condicionada à configuração do secret `CENTRAL_CEO_TOKEN`; run anterior #52856267940 teve sucesso técnico, mas pulou avaliação/publicação por ausência do secret.
+- [ ] Validar em produção, após merge/deploy, os endpoints e a interface com sessão CEO autenticada. Não solicitar nem registrar token no chat.
+
+### Estado de segurança
+- Execução financeira real permanece desabilitada.
+- Nenhuma ordem foi enviada; mudanças são de análise, simulação, avaliação e apresentação de evidências.
