@@ -83,17 +83,40 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect changes that affect the web interface
+        id: web-changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" "$GITHUB_SHA" | grep -Eq '^(central/web/|tests/e2e/|tests/test_.*web.*\\.py$)'; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Chromium E2E: no web UI or E2E test files changed."
+          fi
       - uses: actions/setup-python@v5
+        if: steps.web-changes.outputs.web == 'true'
         with:
           python-version: "3.12"
       - name: Install browser test runner
+        if: steps.web-changes.outputs.web == 'true'
         run: python -m pip install --disable-pip-version-check "playwright==1.55.0"
       - name: Install Chromium
+        if: steps.web-changes.outputs.web == 'true'
         run: python -m playwright install --with-deps chromium
       - name: Run responsive visual and end-to-end checks
+        if: steps.web-changes.outputs.web == 'true'
         run: python -m unittest discover -s tests/e2e -p "test_*.py" -v
       - name: Upload desktop and mobile screenshots
-        if: always()
+        if: always() && steps.web-changes.outputs.web == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: central-web-visual-checks
