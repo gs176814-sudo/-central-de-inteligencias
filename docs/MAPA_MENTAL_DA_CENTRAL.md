@@ -1586,3 +1586,17 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 - [x] Job E2E passou com execução dos testes ignorada por não haver alteração web. Não contar como E2E executado.
 - [x] Não repetir a suíte completa; mudança restrita a teste.
 - [x] Validação externa adicional: Binance USD-M Futures 24h ticker BTCUSDT e Options 24h ticker BTC-261231-52250-C responderam com dados; isso não comprova a conectividade do processo Render.
+
+## Entrega adicional — PRs #208–#210 — 31/12/2026
+
+- [x] PR #208: painel Options agora exibe “—” para valores indisponíveis, sem NaN/zero. CI #889: 36 unitários + 4 E2E.
+- [x] PR #209: ticker 24h para dois contratos amostrais Options (volume contratos, amount quote, variação e trade count). CI #891: 91 unitários + 4 E2E.
+- [x] PR #210: ticker Spot 24h com validação de símbolo, volumes, preço, bid/ask e frescor de 120s; anexado à análise Spot e ao relatório integrado de sete papéis. CI #892: 542 unitários da suíte completa; E2E ignorado por não haver alteração web.
+- [x] PR #210 merge commit 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc.
+- [x] Deploy combinado dep-dcqqv7n40ujc73br7k20 live; startup completo e /health HTTP 200.
+- [x] Render Free, AutoDeploy off; nenhum serviço pago adicionado.
+- [x] Cross Margin: variável BINANCE_API_KEY presente; permissão MARKET_DATA e chamada autenticada pendentes.
+- [x] MT5: ponte read-only implementada/testada; MT5_BRIDGE_TOKEN ausente e terminal não pareado.
+- [x] IQ Option/Quotex: CSV manual implementado/testado com fixtures; falta arquivo real de cada plataforma.
+- [ ] CEO: validar painéis Binance com sessão autenticada no Render; configurar token MT5 e parear; importar CSV real IQ Option e Quotex.
+- Segurança: nenhuma ordem real enviada; execução financeira real desabilitada.
