@@ -58,10 +58,28 @@ def matured_pending_horizons(record: dict[str, Any], now: datetime | None = None
 
 
 def fetch_evaluation_candles(
-    symbol: str, observed_at: str, now: datetime | None = None
+    symbol: str, observed_at: str, now: datetime | None = None,
+    market_data_source: str = "Binance Spot",
 ) -> list[list]:
-    """Fetch one bounded 5-minute candle window covering all forecast horizons."""
+    """Fetch source-specific closed 5m candles; never substitute another venue."""
     symbol = str(symbol or "").strip().upper()
+    source = str(market_data_source or "").strip()
+    if source.startswith("Kraken Spot"):
+        from central.kraken_spot import fetch_spot_ohlc
+        try:
+            candles, _ = fetch_spot_ohlc(symbol, "5m", 500)
+            return candles
+        except Exception as exc:
+            raise MarketDataError("Falha ao obter candles 5m da Kraken para avaliar previsão (" + type(exc).__name__ + ").") from exc
+    if source.startswith("OKX Spot"):
+        from central.okx_spot import fetch_spot_ohlc
+        try:
+            candles, _ = fetch_spot_ohlc(symbol, "5m", 500)
+            return candles
+        except Exception as exc:
+            raise MarketDataError("Falha ao obter candles 5m da OKX para avaliar previsão (" + type(exc).__name__ + ").") from exc
+    if not (source == "Binance Spot" or source.startswith("Binance Spot ")):
+        raise ValueError("Fonte sem avaliador histórico público autorizado.")
     if not SYMBOL_PATTERN.fullmatch(symbol):
         raise ValueError("Símbolo inválido para avaliar previsão.")
     observed = _parse_aware(observed_at)
@@ -188,7 +206,7 @@ def apply_forecast_evaluation(
             "market_data_source": _forecast_market_data_source(updated),
             "evaluation_interval": (
                 EVALUATION_INTERVAL
-                if _forecast_market_data_source(updated).startswith("Binance Spot")
+                if _forecast_market_data_source(updated).startswith(("Binance Spot", "Kraken Spot", "OKX Spot"))
                 else str(updated.get("interval") or "unknown")
             ),
             "return_basis": "Gross price change; excludes fees, spread, funding and slippage.",
@@ -251,7 +269,8 @@ def evaluate_market_forecast(
         return record
 
     source_type = _forecast_market_data_source(record)
-    if source_type != "Binance Spot" and not source_type.startswith("Binance Spot "):
+    supported_source = source_type.startswith(("Binance Spot", "Kraken Spot", "OKX Spot"))
+    if not supported_source:
         updated = json.loads(json.dumps(record, ensure_ascii=False))
         current = _now_utc(now)
         observed = _parse_aware(_forecast_anchor(updated))
@@ -260,7 +279,7 @@ def evaluate_market_forecast(
             evaluation = {}
         reason = (
             "Fonte histórica não disponível para avaliação automática. "
-            "A Central não usa candles Binance como proxy de MT5, CSV ou origem desconhecida."
+            "A Central não usa candles de outra corretora como proxy de MT5, CSV ou origem desconhecida."
         )
         for horizon in matured:
             state = evaluation.get(horizon)
@@ -278,8 +297,14 @@ def evaluate_market_forecast(
         updated["evaluation_last_checked_at"] = current.isoformat()
         return updated
 
-    candles = fetch_evaluation_candles(record.get("symbol", ""), _forecast_anchor(record), now)
-    return apply_forecast_evaluation(record, candles, now)
+    candles = fetch_evaluation_candles(
+        record.get("symbol", ""), _forecast_anchor(record), now,
+        market_data_source=source_type,
+    )
+    return apply_forecast_evaluation(
+        record, candles, now,
+        source_label=source_type + " public 5m candle close",
+    )
 
 
 def _wilson_interval(correct: int, total: int, z: float = 1.96) -> tuple[float, float]:
