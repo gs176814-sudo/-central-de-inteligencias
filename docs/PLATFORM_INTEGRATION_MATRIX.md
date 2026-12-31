@@ -12,8 +12,8 @@
 ## Evidência adicional de validação — 31/12/2026
 
 - Binance Spot: conector read-only respondeu exchangeInfo (BTCUSDT em TRADING, Spot permitido), ticker de preço, aggregate trades, livro com 20 níveis por lado e candles 1h. Isso valida o conector usado nesta conversa, não prova que o processo Render tem a mesma rota de rede. Restrições regionais previamente observadas continuam respeitadas; não usar proxy/rota alternativa para contorná-las.
-- Binance USD-M Futures: conector read-only respondeu mark/index/funding, open interest, livro e histórico recente de funding para BTCUSDT. PR #206 acrescentou livro e ticker 24h ao backend; publicação confirmada.
-- Binance Options: conector read-only respondeu índice BTCUSDT, mark/Greeks e livro do contrato consultado. PR #206 acrescentou amostra limitada de livros ao backend; publicação confirmada.
+- Binance USD-M Futures: conector read-only respondeu mark/index/funding, open interest, livro, histórico recente de funding e ticker 24h para BTCUSDT. PR #206 acrescentou livro e ticker 24h ao backend; publicação confirmada.
+- Binance Options: conector read-only respondeu índice BTCUSDT, mark/Greeks, livro e ticker 24h do contrato BTC-261231-52250-C. PR #206 acrescentou amostra limitada de livros ao backend; publicação confirmada.
 - Cross Margin: BINANCE_API_KEY existe entre os nomes de variáveis do Render; nenhum valor foi lido. A permissão MARKET_DATA e a resposta live do endpoint ainda precisam ser validadas com sessão CEO autenticada.
 - MT5: código da ponte local usa apenas symbol_select, symbol_info_tick e copy_rates_from_pos, pula o candle em formação e não chama account/positions/orders/order_send/login. MT5_BRIDGE_TOKEN não está configurado no Render; terminal local ainda não pareado.
 - IQ Option/Quotex: importação CSV manual e validação de candles estão implementadas; testes usam fixtures controladas. Falta validar arquivo real exportado de cada plataforma. Não há integração contínua/API oficial presumida.
