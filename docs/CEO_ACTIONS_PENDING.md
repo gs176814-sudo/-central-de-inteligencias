@@ -1,8 +1,18 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Revisão:** 30/12/2026 após PRs #173–#188; deploy #186/#187 em andamento; PR #188 aguarda próximo deploy; cron depende do secret CEO.  
+**Revisão:** 31/12/2026, após PRs #206–#213; a PR #212 continua Draft; PR #213 integrada. A atualização vigente abaixo prevalece sobre os registros históricos de 30/12.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
 **Regra:** não compartilhar tokens, senhas, chaves de API ou connection strings no chat, issues ou repositório.
+
+
+## Estado vigente — 31/12/2026
+
+- Main contém a PR #213 integrada; merge commit `9fcdf77f71795d979f5b4b54d13dba72a166d281`.
+- CI da PR #213: run #921 `52960469788` success; CI pós-merge main: run #924 `52960680412` success.
+- PR #212: hardening e limite de fila validados no run #919; permanece Draft, sem merge ou deploy.
+- **Simulador:** gateway dry-run, máquina de estados, cenários de falha, revisão dos gates simulados, atomicidade, ledger persistente opcional e recuperação após reinício concluídos. Evidências detalhadas no mapa mental e em `docs/EXECUTION_STATE_MACHINE.md`.
+- **Limite de escopo:** validação de saldo, filtros, mercado, cotação, spread, profundidade e risco ainda usa evidências de entrada do simulador; não é validação independente numa corretora. Testnet e revisão independente continuam pendentes antes de qualquer discussão sobre execução real.
+- PR #213 não exigiu deploy Render: não alterou rotas, interface, adaptadores ou conectores de runtime. Execução financeira real permanece desabilitada.
 
 ## Estado atual — evidência técnica
 
