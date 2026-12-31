@@ -14,8 +14,14 @@ O módulo `central.kraken_spot` consulta exclusivamente endpoints públicos da K
 - Pares usam a nomenclatura pública Kraken (ex.: `XBTUSD` para BTC/USD).
 - Volume 24h é janela móvel, não volume de candle; livro é snapshot, não garantia de execução.
 
+## Integração na API
+A rota CEO autenticada `GET /api/market/kraken?pair=XBTUSD` expõe o contexto público read-only. A rota não consulta conta privada e sempre devolve `execution=disabled`.
+
 ## Limites
-Este primeiro adaptador não implementa candles OHLC, trades históricos, autenticação, saldo, posições, margem ou execução. A conexão de rede live deve ser validada no ambiente permitido; testes automatizados usam respostas simuladas e não provam conectividade de produção.
+Este primeiro adaptador não implementa candles OHLC, trades históricos, autenticação, saldo, posições, margem ou execução. A conexão de rede live deve ser validada no ambiente permitido; testes automatizados usam respostas simuladas e não provam conectividade de produção. O conector ainda precisa ser ligado ao seletor de fonte/radar/interface antes de ser tratado como fonte de análise integrada.
 
 ## Testes
-`python -m unittest tests.test_kraken_spot -v`
+- `tests/test_kraken_spot.py`: 6 cenários do adaptador.
+- `tests/test_kraken_spot_api.py`: 3 cenários da rota autenticada.
+- CI inicial do HEAD de implementação `035f53d679c5b1ba62b637f59de61b1999bc8831`: run `52963226096` concluído com sucesso; 576 testes unitários, incluindo os 9 testes Kraken. E2E web corretamente ignorado porque não houve alteração visual.
+- A branch foi sincronizada com a main por merge commit `5c2e84ae94fa13abc53bd0dc6007a9c1886c8bd0`; validar novamente o HEAD final antes do merge.
