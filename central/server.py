@@ -2652,7 +2652,7 @@ def _build_market_agent_review(
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
         snapshot["platform_mode"] = platform_mode or (
-            "binary_options" if str(data_source).startswith("Manual CSV:") and venue in {"IQ Option", "Quotex"}
+            "binary_options" if str(data_source) in {"Manual CSV: IQ Option", "Manual CSV: Quotex"} or (str(data_source).startswith("Manual CSV:") and venue in {"IQ Option", "Quotex"})
             else "forex_chart" if data_source == "MetaTrader5" and re.fullmatch(r"(?:EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(?:USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)", symbol)
             else "spot"
         )
@@ -4081,7 +4081,7 @@ def _format_manager_market_review(
     elif plan.get("opportunity_grade") == "neutra":
         lines.append("CENÁRIO NEUTRO / EM OBSERVAÇÃO — " + str(plan.get("reason") or "sem direção suficientemente clara."))
     else:
-        lines.append("SEM OPORTUNIDADE CLASSIFICADA — " + str(plan.get("reason") or "os critérios não sustentaram um cenário."))
+        lines.append("SEM ENTRADA — " + str(plan.get("reason") or "os critérios não sustentaram um cenário."))
     manual_signal = review.get("manual_signal") if isinstance(review.get("manual_signal"), dict) else {}
     if manual_signal:
         lines.append(
