@@ -766,18 +766,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "Inclua ativo, venue, timeframe, preço, timestamps, evidências e limitações. Compare todos os timeframes em multi_timeframe_context quando houver. Não invente probabilidades."
     )
 
-    if snapshot.get("platform_mode") == "binary_options":
-        analyst_task = (
-            "Você está analisando opções binárias (IQ Option/Quotex). Use abordagem distinta de Spot/Futures: "
-            "price action e leitura de candles são soberanos. Priorize sequência de candles fechados, corpo e pavios, "
-            "rejeição de níveis, consolidação/expansão, rompimento falso/verdadeiro, engolfo, pin bar, doji, "
-            "topos/fundos e contexto dos timeframes curtos. Avalie fluxo somente pelo que o feed realmente oferece; "
-            "volume de ticks não é volume negociado centralizado. Ignore notícias e macro como critérios de entrada "
-            "ou veto; só registre evento extraordinário como risco de volatilidade se isso estiver explicitamente "
-            "nos dados. Compare os timeframes recebidos e classifique oportunidade forte, moderada, neutra/em "
-            "observação ou nenhuma. Não invente expiração, payout, probabilidade ou CALL/PUT."
-        )
-        reviewer_task = (
+    reviewer_task = (
             "Audite a análise de opções binárias com foco em integridade OHLC, candles fechados, pavios, rejeições, "
             "consolidação, rompimentos, níveis e coerência entre timeframes. Notícias e macro não são gates para "
             "esta classe; ausência deles nunca bloqueia o cenário. Verifique se volume/fluxo foi descrito sem "
@@ -823,6 +812,18 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "direction (long|short|null), entry, stop_loss, take_profit, reason, invalidation, validation_status, "
         "reviewer_gate, synthesis_gate. Se não houver proposta, diferencie sem oportunidade de análise inconclusiva."
     )
+
+    if snapshot.get("platform_mode") == "binary_options":
+        analyst_task = (
+            "Você está analisando opções binárias (IQ Option/Quotex). Use abordagem distinta de Spot/Futures: "
+            "price action e leitura de candles são soberanos. Priorize sequência de candles fechados, corpo e pavios, "
+            "rejeição de níveis, consolidação/expansão, rompimento falso/verdadeiro, engolfo, pin bar, doji, "
+            "topos/fundos e contexto dos timeframes curtos. Avalie fluxo somente pelo que o feed realmente oferece; "
+            "volume de ticks não é volume negociado centralizado. Ignore notícias e macro como critérios de entrada "
+            "ou veto; só registre evento extraordinário como risco de volatilidade se isso estiver explicitamente "
+            "nos dados. Compare os timeframes recebidos e classifique oportunidade forte, moderada, neutra/em "
+            "observação ou nenhuma. Não invente expiração, payout, probabilidade ou CALL/PUT."
+        )
 
 
     analyst_started = time.monotonic()
