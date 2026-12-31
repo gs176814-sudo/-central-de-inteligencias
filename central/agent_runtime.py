@@ -11,7 +11,6 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore, Lock
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -31,7 +30,7 @@ MAX_USER_CONTENT_BYTES = 13_000
 MAX_REQUEST_BYTES = 22_000
 MAX_COMPLETION_TOKENS = 900
 MAX_AGENT_CONCURRENCY = 1
-PROVIDER_CALL_LIMIT = BoundedSemaphore(1)  # Groq remains serialized independently of group parallelism.
+PROVIDER_CALL_LIMIT = BoundedSemaphore(1)  # Serialize provider calls to avoid bursty quota consumption.
 # Conservative ceiling of roughly 9.8 request starts/minute; actual quotas are account-specific.
 MIN_PROVIDER_REQUEST_INTERVAL_SECONDS = 6.1
 _PROVIDER_RATE_LOCK = Lock()
@@ -627,20 +626,6 @@ def _call_agent_timed(role: str, task: str, context: dict[str, Any], prior: list
         }
     result["latency_ms"] = round((time.monotonic() - started) * 1000)
     return result
-
-
-def _run_agent_group(group_name: str, tasks: list[tuple[str, str]], snapshot: dict[str, Any],
-                     prior: list[dict] | None = None) -> list[dict]:
-    """Run a three-specialist group while respecting the shared provider semaphore."""
-    with ThreadPoolExecutor(max_workers=min(len(tasks), MAX_AGENT_CONCURRENCY)) as executor:
-        futures = [
-            executor.submit(_call_agent_timed, role, task, snapshot, prior)
-            for role, task in tasks
-        ]
-        results = [future.result() for future in futures]
-    for result in results:
-        result["group"] = group_name
-    return results
 
 
 def _snapshot_freshness_reason(snapshot: dict[str, Any], now: datetime | None = None) -> str | None:
