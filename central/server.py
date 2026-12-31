@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, evaluate_radar_data_gates, fetch_klines, fetch_order_book, validate_request
+from central.market_intelligence import MarketDataError, analyze_klines, analyze_order_book, evaluate_radar_data_gates, fetch_klines, fetch_order_book, fetch_spot_24h_ticker, validate_request
 from central.analysis_workflow import build_integrated_report
 from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapshot
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback, summarize_forecast_feedback
@@ -82,6 +82,24 @@ def _attach_market_data_consistency(snapshot: dict[str, Any], liquidity: dict[st
     except (KeyError, TypeError, ValueError, OverflowError):
         snapshot["liquidity"] = liquidity
         snapshot["liquidity_status"] = "available_consistency_unverified"
+
+
+def _attach_spot_24h_ticker(snapshot: dict[str, Any], symbol: str) -> None:
+    """Attach optional rolling 24h Spot context without blocking the technical report."""
+    try:
+        ticker = fetch_spot_24h_ticker(symbol)
+        ticker["last_price_vs_closed_candle_pct"] = (
+            round((ticker["last_price"] / float(snapshot["price"]) - 1.0) * 100.0, 6)
+            if float(snapshot.get("price") or 0) > 0 else None
+        )
+        snapshot["spot_24h_ticker"] = ticker
+    except (MarketDataError, ValueError, KeyError, TypeError, OverflowError) as exc:
+        snapshot["spot_24h_ticker"] = {
+            "status": "unavailable",
+            "symbol": str(symbol or "").strip().upper(),
+            "reason": str(exc)[:180],
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }
 
 
 class RequestSizeLimitMiddleware:
@@ -1816,6 +1834,7 @@ def market_analysis(
             snapshot["market"] = "Binance Spot"
             snapshot["source"] = "Binance Spot public candles"
             snapshot["volume_source"] = "Binance Spot base-asset traded volume (closed kline)"
+            _attach_spot_24h_ticker(snapshot, symbol)
 
         freshness_reason = _snapshot_freshness_reason(snapshot)
         snapshot["freshness_status"] = "fresh" if not freshness_reason else "stale"
@@ -3394,6 +3413,7 @@ def integrated_market_report(
     try:
         candles = fetch_klines(symbol, interval, limit)
         snapshot = analyze_klines(symbol.strip().upper(), interval, candles)
+        _attach_spot_24h_ticker(snapshot, symbol)
         try:
             _attach_market_data_consistency(snapshot, analyze_order_book(fetch_order_book(symbol)))
         except (MarketDataError, ValueError):
