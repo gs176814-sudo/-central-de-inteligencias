@@ -51,6 +51,13 @@ async function poll(){
   await fetch(API+"/api/browser/device/result",{method:"POST",headers:{Authorization:"Bearer "+s.deviceToken,"Content-Type":"application/json"},body:JSON.stringify({command_id:command.id,lease_token:command.lease_token,status:result.ok?"completed":"failed",result})});
  }catch(e){/* transient network errors are retried by the next alarm */}finally{polling=false;}
 }
+chrome.tabs.onUpdated.addListener(async(tabId,change,tab)=>{
+ if(!change.url)return;
+ const s=await getState();
+ if(tabId!==s.authorizedTabId||!s.authorizedOrigin)return;
+ try{if(new URL(change.url).origin!==s.authorizedOrigin)await chrome.storage.local.set({authorizedTabId:null,authorizedOrigin:null});}
+ catch{await chrome.storage.local.set({authorizedTabId:null,authorizedOrigin:null});}
+});
 chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create("central-browser-poll",{periodInMinutes:0.5}));
 chrome.runtime.onStartup.addListener(()=>chrome.alarms.create("central-browser-poll",{periodInMinutes:0.5}));
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==="central-browser-poll")poll();});
