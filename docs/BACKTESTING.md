@@ -1,6 +1,6 @@
 # Backtesting e walk-forward — metodologia e limites
 
-**Escopo atual:** Binance Spot público, long-only, simulação sem ordens. O histórico OHLCV não contém bid/ask histórico; spread é uma premissa explícita informada pelo usuário.
+**Escopo atual:** Binance Spot e Kraken Spot públicos, long-only, simulação sem ordens. Binance suporta até 3.000 candles fechados; Kraken Spot suporta até 500 candles fechados por resposta na integração atual. O histórico OHLCV não contém bid/ask histórico; spread é uma premissa explícita informada pelo usuário.
 
 ## Backtest SMA20/SMA50
 
@@ -51,3 +51,13 @@ O backtest OHLC não contém bid/ask histórico. Portanto, o spread usado no wal
 ## Interpretação
 
 Retorno, taxa de acerto, fator de lucro e drawdown são resultados de simulação sob premissas explícitas. Não são PnL real nem recomendação operacional. Comparar estratégias somente com custos equivalentes, períodos comuns e benchmarks adequados; evitar escolher parâmetros e declarar desempenho usando a mesma amostra.
+
+
+## Seleção de venue no backtest
+
+- O endpoint recebe `source=binance_spot` (padrão) ou `source=kraken_spot`; a origem é explícita e não há fallback cruzado entre corretoras.
+- Binance Spot usa o histórico paginado já validado, até 3.000 candles fechados.
+- Kraken Spot usa OHLC público da própria Kraken e está limitado a 500 candles fechados por execução na integração atual. Se a API retornar menos candles que o solicitado, a simulação é bloqueada por histórico incompleto.
+- A Kraken fornece volume base e metadados de VWAP/contagem de negócios; não fornece taker-buy volume no OHLC público. Essa variável não é estimada nem substituída por dados Binance.
+- O spread bid-ask histórico não está disponível no OHLC público; spread, taxas e slippage permanecem premissas explícitas do usuário, não observações históricas.
+- Resultados de venues diferentes devem ser avaliados separadamente. Não combinar amostras ou volumes de Binance e Kraken como um único mercado.

@@ -400,3 +400,15 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - [ ] Publicar backend no Render após autorização/revisão do CEO.
 - [ ] Validar ticker, livro e OHLC live pelo Render em região elegível.
 - [ ] Integrar Kraken ao backtest/walk-forward histórico e radar multiactivo (limite público OHLC: até 720 candles fechados por resposta; não equivale ao histórico de 3.000 candles da Binance).
+
+
+## Kraken Spot — backtest, walk-forward e radar multiactivo em desenvolvimento (PR #217)
+
+- PR #217: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/217.
+- Acrescenta `source=kraken_spot` explícito aos endpoints de backtest e walk-forward; Binance permanece o padrão e continua com seu histórico paginado até 3.000 candles.
+- Kraken usa somente OHLC público da própria venue, limitado a 500 candles fechados por execução nesta integração; histórico incompleto bloqueia o cálculo.
+- UI de backtest permite selecionar Binance ou Kraken e mostra limites distintos; o símbolo padrão é ajustado entre BTCUSDT e XBTUSD quando o usuário troca a fonte.
+- Radar multiactivo passa a oferecer oito pares Kraken (XBTUSD, ETHUSD, SOLUSD, XRPUSD, ADAUSD, DOGEUSD, LINKUSD e LTCUSD), sempre consultando OHLC e livro da própria Kraken. Sem fallback ou agregação com Binance.
+- Kraken não fornece taker-buy no endpoint OHLC; o campo permanece indisponível, não estimado. Spread histórico bid-ask não existe nessa fonte e continua premissa informada.
+- E2E adicionados para seleção de fonte/limites do backtest e para confirmar que as oito consultas do radar usam `source=kraken_spot`.
+- **Estado:** PR aberta, aguardando CI e revisão. Não marcar como integrado/publicado até CI verde e merge. Nenhuma ordem é enviada; execução permanece desabilitada.
