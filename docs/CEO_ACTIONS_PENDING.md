@@ -492,4 +492,4 @@ Limite: consulta Futures nesta correção apresenta contexto público de derivat
 - [ ] Confirmar que tick volume é identificado como atividade/proxy, não volume negociado centralizado; não emitir CALL/PUT ou expiração sem payout e regras da plataforma.
 - [ ] Registrar resultados reais e limitações; nenhuma ordem real ou posição simulada deve ser aberta automaticamente.
 
-Estado da PR #232: integrada (merge `f80b19d78e1fa26e886f3a328f582cc01ddbd477`); CI aprovado (640 testes); deploy Render `dep-dcrb3s0n74is739hhtk0` em andamento.
+Estado da PR #232: integrada (merge `f80b19d78e1fa26e886f3a328f582cc01ddbd477`); CI aprovado (640 testes); Render deploy `dep-dcrb3s0n74is739hhtk0` LIVE; GET `/` e `/health` HTTP 200; sem logs error/fatal no intervalo pós-deploy.
