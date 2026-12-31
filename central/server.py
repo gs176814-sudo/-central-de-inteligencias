@@ -3818,9 +3818,18 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         return None
     upper = raw.upper()
     pair = re.search(
-        r"\b([A-Z0-9]{2,12})\s*(?:/|-|\s)\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
+        r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
         upper,
     )
+    if not pair:
+        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS"}
+        for candidate in re.finditer(
+            r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            upper,
+        ):
+            if candidate.group(1) not in stopwords:
+                pair = candidate
+                break
     if not pair:
         pair = re.search(
             r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
