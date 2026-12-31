@@ -98,7 +98,7 @@ Execução financeira real permanece desabilitada. Nenhuma ordem real foi enviad
 - [x] PR #209 integrada: ticker 24h por contrato Options para os dois contratos amostrais CALL/PUT; inclui volume em contratos, amount em ativo de cotação, variação, bid/ask e trade count. CI run 52878196001: 91 unitários + 4 E2E aprovados.
 - [x] PR #210 integrada: ticker Spot 24h com validação de símbolo, volumes, preço, bid/ask, timestamps e frescor de 120 s; incluído no endpoint de análise e no relatório integrado de sete papéis, sem bloquear o relatório se indisponível. CI run 52878551699: 542 testes unitários da suíte completa aprovados; E2E corretamente ignorados por não haver alteração web.
 - Merge #210: 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc.
-- [ ] Deploy combinado das PRs #208–#210: iniciado no Render como dep-dcqqv7n40ujc73br7k20; aguardar status live e confirmar startup/health antes de marcar publicação concluída.
+- [x] Deploy combinado das PRs #208–#210: dep-dcqqv7n40ujc73br7k20 live no commit 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc; Application startup complete e /health HTTP 200.
 - [x] Serviço Render continua no plano Free; AutoDeploy desligado; nenhum serviço pago foi criado.
 
 ### Pendências CEO que continuam reais
