@@ -93,6 +93,27 @@ class AIProviderRegistryTests(unittest.TestCase):
         self.assertNotIn("include_reasoning", sent)
         self.assertEqual(result["rate_limits"]["x-ratelimit-remaining-requests"], "7")
 
+    @patch("central.ai_providers.urlopen")
+    def test_malformed_empty_provider_content_is_retryable_for_free_fallback(self, mocked):
+        class Response:
+            headers = {}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self):
+                return json.dumps({"choices": [{"message": {"role": "assistant", "content": None}}]}).encode()
+
+        mocked.return_value = Response()
+        with patch.dict(os.environ, {"GROQ_API_KEY": "private-test-key"}, clear=True):
+            with patch("central.ai_providers.time.sleep"):
+                result = call_compatible(
+                    "groq", b'{"messages":[{"role":"user","content":"Teste"}]}',
+                    "Gerente-Geral • Orquestrador", "openai/gpt-oss-20b"
+                )
+        self.assertEqual(result["status"], "indisponível")
+        self.assertTrue(result["retryable"])
+        self.assertIn("texto final ausente", result["finding"])
+        self.assertNotIn("private-test-key", json.dumps(result))
+
     def test_response_text_accepts_plain_string_and_text_parts(self):
         self.assertEqual(_response_text({"choices":[{"message":{"content":"  conclusão  "}}]}), "conclusão")
         self.assertEqual(_response_text({"choices":[{"message":{"content":[
