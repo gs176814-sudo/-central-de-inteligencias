@@ -362,9 +362,9 @@ class MarketApiRouteTests(unittest.TestCase):
         ):
             snapshot, review = _build_market_agent_review("EURUSD_otc", "1h", 100)
         self.assertEqual(snapshot["source"], "Manual CSV: Quotex")
-        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertEqual(review["trade_plan"]["status"], "analysis_only")
         self.assertFalse(review["binary_options_policy"]["trade_proposal_allowed"])
-        self.assertEqual(review["manager"]["trade_plan"]["status"], "sem_entrada")
+        self.assertEqual(review["manager"]["trade_plan"]["status"], "analysis_only")
         self.assertIn("proposal", review["manager_report"])
         self.assertIn("POLÍTICA DE EXECUÇÃO", review["manager_report"])
 
