@@ -72,3 +72,22 @@ Não iniciar nem solicitar estes testes até o CEO liberar:
 - Paper trading/backtest são simulações, não prova de lucro.
 - Distinguir implementado, integrado, implantado e validado funcionalmente.
 - Seguir o catálogo de testes do mapa mental: executar testes direcionados primeiro, ampliar somente conforme impacto e evitar repetir suites já aprovadas no mesmo SHA.
+
+## Atualização de integrações — 31/12/2026 (PR #206)
+
+- PR #206 integrada por squash em b3cd2afc072d8de7cdb9935018c0e237b1b20e86. CI run 52876658609 (#883): 98 testes unitários direcionados (9 futures + 6 options + 36 central web + 47 market API) e 4 E2E Chromium aprovados. Render deploy dep-dcqqok9ksfps73a07ojg está live; startup completo e /health HTTP 200.
+- Binance Futures: backend agora consulta mark/index/funding, open interest, livro com spread/profundidade/imbalance e ticker móvel de 24h.
+- Binance Options: backend agora consulta cadeia/IV/Greeks e livro amostral de CALL/PUT próximos do dinheiro na expiração mais próxima.
+- Binance Spot: consultas read-only do conector nesta conversa retornaram exchangeInfo, ticker, aggregate trades, livro e candles; isso não comprova a mesma rota de rede no Render. Restrições regionais continuam sem bypass.
+- Cross Margin: nome de variável BINANCE_API_KEY presente no Render (valores não lidos); falta validar permissão MARKET_DATA e resposta live do endpoint com sessão CEO autenticada.
+- MT5: ponte local read-only implementada e coberta por testes. MT5_BRIDGE_TOKEN não consta nas variáveis do Render; falta token igual no Render e no .env local, terminal aberto e pareamento real.
+- IQ Option e Quotex: importação manual CSV implementada e testada com fixtures. Falta validar um CSV real exportado de cada plataforma; não há API oficial presumida nem automação de conta.
+
+### Ações que dependem do CEO
+
+1. **Cross Margin:** conferir no painel da Binance se a API key configurada no Render possui apenas permissão de leitura de dados de mercado compatível com os endpoints usados. Não compartilhar a chave. Depois, abrir a Central autenticada e executar a consulta Cross Margin.
+2. **MetaTrader 5:** gerar localmente um token exclusivo da ponte; cadastrar o mesmo valor em Render como MT5_BRIDGE_TOKEN e em local/mt5_bridge/.env. Não enviar o token no chat. Abrir o MT5 e executar local/mt5_bridge/run.bat.
+3. **IQ Option e Quotex:** exportar candles pela própria plataforma e importar cada arquivo no painel CSV da Central para validar o formato real. Não fornecer login, senha, cookies ou tokens.
+4. **Binance Spot/Futures/Options no backend publicado:** executar os painéis com sessão CEO autenticada para confirmar que o ambiente Render consegue consultar as fontes sem contornar restrições regionais.
+
+Execução financeira real permanece desabilitada. Nenhuma ordem real foi enviada.
