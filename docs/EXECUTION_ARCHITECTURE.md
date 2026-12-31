@@ -16,7 +16,7 @@ A hospedagem atual é Render Free e o requisito de custo é R$0.
 
 - A Binance Fast API OAuth existe, mas o onboarding exige conta empresarial verificada no Binance Developer Center, Entity KYB e OAuth Security KYB aprovados, Client ID/Client Secret e escopos autorizados.
 - A criação de API key pela Fast API devolve API Key/Secret criptografadas com uma chave pública RSA do integrador; o integrador precisa descriptografar com a chave privada protegida.
-- A documentação da Fast API exige IP restriction quando qualquer permissão de trading é concedida.
+- A documentação da Fast API exige IP restriction quando qualquer permissão de trading é concedida. Para chaves HMAC criadas manualmente, a Binance informa que chaves com IP irrestrito ficam somente em leitura; outras permissões exigem restrição IP, chave autogerada RSA/Ed25519 ou alteração dos controles de segurança. A Central não deve desativar os controles de segurança.
 - Render Free usa ranges outbound compartilhados. IPs dedicados do Render exigem workspace Pro e adicional pago; portanto, não são compatíveis com o requisito R$0.
 - Não se deve contornar a restrição de IP, usar proxy compartilhado, nem habilitar chave de trading com IP irrestrito.
 
@@ -25,7 +25,7 @@ A hospedagem atual é Render Free e o requisito de custo é R$0.
 ## 3. Separação de credenciais
 
 - **Chave de leitura:** escopo USER_DATA/read-only para consultar saldo, conta e histórico; nunca habilitar saque, transferência ou trading.
-- **Chave de trading:** credencial separada, criada apenas quando a fase de execução estiver aprovada. Escopo mínimo de trading necessário; sem saque/transferência. Se a Binance agrupar Spot & Margin, não presumir isolamento Spot-only; validar permissões efetivas antes de habilitar.
+- **Chave de trading:** credencial separada, criada apenas quando a fase de execução estiver aprovada. Preferir chave autogerada Ed25519 ou RSA com private key protegida localmente, IP allowlist e somente permissão Spot necessária; sem saque/transferência. Se a Binance agrupar Spot & Margin, não presumir isolamento Spot-only; validar permissões efetivas antes de habilitar.
 - **Fast API OAuth:** caminho preferencial de onboarding se a Central obtiver aprovação empresarial/KYB da Binance. Não é requisito para a primeira fase pessoal e não pode ser anunciado como disponível antes da aprovação.
 - **Armazenamento:** AES-GCM com chave mestra separada do ciphertext; para agente local, usar Windows DPAPI/armazenamento protegido pelo sistema ou chave externa local. Segredos nunca vão para logs, navegador, localStorage, GitHub, chat ou banco em texto claro.
 
@@ -117,6 +117,8 @@ Fluxo:
 - Binance Fast API REST: https://developers.binance.info/en/docs/catalog/vip-and-institutional-oms/api/rest-api/fast-api
 - Binance Spot REST API: https://developers.binance.info/en/docs/products/spot/rest-api
 - Binance Spot filters: https://developers.binance.info/en/docs/products/spot/filters
+- Binance FAQ oficial de criação de API Keys e restrições de IP: https://www.binance.com/pt-BR/support/faq/detail/360002502072
+- Binance guia oficial de tipos de chave e permissões: https://www.binance.com/pt-BR/academy/articles/what-are-api-keys-and-security-types
 - Binance User Data Stream / executionReport: https://github.com/binance/binance-spot-api-docs/blob/master/user-data-stream.md
 - Render outbound IP ranges: https://render.com/docs/outbound-ip-addresses
 - Render dedicated IPs: https://render.com/docs/dedicated-ips
