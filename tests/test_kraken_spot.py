@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import URLError
 
-from central.kraken_spot import KrakenDataError, fetch_spot_context
+from central.kraken_spot import KrakenDataError, fetch_spot_ohlc, fetch_spot_context
 
 
 class FakeResponse:
@@ -111,6 +111,45 @@ class KrakenSpotTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertIsNone(result["ticker_24h"])
         self.assertEqual(result["data_quality"]["order_book"], "available")
+
+
+    @patch("central.kraken_spot._fetch_json")
+    def test_ohlc_returns_only_closed_candles_and_preserves_source_semantics(self, fetch):
+        base = 1767225600
+        rows = [
+            [base + index * 3600, "100", "102", "99", "101", "100.5", "12.5", "10"]
+            for index in range(61)
+        ]
+        last_completed = base + 59 * 3600
+        fetch.return_value = {"last": last_completed, "XXBTZUSD": rows}
+        candles, meta = fetch_spot_ohlc("XBTUSD", "1h", 60)
+        self.assertEqual(len(candles), 60)
+        self.assertEqual(candles[0][0], base * 1000)
+        self.assertEqual(candles[-1][0], last_completed * 1000)
+        self.assertEqual(candles[-1][5], "12.5")
+        self.assertEqual(candles[-1][6] - candles[-1][0], 3_599_999)
+        self.assertEqual(meta["venue"], "kraken")
+        self.assertEqual(meta["latest_closed_candle_trade_count"], 10)
+        self.assertEqual(meta["latest_closed_candle_vwap"], 100.5)
+        self.assertEqual(meta["taker_buy_volume"], "unavailable_from_public_OHLC")
+        fetch.assert_called_once_with("OHLC", {"pair": "XBTUSD", "interval": 60})
+
+    @patch("central.kraken_spot._fetch_json")
+    def test_ohlc_rejects_insufficient_closed_history(self, fetch):
+        base = 1767225600
+        rows = [
+            [base + index * 3600, "100", "102", "99", "101", "100.5", "12.5", "10"]
+            for index in range(59)
+        ]
+        fetch.return_value = {"last": base + 58 * 3600, "XXBTZUSD": rows}
+        with self.assertRaises(KrakenDataError):
+            fetch_spot_ohlc("XBTUSD", "1h", 100)
+
+    @patch("central.kraken_spot._fetch_json")
+    def test_ohlc_rejects_unsupported_interval_before_network(self, fetch):
+        with self.assertRaises(ValueError):
+            fetch_spot_ohlc("XBTUSD", "3m", 100)
+        fetch.assert_not_called()
 
 
 if __name__ == "__main__":
