@@ -2184,6 +2184,8 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
             ),
             "source_limitations": metadata.get("limitations", []) if isinstance(metadata, dict) else [],
         })
+        if result["source_limitations"]:
+            result["limitations"] = list(result.get("limitations") or []) + result["source_limitations"]
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -2218,6 +2220,8 @@ def historical_walk_forward_backtest(
             ),
             "source_limitations": metadata.get("limitations", []) if isinstance(metadata, dict) else [],
         })
+        if result["source_limitations"]:
+            result["limitations"] = list(result.get("limitations") or []) + result["source_limitations"]
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
