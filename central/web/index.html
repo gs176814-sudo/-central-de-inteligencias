@@ -211,13 +211,20 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 </section>
 <section id="brokers" class="page">
 <div class="heading"><div><h2>Minhas Corretoras e fontes</h2><p>Conexões pessoais, mercados e capacidades efetivamente disponíveis nesta fase de uso exclusivo do CEO.</p></div></div>
-<div class="notice">Conecte apenas contas suas. Cada cartão separa dados públicos, leitura privada, análise e execução. A conexão Binance pessoal está em implantação controlada. Nenhuma ordem real é enviada. IQ Option e Quotex não recebem login/senha pela Central sem API oficial autorizada.</div><nav class="market-subnav" aria-label="Plataformas disponíveis"><a href="#platform-binance-spot">Binance Spot</a><a href="#platform-binance-futures">Futures</a><a href="#platform-binance-options">Options</a><a href="#platform-binance-margin">Cross Margin</a><a href="#platform-mt5">MetaTrader 5</a><a href="#platform-iqoption">IQ Option</a><a href="#platform-quotex">Quotex</a><a href="#platform-other">Outras</a></nav><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
+<div class="notice">Conecte apenas contas suas. Cada cartão separa dados públicos, leitura privada, análise e execução. A conexão Binance pessoal está em implantação controlada. Nenhuma ordem real é enviada. IQ Option e Quotex não recebem login/senha pela Central sem API oficial autorizada.</div><nav class="market-subnav" aria-label="Plataformas disponíveis"><a href="#platform-binance-spot">Binance Spot</a><a href="#platform-kraken-spot">Kraken Spot</a><a href="#platform-binance-futures">Futures</a><a href="#platform-binance-options">Options</a><a href="#platform-binance-margin">Cross Margin</a><a href="#platform-mt5">MetaTrader 5</a><a href="#platform-iqoption">IQ Option</a><a href="#platform-quotex">Quotex</a><a href="#platform-other">Outras</a></nav><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
 <div class="broker-grid">
 <article class="broker-card" id="platform-binance-spot">
 <div class="broker-head"><h3>Binance Spot</h3><span class="tag green">Dados públicos</span></div>
 <p>Fonte principal atual para candles, cotações, indicadores, livro de ofertas e análise multiagente. Paper trading disponível em Spot long-only.</p>
 <ul><li>Dados de mercado: disponíveis publicamente.</li><li>Conta privada: conexão pessoal com cofre criptografado em PR #211; depende de chave mestra e validação HTTP 451.</li><li>Execução real: desativada; nesta fase a conexão é somente leitura.</li></ul>
 <div class="row"><button type="button" class="primary" data-broker-target="binanceAccountPanel">Conectar minha conta</button><button type="button" data-broker-target="spotMarketPanel">Abrir mercado Spot</button></div>
+</article>
+<article class="broker-card" id="platform-kraken-spot">
+<div class="broker-head"><h3>Kraken Spot</h3><span class="tag green">Dados públicos • read-only</span></div>
+<p>Consulta direta da API pública Kraken, sem API Key, login ou permissão de conta. Ticker móvel de 24 horas e livro amostral com profundidade.</p>
+<ul><li>Último preço, bid/ask, spread, volume base 24h, VWAP e contagem de negócios.</li><li>Livro público: profundidade quote dentro de 1% do mid e imbalance.</li><li>Dados Kraken permanecem separados dos volumes Binance e de outros venues.</li><li>Conta, saldo, margem e ordens: não acessados.</li></ul>
+<div class="row" style="align-items:end;gap:8px;flex-wrap:wrap"><div><label for="krakenPair">Par Kraken</label><input id="krakenPair" value="XBTUSD" maxlength="20" autocomplete="off"></div><button type="button" class="primary" id="loadKrakenContext">Consultar mercado Kraken</button></div>
+<div id="krakenContextResult" class="notice" style="margin-top:10px" aria-live="polite">Nenhuma consulta Kraken realizada nesta sessão.</div>
 </article>
 <article class="broker-card" id="platform-binance-futures">
 <div class="broker-head"><h3>Binance USD-M Futures</h3><span class="tag yellow">Contexto read-only</span></div>
@@ -1664,6 +1671,36 @@ $('browserQueueCommand').addEventListener('click',async()=>{
 $('browserSelector').disabled=true;$('browserValue').disabled=true;$('browserUrl').disabled=true;
 window.addEventListener('central-session-ready',loadDevices);
 loadDevices();
+})();
+</script>
+
+<script id="kraken-spot-market-panel">
+(()=>{'use strict';
+const button=document.getElementById('loadKrakenContext');
+const output=document.getElementById('krakenContextResult');
+const pairInput=document.getElementById('krakenPair');
+if(!button||!output||!pairInput)return;
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:8});
+button.addEventListener('click',async()=>{
+ const token=window.centralGetApiToken?.();
+ if(!token){output.textContent='Conecte a sessão da Central para consultar o feed Kraken.';return;}
+ const pair=pairInput.value.trim().toUpperCase();
+ if(!pair){output.textContent='Informe o par no formato público Kraken, por exemplo XBTUSD.';return;}
+ button.disabled=true;output.textContent='Consultando ticker e livro públicos da Kraken...';
+ try{
+  const response=await fetch('/api/market/kraken?pair='+encodeURIComponent(pair),{headers:{Authorization:'Bearer '+token}});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Falha ao consultar Kraken Spot.');
+  const ticker=data.ticker_24h||{},book=data.order_book||{};
+  const tickerText=ticker.status==='available'
+   ?'Último: '+fmt(ticker.last_price)+' • Bid/ask: '+fmt(ticker.best_bid)+' / '+fmt(ticker.best_ask)+' • Spread: '+fmt(ticker.spread_bps)+' bps • Volume 24h: '+fmt(ticker.volume_24h_base)+' base • VWAP: '+fmt(ticker.vwap_24h)+' • High/low: '+fmt(ticker.high_24h)+' / '+fmt(ticker.low_24h)+' • Negócios: '+fmt(ticker.trades_24h)
+   :'Ticker 24h indisponível';
+  const bookText=book.status==='available'
+   ?'Livro: bid/ask '+fmt(book.best_bid)+' / '+fmt(book.best_ask)+' • Spread: '+fmt(book.spread_bps)+' bps • Profundidade bid/ask 1%: '+fmt(book.bid_depth_quote_1pct)+' / '+fmt(book.ask_depth_quote_1pct)+' quote • Imbalance: '+fmt(book.depth_imbalance)+' • Níveis: '+fmt(book.levels_received)
+   :'Livro indisponível';
+  output.innerHTML='<article class="item"><strong>'+esc(data.market)+' • '+esc(data.symbol)+' • '+esc(data.status)+'</strong><p>'+esc(tickerText)+'</p><p>'+esc(bookText)+'</p><p class="small muted">Fonte: '+esc(data.source)+' • Observado: '+esc(data.observed_at)+' • Execução: '+esc(data.execution)+'</p><p class="small muted">'+(data.limitations||[]).map(esc).join(' ')+'</p></article>';
+ }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
+});
 })();
 </script>
 </body></html>
