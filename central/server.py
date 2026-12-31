@@ -3935,7 +3935,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     compact_symbol = base + quote
     interval_match = re.search(r"\b(1m|5m|15m|30m|1h|4h|1d)\b", normalized)
     interval = interval_match.group(1) if interval_match else None
-    is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "CAD", "CHF", "JPY"} and base != quote
+    is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and base != quote
     if is_fx and binary_mode and not binary_venue:
         return {
             "market_type": "forex", "platform_mode": "binary_options",
