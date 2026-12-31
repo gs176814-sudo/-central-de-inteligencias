@@ -1805,6 +1805,8 @@ def execution_bridge_pairing_start(_: str = Depends(require_ceo)) -> dict[str, A
 
 @app.post("/api/execution-bridge/pairing/complete")
 def execution_bridge_pairing_complete(payload: dict[str, Any]) -> dict[str, Any]:
+    if set(payload) != {"pairing_code", "device_label"}:
+        raise HTTPException(status_code=422, detail="Payload de pareamento contém campos não permitidos.")
     try:
         return complete_pairing(configured_store(), payload.get("pairing_code"), payload.get("device_label"))
     except ValueError as exc:
