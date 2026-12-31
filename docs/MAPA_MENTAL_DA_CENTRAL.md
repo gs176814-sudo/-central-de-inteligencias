@@ -1946,7 +1946,7 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Render deploy dep-dcr5btavcj2c73abnugg publicado LIVE; build succeeded às 13:17:50Z, deploy concluído às 13:18:07Z; commit 8722fb2f2ac27b593f694269fe46d18b704d16d3.
 - [x] Render logs após publicação: /health HTTP 200, GET / HTTP 200, startup complete e serviço LIVE.
 - [x] API pública oficial OKX consultada externamente: ticker BTC-USDT, livro e history-candles responderam; OHLC inclui confirm=0 para candle corrente e confirm=1 para candles fechados. A Central filtra confirm=1.
-- [ ] CI pós-merge na main (run #965 / 52971601965) ainda em andamento na última verificação.
+- [x] CI pós-merge na main (run #965 / 52971601965) concluído: E2E Chromium 11/11 aprovados; job unit-tests foi marcado skipped (não contar como nova execução de unitários; PR CI já aprovou 603).
 - [ ] Teste funcional autenticado pelo app Render — painel OKX e análise BTC-USDT — não executado porque exige sessão CEO; E2E confirmou que sem sessão o acesso é bloqueado.
 
 ### Limitações e integridade dos dados
@@ -1966,3 +1966,5 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] IQ Option/Quotex: importar CSVs reais.
 - [ ] Previsões: validação estatística OOS, calibração e desempenho líquido de custos.
 - [ ] PR #212 continua Draft/ping-only; leitura local Binance ainda não implementada, não integrar.
+
+- [ ] PR #212: branch feat/local-binance-execution-bridge está 22 commits à frente e 55 atrás da main (diverged); não é mergeable. Precisa rebase/port controlado antes de nova revisão. Continua Draft e ping-only.
