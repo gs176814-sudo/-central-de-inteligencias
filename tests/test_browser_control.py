@@ -96,8 +96,9 @@ class BrowserControlApiTests(unittest.TestCase):
         headers = {"Authorization": "Bearer " + device["device_token"]}
         first = self.client.get("/api/browser/device/next", headers=headers).json()["command"]
         store = configured_store()
-        first["lease_expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
-        store.update_record("tasks", created["id"], first)
+        stored = {k: v for k, v in first.items() if k not in {"lease_token", "id", "created_at", "updated_at"}}
+        stored["lease_expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        store.update_record("tasks", created["id"], stored)
         second = self.client.get("/api/browser/device/next", headers=headers).json()["command"]
         self.assertNotEqual(first["lease_token"], second["lease_token"])
         stale = self.client.post("/api/browser/device/result", headers=headers, json={
