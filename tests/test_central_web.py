@@ -480,6 +480,7 @@ class WebMvpTests(unittest.TestCase):
             "OKX Spot: análise multiagente com OHLC e livro da própria venue",
             "okxEvidenceHtml",
             "latest_closed_candle_volume_base",
+            "latest_closed_candle_volume_quote",
         ):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.html)
