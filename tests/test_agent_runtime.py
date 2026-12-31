@@ -248,8 +248,6 @@ class AgentRuntimeTests(unittest.TestCase):
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
-    @patch("central.agent_runtime.time.sleep")
-    @patch("central.agent_runtime._call_agent")
     def test_generates_three_stage_pipeline_and_manager_gate(self, mocked, _sleep):
         now = datetime.now(timezone.utc)
         snapshot = {
