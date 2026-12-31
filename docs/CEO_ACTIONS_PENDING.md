@@ -440,3 +440,18 @@ Limites: polling a cada 60 segundos, não feed tick-a-tick; PnL aberto usa últi
 - [ ] CEO: confirmar no painel Operações o estado da simulação; nenhuma posição deve ser considerada aberta sem confirmação.
 
 Limite: consulta Futures nesta correção apresenta contexto público de derivativos (mark/index, funding, open interest, livro e ticker 24h); não implementa varredura multiactivo ou análise técnica completa de candles Futures. Execução financeira real permanece desabilitada.
+
+
+## Plano de revisão da arquitetura multiagente — 31/12/2026
+- [ ] Implementar fluxo padrão de três chamadas: Analista de Mercado → Revisor Cético/Gestão de Risco → Gerente-Geral.
+- [ ] Preservar as especialidades como módulos determinísticos/de dados e acionar LLMs especialistas apenas sob demanda.
+- [ ] Corrigir orçamento de contexto/payload em `central/agent_runtime.py`; investigar limites 8 KB user / 16 KB request e incluir system prompt no orçamento por modelo/provedor.
+- [ ] Garantir que o Revisor audite dados originais e que o Gerente aplique gates; distinguir “sem entrada” de “inconclusivo”.
+- [ ] Controlar provedores e cotas exclusivamente gratuitas; impedir fallback pago; backoff/cooldown sem repetição inútil.
+- [ ] Usar até quatro análises completas/dia como referência inicial configurável, sem obrigação de consumo e sem garantia de quota.
+- [ ] Testar payloads grandes, três chamadas, evidências, falhas de provedor/rate limit, fallback gratuito e bloqueios de execução.
+- [ ] Abrir PR e integrar somente após CI verde e revisão; depois publicar manualmente no Render (AutoDeploy desligado) e verificar.
+- [ ] Atualizar mapas com evidências reais de implementação, CI, merge e deploy.
+- Branch criada: `fix/agent-runtime-payload-budget`; ainda sem implementação desta revisão.
+- **Status:** plano registrado; execução técnica pendente. Não marcar como concluído.
+- Segurança: execução real permanece desabilitada; nenhuma ordem real foi enviada.
