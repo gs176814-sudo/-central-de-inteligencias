@@ -347,7 +347,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("CSV manual", self.html)
         self.assertIn("data-broker-target=", self.html)
         self.assertIn("broker-catalog-navigation", self.html)
-        self.assertIn("Nenhuma plataforma envia ordens reais", self.html)
+        self.assertIn("Nenhuma ordem real é enviada", self.html)
         self.assertIn("Nenhuma corretora adicional está declarada como integrada.", self.html)
 
 
