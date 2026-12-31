@@ -740,6 +740,65 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertIn("Histórico incompleto", response.json()["detail"])
         backtest.assert_not_called()
 
+    @patch("central.server.run_sma_backtest", return_value={"trades": 0, "limitations": []})
+    @patch("central.server.fetch_kraken_spot_ohlc")
+    def test_kraken_spot_backtest_uses_only_kraken_closed_candles(self, fetch, backtest):
+        candles = [[index * 3600000, "100", "101", "99", "100", "10", index * 3600000 + 3599999]
+                   for index in range(100)]
+        fetch.return_value = (candles, {
+            "source": "Kraken Spot public OHLC endpoint",
+            "limitations": ["Taker-buy volume unavailable."],
+        })
+        response = self.client.post(
+            "/api/market/backtest", headers=self.headers,
+            json={"symbol": "XBTUSD", "interval": "1h", "source": "kraken_spot",
+                  "limit": 100, "initial_capital": 1000, "fee_bps": 10,
+                  "slippage_bps": 5, "spread_bps": 20},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["market"], "Kraken Spot")
+        self.assertEqual(response.json()["market_data_source"], "Kraken Spot public OHLC endpoint")
+        self.assertEqual(response.json()["historical_pagination"], "kraken_single_response_max_500")
+        self.assertEqual(response.json()["source_limitations"], ["Taker-buy volume unavailable."])
+        fetch.assert_called_once_with("XBTUSD", "1h", 100)
+        backtest.assert_called_once()
+        self.assertEqual(backtest.call_args.args[0], candles)
+
+    @patch("central.server.run_walk_forward_backtest", return_value={
+        "method": "expanding_window_walk_forward", "folds_count": 1, "folds": [],
+    })
+    @patch("central.server.fetch_kraken_spot_ohlc")
+    def test_kraken_spot_walk_forward_uses_explicit_venue_and_preserves_limitations(self, fetch, walk_forward):
+        candles = [[index * 3600000, "100", "101", "99", "100", "10", index * 3600000 + 3599999]
+                   for index in range(300)]
+        fetch.return_value = (candles, {
+            "source": "Kraken Spot public OHLC endpoint",
+            "limitations": ["No taker-buy volume."],
+        })
+        response = self.client.post(
+            "/api/market/backtest/walk-forward", headers=self.headers,
+            json={"symbol": "XBTUSD", "interval": "1h", "source": "kraken_spot",
+                  "limit": 300, "initial_capital": 1000, "fee_bps": 10,
+                  "slippage_bps": 5, "spread_bps": 20, "train_window": 200, "test_window": 100},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["market"], "Kraken Spot")
+        self.assertEqual(response.json()["market_data_source"], "Kraken Spot public OHLC endpoint")
+        self.assertEqual(response.json()["source_limitations"], ["No taker-buy volume."])
+        fetch.assert_called_once_with("XBTUSD", "1h", 300)
+        walk_forward.assert_called_once()
+        self.assertEqual(walk_forward.call_args.args[0], candles)
+
+    def test_kraken_backtest_rejects_history_above_adapter_limit(self):
+        response = self.client.post(
+            "/api/market/backtest", headers=self.headers,
+            json={"symbol": "XBTUSD", "interval": "1h", "source": "kraken_spot",
+                  "limit": 501, "initial_capital": 1000, "fee_bps": 10,
+                  "slippage_bps": 5, "spread_bps": 20},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("no máximo 500", response.json()["detail"])
+
     def test_backtest_routes_reject_more_than_3000_closed_candles(self):
         payload = {
             "symbol": "BTCUSDT", "interval": "1h", "limit": 3001,
