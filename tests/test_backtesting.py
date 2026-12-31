@@ -94,6 +94,15 @@ class BacktestTests(unittest.TestCase):
         result = run_sma_backtest(make_candles([100.0] * 3000))
         self.assertEqual(result["candles"], 3000)
 
+    def test_walk_forward_runs_full_3000_candle_history_and_keeps_evidence_gate(self):
+        result = run_walk_forward_backtest(
+            make_candles([100.0 + index * 0.01 for index in range(3000)]),
+            train_window=200, test_window=100,
+        )
+        self.assertEqual(result["folds_count"], 28)
+        self.assertEqual(result["evidence_status"], "insufficient_oos_evidence")
+        self.assertEqual(result["statistical_validation"], "not_established")
+
     def test_walk_forward_uses_expanding_train_and_later_test_windows(self):
         closes = [100 + i for i in range(500)]
         result = run_walk_forward_backtest(
