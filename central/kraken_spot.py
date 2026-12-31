@@ -9,6 +9,7 @@ import json
 import math
 import re
 import time
+import threading
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -17,6 +18,9 @@ from typing import Any
 
 BASE_URL = "https://api.kraken.com/0/public"
 PAIR_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
+MIN_PUBLIC_REQUEST_INTERVAL_SECONDS = 1.0
+_REQUEST_LOCK = threading.Lock()
+_LAST_REQUEST_COMPLETED = 0.0
 
 
 class KrakenDataError(RuntimeError):
@@ -26,9 +30,19 @@ class KrakenDataError(RuntimeError):
 def _fetch_json(endpoint: str, params: dict[str, Any]) -> Any:
     url = BASE_URL + "/" + endpoint + "?" + urlencode(params)
     request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.4"})
+    global _LAST_REQUEST_COMPLETED
     try:
-        with urlopen(request, timeout=8) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        # Serialize requests process-wide and leave at least one second after
+        # the previous public response, including concurrent user requests.
+        with _REQUEST_LOCK:
+            wait = MIN_PUBLIC_REQUEST_INTERVAL_SECONDS - (time.monotonic() - _LAST_REQUEST_COMPLETED)
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                with urlopen(request, timeout=8) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            finally:
+                _LAST_REQUEST_COMPLETED = time.monotonic()
     except HTTPError as exc:
         raise KrakenDataError(f"Kraken Spot respondeu HTTP {exc.code}.") from exc
     except (URLError, TimeoutError, OSError, ValueError) as exc:
@@ -153,11 +167,8 @@ def fetch_spot_context(pair: str) -> dict[str, Any]:
     }
     results: dict[str, Any] = {}
     errors: list[str] = []
-    # Kraken documents a public REST cadence of about one request per second.
-    # Keep requests sequential and separated to avoid parallel bursts per IP.
-    for index, (name, (endpoint, params)) in enumerate(endpoints.items()):
-        if index:
-            time.sleep(1.0)
+    # _fetch_json applies a process-wide lock and minimum cadence.
+    for name, (endpoint, params) in endpoints.items():
         try:
             results[name] = _fetch_json(endpoint, params)
         except Exception as exc:
