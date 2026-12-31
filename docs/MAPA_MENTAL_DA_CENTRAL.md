@@ -1886,3 +1886,20 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 ### Limites de intervenção CEO
 - Configuração/backup de chave mestra, confirmação de Environment Group e projeto Neon no Render, validação de relatório com sessão CEO, atualização/pareamento real de extensão Chrome, ponte MT5 em PC Windows, importação dos CSVs reais e confirmação visual em dispositivos.
 - Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## PR #217 integrada — 31/12/2026
+
+- [x] PR #217 — Kraken Spot em backtest histórico e walk-forward, mais radar multiactivo — merge squash concluído.
+- [x] Merge commit: 30b8d07fd086f7041bd390857525bb214e37ffda.
+- [x] CI da PR #217 no HEAD f0dd1b4f213c7095470cd797c09e1d5db3a8950a: run #948 (52969683572) concluído com sucesso.
+- [x] Testes unitários: 591 aprovados.
+- [x] E2E Chromium: 9 aprovados, incluindo seletor Binance/Kraken, limites de candles e radar Kraken de oito pares.
+- [x] Falhas iniciais de CI #947 corrigidas: quatro expectativas antigas de texto nos testes unitários e E2E que tentava selecionar campo da etapa guiada oculta.
+- [x] Venue isolation: Kraken usa somente candles/livro Kraken; Binance continua fonte padrão; limite backtest Kraken 500 candles fechados; sem taker-buy fabricado nem spread histórico presumido.
+- [ ] CI pós-merge na main ainda não observado.
+- [ ] Publicar merge #217 no Render (AutoDeploy desligado).
+- [ ] Validar chamadas Kraken de análise, backtest e radar no backend Render com sessão CEO disponível.
+- [ ] Validar dados e gates em execução live; CI não substitui teste com a API real.
+
+Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi enviada. Execução financeira real continua desabilitada.
