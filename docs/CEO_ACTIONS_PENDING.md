@@ -342,3 +342,20 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [ ] Validar análise, backtest e radar Kraken no Render com sessão CEO.
 - [ ] Confirmar chave mestra Binance, Environment Groups e vínculo Render → Neon.
 - Execução financeira real continua desabilitada.
+
+
+## Status consolidado após PR #217 — 31/12/2026
+
+- [x] PR #217 integrada: 30b8d07fd086f7041bd390857525bb214e37ffda.
+- [x] CI #948: 591 unitários e 9 E2E Chromium aprovados.
+- [x] Deploy Render dep-dcr56ojtqb8s738f1k1g LIVE; build succeeded; /health HTTP 200; zero logs error/fatal na janela consultada.
+- [ ] Testar endpoints Kraken autenticados e radar/backtest live pelo Render.
+- [ ] Confirmar chave mestra de criptografia Binance em Environment Group; não aparece entre variáveis diretas listadas. Não cadastrar credenciais antes do backup seguro.
+- [ ] Confirmar que CENTRAL_DATABASE_URL no Render aponta para o Neon production/default branch correto e validar escrita integrada.
+- [ ] Validar relatório com sessão CEO.
+- [ ] Extensão Chrome: atualizar/parear/testar em navegador real.
+- [ ] MT5: testar ponte local em Windows.
+- [ ] IQ Option e Quotex: importar CSVs reais.
+- [ ] Validar estatisticamente previsões fora da amostra.
+- [ ] Revisão visual final em Android/PC.
+- Segurança: execução financeira real permanece desabilitada; nenhuma ordem real enviada.
