@@ -112,7 +112,7 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(parsed["asset_class"], "forex")
         self.assertEqual(parsed["requested_symbol"], "EUR/USD")
         self.assertEqual(parsed["candidates"], [("mt5", "EURUSD")])
-        self.assertEqual(parsed["scan_intervals"], ["5m", "15m", "1h", "4h", "1d"])
+        self.assertEqual(parsed["scan_intervals"], ["15m", "1h", "4h", "1d"])
         self.assertEqual(parsed["interval"], "15m")
 
     def test_manager_market_parser_routes_iq_option_to_binary_chart_profile(self):
