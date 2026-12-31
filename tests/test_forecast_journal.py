@@ -25,12 +25,10 @@ def snapshot():
 
 def review():
     specialists = [
-        {"agent": name, "group": "Grupo 1" if i < 3 else "Grupo 2",
-         "status": "concluído", "latency_ms": 100, "finding": "Evidência de teste."}
-        for i, name in enumerate((
-            "Macro e Notícias", "Analista Técnico", "Volume e Liquidez",
-            "Gestão de Risco", "Revisor Cético", "Síntese e Relatórios",
-        ))
+        {"agent": "Analista de Mercado", "group": "Análise primária",
+         "status": "concluído", "latency_ms": 100, "finding": "Evidência de teste."},
+        {"agent": "Revisor Cético e de Risco", "group": "Auditoria independente",
+         "status": "concluído", "latency_ms": 100, "finding": "Auditoria de teste."},
     ]
     manager = {
         "agent": "Gerente-Geral • Orquestrador", "status": "concluído",
@@ -89,8 +87,8 @@ class ForecastJournalTests(unittest.TestCase):
         self.assertEqual(record["decision"]["risk_reward"], 2.0)
         self.assertEqual(record["reference_price"], 100.0)
         self.assertIn("Wilder", record["calculation_audit"]["method"])
-        self.assertEqual(record["specialists_total"], 6)
-        self.assertEqual(record["specialists_completed"], 6)
+        self.assertEqual(record["specialists_total"], 2)
+        self.assertEqual(record["specialists_completed"], 2)
         self.assertEqual(record["evaluation_status"], "pending")
         self.assertEqual(set(record["evaluation"]), {"1h", "4h", "12h", "24h"})
 
@@ -109,10 +107,10 @@ class ForecastJournalTests(unittest.TestCase):
 
     def test_blocks_proposal_when_any_specialist_is_unavailable(self):
         result = review()
-        result["roles"][2]["status"] = "indisponível"
+        result["roles"][1]["status"] = "indisponível"
         record = build_market_forecast(snapshot(), result)
         self.assertEqual(record["decision_status"], "sem_entrada")
-        self.assertIn("seis especialistas", record["decision"]["reason"])
+        self.assertIn("dois agentes especialistas", record["decision"]["reason"])
         self.assertIsNone(record["decision"]["entry"])
 
     def test_blocks_proposal_when_manager_is_unavailable(self):

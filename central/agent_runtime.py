@@ -11,7 +11,6 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore, Lock
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -26,10 +25,12 @@ from central.agent_validation import (
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
-MAX_USER_CONTENT_BYTES = 8_000
-MAX_REQUEST_BYTES = 16_000
-MAX_AGENT_CONCURRENCY = 3
-PROVIDER_CALL_LIMIT = BoundedSemaphore(1)  # Groq remains serialized independently of group parallelism.
+# Shared conservative envelope: leaves room for completion tokens under free-tier TPM caps.
+MAX_USER_CONTENT_BYTES = 13_000
+MAX_REQUEST_BYTES = 22_000
+MAX_COMPLETION_TOKENS = 900
+MAX_AGENT_CONCURRENCY = 1
+PROVIDER_CALL_LIMIT = BoundedSemaphore(1)  # Serialize provider calls to avoid bursty quota consumption.
 # Conservative ceiling of roughly 9.8 request starts/minute; actual quotas are account-specific.
 MIN_PROVIDER_REQUEST_INTERVAL_SECONDS = 6.1
 _PROVIDER_RATE_LOCK = Lock()
@@ -109,8 +110,8 @@ def _wait_for_provider_slot(estimated_tokens: int = 0) -> bool:
 
 
 def _estimate_request_tokens(payload: bytes) -> int:
-    # Prompt bytes/4 plus a conservative output allowance; provider headers correct the estimate.
-    return max(350, len(payload) // 4 + 350)
+    # UTF-8 bytes/4 is a conservative prompt estimate; reserve the full completion budget.
+    return max(500, len(payload) // 4 + MAX_COMPLETION_TOKENS + 250)
 
 
 def _retry_after_seconds(value: Any) -> float | None:
@@ -320,13 +321,18 @@ def _compact_prior(prior: list[dict] | None, finding_limit: int = 650) -> list[d
 def _build_request_payload(model: str, role: str, task: str,
                            context: dict[str, Any], prior: list[dict] | None,
                            system: str) -> bytes:
+    """Build a role-aware request inside a conservative provider token envelope.
+
+    Compaction is staged: evidence fields stay present while high-volume vectors,
+    candles and narrative context are progressively shortened. System prompt bytes
+    are included in the final request check.
+    """
     compact_context = _compact_snapshot(context)
     is_manager = role.startswith("Gerente-Geral")
-    compact_prior = _compact_prior(prior, finding_limit=240 if is_manager else 650)
+    is_reviewer = "Revisor" in role
+    compact_prior = _compact_prior(prior, finding_limit=500 if is_manager else 650)
+
     if is_manager:
-        # The manager receives conclusions and validation outcomes, not raw audit vectors
-        # already checked independently. This prevents the seventh role from exceeding
-        # the provider request ceiling after all six specialists have completed.
         audit = compact_context.get("calculation_audit")
         if isinstance(audit, dict):
             compact_context["calculation_audit"] = {
@@ -338,9 +344,6 @@ def _build_request_payload(model: str, role: str, task: str,
             compact_context["independent_validation"] = {
                 key: value for key, value in validation.items() if key != "checks"
             }
-        compact_context["official_news"]["items"] = compact_context["official_news"]["items"][:2]
-        compact_context["economic_calendar"]["events"] = compact_context["economic_calendar"]["events"][:3]
-        compact_context["limitations"] = compact_context.get("limitations", [])[:3]
 
     def encode_user(snapshot: dict[str, Any], reviews: list[dict]) -> str:
         user = {
@@ -357,36 +360,103 @@ def _build_request_payload(model: str, role: str, task: str,
         }
         return json.dumps(user, ensure_ascii=False, separators=(",", ":"))
 
-    user_json = encode_user(compact_context, compact_prior)
-    if len(user_json.encode("utf-8")) > MAX_USER_CONTENT_BYTES:
-        # Further reduce the two most variable fields before falling back to core metrics.
-        compact_context["official_news"]["items"] = compact_context["official_news"]["items"][:2]
-        compact_context["economic_calendar"]["events"] = compact_context["economic_calendar"]["events"][:3]
-        compact_prior = _compact_prior(prior, finding_limit=350)
-        user_json = encode_user(compact_context, compact_prior)
-    if len(user_json.encode("utf-8")) > MAX_USER_CONTENT_BYTES:
-        compact_context["official_news"]["items"] = []
-        compact_context["limitations"] = []
-        compact_prior = _compact_prior(prior, finding_limit=120) if is_manager else []
-        if is_manager:
-            compact_context["rationale"] = _short(compact_context.get("rationale"), 100)
-            compact_context["macro"] = {}
-        user_json = encode_user(compact_context, compact_prior)
-    payload = json.dumps({
-        "model": model,
-        "temperature": 0.1,
-        "max_completion_tokens": 1200,
-        "reasoning_effort": "low",
-        "include_reasoning": False,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user_json},
-        ],
-    }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if len(payload) > MAX_REQUEST_BYTES:
-        raise ValueError("Conteúdo da análise excedeu o limite interno seguro após compactação.")
-    return payload
+    def build_payload(snapshot: dict[str, Any], reviews: list[dict]) -> tuple[str, bytes]:
+        user_json = encode_user(snapshot, reviews)
+        payload = json.dumps({
+            "model": model,
+            "temperature": 0.1,
+            "max_completion_tokens": MAX_COMPLETION_TOKENS,
+            "reasoning_effort": "low",
+            "include_reasoning": False,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_json},
+            ],
+        }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return user_json, payload
 
+    news = compact_context.get("official_news", {})
+    calendar = compact_context.get("economic_calendar", {})
+    audit = compact_context.get("calculation_audit", {})
+    validation = compact_context.get("independent_validation", {})
+    macro = compact_context.get("macro", {})
+    candles = compact_context.get("chart_candles", [])
+
+    stages = [
+        {"prior": 650, "news": 4, "events": 6, "candles": 40, "audit": None, "checks": None, "macro": None},
+        {"prior": 350, "news": 2, "events": 3, "candles": 32, "audit": None, "checks": None, "macro": None},
+        {"prior": 240, "news": 2, "events": 3, "candles": 24, "audit": 20, "checks": 12, "macro": 4},
+        {"prior": 180, "news": 1, "events": 2, "candles": 12, "audit": 12, "checks": 8, "macro": 3},
+        {"prior": 120, "news": 0, "events": 0, "candles": 6, "audit": 8, "checks": 5, "macro": 2},
+    ]
+
+    last_user_size = 0
+    last_payload_size = 0
+    for stage in stages:
+        candle_limit = max(stage["candles"], 12) if is_reviewer else stage["candles"]
+        compact_context["chart_candles"] = candles[-candle_limit:] if isinstance(candles, list) else []
+        if isinstance(news, dict):
+            news_limit = max(stage["news"], 1) if is_reviewer else stage["news"]
+            news["items"] = news.get("items", [])[:news_limit]
+            news["sources"] = news.get("sources", [])[:4 if news_limit else 2]
+        if isinstance(calendar, dict):
+            event_limit = max(stage["events"], 1) if is_reviewer else stage["events"]
+            calendar["events"] = calendar.get("events", [])[:event_limit]
+            calendar["sources"] = calendar.get("sources", [])[:4 if event_limit else 2]
+        if stage["audit"] is not None and isinstance(audit, dict):
+            reviewer_audit_limits = {
+                "sma20_close_values": 20,
+                "sma50_close_values": 50,
+                "rsi14_close_values": 51,
+                "levels_20_high_values": 20,
+                "levels_20_low_values": 20,
+                "volume_20_values": 20,
+            }
+            compact_context["calculation_audit"] = {
+                key: (
+                    value[-max(stage["audit"], reviewer_audit_limits.get(key, stage["audit"])):]
+                    if isinstance(value, list) and is_reviewer else
+                    value[-stage["audit"]:] if isinstance(value, list) else value
+                )
+                for key, value in audit.items()
+            }
+        if stage["checks"] is not None and isinstance(validation, dict):
+            if isinstance(validation.get("checks"), list):
+                all_checks = validation.get("checks", [])
+                if is_reviewer:
+                    critical_checks = [
+                        item for item in all_checks
+                        if isinstance(item, dict) and str(item.get("status", "")).lower() not in {"passed", "ok"}
+                    ]
+                    passed_checks = [
+                        item for item in all_checks
+                        if isinstance(item, dict) and str(item.get("status", "")).lower() in {"passed", "ok"}
+                    ]
+                    selected_checks = critical_checks[:16] + passed_checks[:max(0, stage["checks"] - len(critical_checks[:16]))]
+                else:
+                    selected_checks = all_checks[:stage["checks"]]
+                compact_context["independent_validation"] = {**validation, "checks": selected_checks}
+            else:
+                compact_context["independent_validation"] = validation
+        if stage["macro"] is not None and isinstance(macro, dict):
+            compact_context["macro"] = dict(list(macro.items())[:stage["macro"]])
+        if stage["prior"] == 120:
+            compact_context["rationale"] = _short(compact_context.get("rationale"), 160)
+            compact_context["limitations"] = compact_context.get("limitations", [])[:3]
+        prior_limit = max(stage["prior"], 500 if is_manager else 650 if is_reviewer else stage["prior"])
+        compact_prior = _compact_prior(prior, finding_limit=prior_limit)
+        user_json, payload = build_payload(compact_context, compact_prior)
+        last_user_size = len(user_json.encode("utf-8"))
+        last_payload_size = len(payload)
+        if last_user_size <= MAX_USER_CONTENT_BYTES and last_payload_size <= MAX_REQUEST_BYTES:
+            return payload
+
+    raise ValueError(
+        "Payload excedeu o orçamento seguro após compactação progressiva "
+        f"(user={last_user_size} bytes, request={last_payload_size} bytes; "
+        f"limites={MAX_USER_CONTENT_BYTES}/{MAX_REQUEST_BYTES}). "
+        "A análise foi bloqueada para preservar evidências e quota do provedor."
+    )
 
 def _extract_response_text(data: Any) -> str:
     """Normalize OpenAI-compatible message content without accepting malformed payloads."""
@@ -462,7 +532,7 @@ def _call_agent(role: str, task: str, context: dict[str, Any], prior: list[dict]
         "A diferença temporal do livro é candle-close-to-local-receipt, não timestamp de evento fornecido pela exchange. "
         "Dados macro futuros ou posteriores à observação do mercado são inválidos; notícias de bancos centrais não são catalisadores de cripto sem canal causal demonstrado. "
         "Memória histórica de previsões: trate a acurácia por horizonte como estatística descritiva; amostra menor que 30 é insuficiente; nunca transforme acurácia passada em probabilidade calibrada ou vantagem comprovada. Compare apenas a mesma fonte, símbolo e timeframe quando disponíveis. "
-        "Limite a resposta a 180 palavras."
+        "Limite a resposta a 180 palavras. Quando a tarefa exigir JSON ou outro formato estruturado, retorne somente o formato solicitado, sem prefácio."
     )
     try:
         payload = _build_request_payload(model, role, task, context, prior, system)
@@ -556,20 +626,6 @@ def _call_agent_timed(role: str, task: str, context: dict[str, Any], prior: list
         }
     result["latency_ms"] = round((time.monotonic() - started) * 1000)
     return result
-
-
-def _run_agent_group(group_name: str, tasks: list[tuple[str, str]], snapshot: dict[str, Any],
-                     prior: list[dict] | None = None) -> list[dict]:
-    """Run a three-specialist group while respecting the shared provider semaphore."""
-    with ThreadPoolExecutor(max_workers=min(len(tasks), MAX_AGENT_CONCURRENCY)) as executor:
-        futures = [
-            executor.submit(_call_agent_timed, role, task, snapshot, prior)
-            for role, task in tasks
-        ]
-        results = [future.result() for future in futures]
-    for result in results:
-        result["group"] = group_name
-    return results
 
 
 def _snapshot_freshness_reason(snapshot: dict[str, Any], now: datetime | None = None) -> str | None:
@@ -667,6 +723,7 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
 
 
 def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Three-call default pipeline: market analyst, skeptical risk reviewer, manager."""
     status = runtime_status()
     if not status["configured"]:
         raise AgentRuntimeUnavailable("Configure ao menos um provedor de IA gratuito no Render para ativar os agentes.")
@@ -674,89 +731,130 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     independent_validation = validate_market_snapshot(snapshot)
     snapshot["independent_validation"] = independent_validation
 
-    group1_tasks = [
-        ("Macro e Notícias", "Analise exclusivamente séries macro, comunicados oficiais e próximos eventos agendados presentes. Informe valores, unidades, datas, horários, fusos e fontes. Diferencie observações, publicações e eventos futuros. Sinalize dados macro atrasados conforme o campo freshness; separe fatos de hipóteses e demonstre o canal causal para o ativo ou declare evidência insuficiente."),
-        ("Analista Técnico", "Combine obrigatoriamente leitura quantitativa e estrutura OHLCV: avalie topos/fundos, pivôs confirmados, sequência HH/HL ou LH/LL, rompimentos somente no fechamento, consolidação/compressão, corpo e pavios do candle. Confronte price_action com médias, RSI, níveis e candles disponíveis. Não descarte uma estrutura relevante só porque indicadores estão neutros; não transforme padrão isolado em sinal. Se chart_candles/imagem não estiverem disponíveis, declare que não houve inspeção visual literal do gráfico. RSI abaixo de 50 é fraqueza relativa, não sobrevenda; referência convencional abaixo de 30. Use histórico simulado apenas para mesmo ativo/timeframe e sinalize amostra pequena."),
-        ("Volume e Liquidez", "Confronte comportamento dos candles e possíveis rompimentos com volume relativo, spread e profundidade. Diferencie volume OHLCV de candles Binance, tick_volume do MT5 e volume de negócios executados/Trade Tape. Não trate tick_volume como quantidade de negócios executados nem como fluxo agressor. Só afirme agressão compradora/vendedora ou fluxo executado se houver Trade Tape com lado/aggressor e timestamp verificáveis; o livro de ofertas representa liquidez passiva, não fluxo executado. Verifique timestamps, spread em bps e profundidade bid/ask; trate absorção/rejeição como hipótese, não fato; não infira slippage sem tamanho de ordem e estimativa de impacto."),
-    ]
-    group2_tasks = [
-        ("Gestão de Risco", "Audite exposição, risco-retorno, custos, dados ausentes e condições de invalidação. Explique por que não existe tamanho de posição responsável quando faltarem dados. Não recomende execução real."),
-        ("Revisor Cético", "Confronte as análises do Grupo 1 com o snapshot, price_action, candles OHLCV e independent_validation. Refaça as verificações numéricas, temporais e de unidade. Questione padrões gráficos subjetivos, pivôs ainda não confirmados e rompimentos sem fechamento. Ao final, responda SOMENTE com JSON válido: status clear ou review_required; issues como lista; verified_facts como lista. Use clear e issues=[] somente se não houver erro material nem divergência pendente. Qualquer erro numérico, timestamp inválido, afirmação sem evidência ou contradição material exige review_required."),
-        ("Síntese e Relatórios", "Prepare a pré-síntese para o Gerente-Geral. Ao final, responda SOMENTE com JSON válido: status consistent ou material_divergence; divergences como lista; unavailable_agents como lista; convergences e limitations como listas. Use consistent somente se não houver divergência material e todos os seis especialistas estiverem disponíveis. Não esconda discordâncias."),
-    ]
-
-    group1_started = time.monotonic()
-    group1 = _run_agent_group("Grupo 1 • Inteligência de mercado", group1_tasks, snapshot)
-    group1_ms = round((time.monotonic() - group1_started) * 1000)
-
-    # Keep a short inter-stage pause to reduce burst pressure on the free provider.
-    time.sleep(1.5)
-    group2_started = time.monotonic()
-    group2 = _run_agent_group("Grupo 2 • Validação e controle", group2_tasks, snapshot, group1)
-    group2_ms = round((time.monotonic() - group2_started) * 1000)
-    reviewer_result = next((x for x in group2 if x.get("agent") == "Revisor Cético"), {})
-    synthesis_result = next((x for x in group2 if x.get("agent") == "Síntese e Relatórios"), {})
-    reviewer_gate = parse_reviewer_gate(reviewer_result.get("finding", ""))
-    synthesis_gate = parse_synthesis_gate(synthesis_result.get("finding", ""))
-    snapshot["reviewer_gate"] = reviewer_gate
-    snapshot["synthesis_gate"] = synthesis_gate
-
-    # The seventh role is the mandatory management gate. No specialist output is
-    # presented as the executive conclusion before this review is complete.
-    time.sleep(1.5)
-    manager_started = time.monotonic()
-    manager = _call_agent_timed(
-        "Gerente-Geral • Orquestrador",
-        "Você é o Gerente-Geral da Central. Recebeu os resultados dos dois grupos e responde exclusivamente ao CEO. "
-        "Audite as seis análises, compare afirmações com o snapshot original, price_action e candles OHLCV disponíveis, destaque divergências entre leitura visual/estrutural e indicadores, divergências não resolvidas, "
-        "separe fatos de interpretações e rejeite conclusões sem evidência. Considere independent_validation, reviewer_gate e synthesis_gate recebidos no contexto; qualquer status diferente de passed/clear deve resultar em sem_entrada. Entregue um único relatório executivo "
-        "com: (1) decisão única: proposta ou sem_entrada; (2) direção long/short quando aplicável; "
-        "(3) preço de entrada; (4) Stop Loss; (5) Stop Gain/Take Profit; (6) relação risco-retorno; "
-        "(7) justificativa curta e condição de invalidação. Os três níveis são obrigatórios para proposta. "
-        "Responda ao final com um único objeto JSON válido, sem markdown, usando exatamente as chaves "
-        "status (proposta|sem_entrada), direction (long|short|null), entry, stop_loss, take_profit, "
-        "reason, invalidation, validation_status, reviewer_gate e synthesis_gate. Para proposta, confirme explicitamente validation_status=passed, reviewer_gate=clear e synthesis_gate=clear. Não proponha entrada se os seis especialistas não sustentarem um cenário "
-        "com dados suficientes, se houver conflito material não resolvido, se o preço estiver desatualizado "
-        "ou se a relação risco-retorno for inferior a 1.5. Nunca force consenso: prefira sem_entrada. "
-        "Não gere ordem real; a proposta é apenas para avaliação e paper trading após aprovação específica do CEO. "
-        "Nenhum especialista pode se comunicar diretamente com o CEO.",
-        snapshot,
-        group1 + group2,
+    analyst_task = (
+        "Produza a análise primária integrada para o CEO usando os dados públicos fornecidos. "
+        "Inclua mercado/venue, ativo, timeframe, preço e timestamps; tendência e estrutura OHLCV, "
+        "topos/fundos, pivôs e rompimentos somente confirmados no fechamento; SMA20/50, RSI14 e "
+        "níveis; volume relativo e agressão executada somente com fonte; spread em bps, profundidade "
+        "bid/ask e imbalance; macro, notícias e calendário somente quando presentes, com datas, "
+        "fusos, fontes e canal causal demonstrado; incertezas, limitações e invalidação. Diferencie "
+        "fatos de interpretação. Não invente dados nem probabilidades calibradas. Sem evidência "
+        "suficiente, declare análise inconclusiva. Volume alto não indica direção por si só; livro "
+        "é liquidez passiva, não fluxo executado. Não recomende execução real."
     )
-    manager["group"] = "Gerência-Geral • entrega exclusiva ao CEO"
-    manager_ms = round((time.monotonic() - manager_started) * 1000)
-    manager_plan = _validated_trade_plan(manager.get("finding", ""), snapshot, independent_validation, reviewer_gate, synthesis_gate)
-    unavailable_specialists = [x["agent"] for x in group1 + group2 if x.get("status") != "concluído"]
-    if manager.get("status") != "concluído":
-        manager_plan["status"] = "sem_entrada"
-        manager_plan["reason"] = "Gerente-Geral indisponível; proposta bloqueada."
-    elif unavailable_specialists:
-        manager_plan["status"] = "sem_entrada"
-        manager_plan["reason"] = "Proposta bloqueada: nem todos os seis especialistas concluíram a análise (" + ", ".join(unavailable_specialists) + ")."
-    if manager.get("status") == "concluído" and not unavailable_specialists:
-        if independent_validation.get("status") != "passed":
-            manager_plan["status"] = "sem_entrada"
-            manager_plan["reason"] = "Proposta bloqueada pela validação independente: " + independent_validation.get("status", "indisponível") + "."
-        elif reviewer_gate.get("status") != "clear":
-            manager_plan["status"] = "sem_entrada"
-            manager_plan["reason"] = reviewer_gate.get("reason", "Revisor Cético não liberou a proposta.")
-        elif synthesis_gate.get("status") != "clear":
-            manager_plan["status"] = "sem_entrada"
-            manager_plan["reason"] = synthesis_gate.get("reason", "Síntese contém divergência não resolvida.")
+    reviewer_task = (
+        "Atue como Revisor Cético e responsável por risco. Faça auditoria independente da análise "
+        "primária confrontando-a com o snapshot original e independent_validation. Refaça as "
+        "verificações numéricas, temporais e de unidade; confira preço/fonte/timeframe/timestamps, "
+        "RSI/médias/níveis, volume, spread_bps, profundidade, consistência entre candle e livro, "
+        "macro/notícias e condições de invalidação. Aponte afirmações sem evidência, vieses, "
+        "contradições e riscos; não apenas resuma nem force consenso. Se qualquer erro material, "
+        "dado crítico ausente ou validação reprovada permanecer, status deve ser review_required. "
+        "Responda SOMENTE com JSON válido: status (clear|review_required), issues (lista), "
+        "verified_facts (lista), risk_notes (lista). Use clear e issues=[] somente se a análise "
+        "primária estiver sustentada pelos dados e não houver divergência material."
+    )
+    manager_task = (
+        "Você é o Gerente-Geral e única voz de entrega ao CEO. Consolide o snapshot original, a "
+        "análise primária e a revisão independente. Não invente dados nem esconda divergências. "
+        "Se independent_validation não estiver passed, reviewer_gate não estiver clear ou "
+        "synthesis_gate não estiver clear, a decisão obrigatória é sem_entrada. Diferencie "
+        "oportunidade inexistente de análise inconclusiva por falha/ausência de dados. "
+        "Entregue decisão, direção, entrada, stop_loss, take_profit, risco-retorno, justificativa, "
+        "invalidação, evidências e limitações. Só proponha plano paper se os gates passarem, "
+        "preço e candle estiverem atuais, níveis forem coerentes e RR >= 1.5. "
+        "Responda ao final com um único JSON válido sem markdown usando exatamente: status "
+        "(proposta|sem_entrada), direction (long|short|null), entry, stop_loss, take_profit, "
+        "reason, invalidation, validation_status, reviewer_gate, synthesis_gate. Para proposta, "
+        "confirme os três gates explicitamente. Nenhuma ordem real; não abra posição simulada."
+    )
+
+    analyst_started = time.monotonic()
+    analyst = _call_agent_timed("Analista de Mercado", analyst_task, snapshot)
+    analyst_ms = round((time.monotonic() - analyst_started) * 1000)
+    analyst["group"] = "Análise primária"
+
+    reviewer = {
+        "agent": "Revisor Cético e de Risco", "status": "indisponível",
+        "model": "não executado", "finding": "Revisão não executada porque a análise primária falhou.",
+        "group": "Auditoria independente", "latency_ms": 0,
+    }
+    manager = {
+        "agent": "Gerente-Geral • Orquestrador", "status": "indisponível",
+        "model": "não executado", "finding": "Gerente bloqueado: etapa anterior não foi concluída.",
+        "group": "Síntese executiva", "latency_ms": 0,
+    }
+    reviewer_gate = {"status": "blocked", "reason": "Revisão independente não concluída.", "issues": [], "verified_facts": []}
+    synthesis_gate = {"status": "blocked", "reason": "Etapas obrigatórias não concluídas.", "divergences": [], "convergences": [], "unavailable_agents": [], "limitations": []}
+    reviewer_ms = 0
+    manager_ms = 0
+
+    if analyst.get("status") == "concluído":
+        reviewer_started = time.monotonic()
+        reviewer = _call_agent_timed(
+            "Revisor Cético e de Risco", reviewer_task, snapshot, [analyst]
+        )
+        reviewer_ms = round((time.monotonic() - reviewer_started) * 1000)
+        reviewer["group"] = "Auditoria independente"
+        reviewer_gate = parse_reviewer_gate(reviewer.get("finding", ""))
+        synthesis_clear = (
+            reviewer.get("status") == "concluído"
+            and reviewer_gate.get("status") == "clear"
+            and independent_validation.get("status") == "passed"
+        )
+        synthesis_gate = {
+            "status": "clear" if synthesis_clear else "blocked",
+            "reason": (
+                "Consistência confirmada pelo Revisor e validação quantitativa independente."
+                if synthesis_clear else
+                "Gate bloqueado: revisão ou validação independente não liberou a análise."
+            ),
+            "divergences": reviewer_gate.get("issues", []),
+            "convergences": reviewer_gate.get("verified_facts", []),
+            "unavailable_agents": [] if reviewer.get("status") == "concluído" else [reviewer["agent"]],
+            "limitations": [],
+        }
+        snapshot["reviewer_gate"] = reviewer_gate
+        snapshot["synthesis_gate"] = synthesis_gate
+
+        if reviewer.get("status") == "concluído":
+            manager_started = time.monotonic()
+            manager = _call_agent_timed(
+                "Gerente-Geral • Orquestrador", manager_task, snapshot, [analyst, reviewer]
+            )
+            manager_ms = round((time.monotonic() - manager_started) * 1000)
+            manager["group"] = "Síntese executiva"
+
+    manager_plan = _validated_trade_plan(
+        manager.get("finding", ""), snapshot, independent_validation, reviewer_gate, synthesis_gate
+    )
+    if analyst.get("status") != "concluído":
+        manager_plan["reason"] = "Análise inconclusiva: Analista de Mercado indisponível; nenhuma proposta foi gerada."
+    elif reviewer.get("status") != "concluído":
+        manager_plan["reason"] = "Análise inconclusiva: Revisor Cético e de Risco indisponível; proposta bloqueada."
+    elif manager.get("status") != "concluído":
+        manager_plan["reason"] = "Análise inconclusiva: Gerente-Geral indisponível; proposta bloqueada."
+    elif reviewer_gate.get("status") != "clear":
+        manager_plan["reason"] = reviewer_gate.get("reason", "Revisor Cético bloqueou a proposta.")
+    elif synthesis_gate.get("status") != "clear":
+        manager_plan["reason"] = synthesis_gate.get("reason", "Validação independente bloqueou a proposta.")
     manager["trade_plan"] = manager_plan
 
-    roles = group1 + group2 + [manager]
+    roles = [analyst, reviewer, manager]
+    completed = sum(item.get("status") == "concluído" for item in roles)
     return {
-        "workflow": "central_hierarchical_multi_agent_review_v2",
-        "mode": "two_groups_plus_general_manager_read_only",
+        "workflow": "central_three_stage_market_review_v3",
+        "mode": "analyst_reviewer_manager_read_only",
         "provider": status.get("provider", "Provedor configurado"),
-        "model": status["model"],
+        "model": status.get("model", "não informado"),
         "providers": status.get("providers", []),
         "groups": [
-            {"id": "market_intelligence", "name": "Grupo 1 • Inteligência de mercado",
-             "agents": [x["agent"] for x in group1], "completed": sum(x["status"] == "concluído" for x in group1), "total": 3},
-            {"id": "validation_control", "name": "Grupo 2 • Validação e controle",
-             "agents": [x["agent"] for x in group2], "completed": sum(x["status"] == "concluído" for x in group2), "total": 3},
+            {"id": "market_analysis", "name": "Análise primária",
+             "agents": [analyst["agent"]], "completed": int(analyst.get("status") == "concluído"), "total": 1},
+            {"id": "independent_review", "name": "Auditoria independente",
+             "agents": [reviewer["agent"]], "completed": int(reviewer.get("status") == "concluído"), "total": 1},
+            {"id": "executive_synthesis", "name": "Síntese executiva",
+             "agents": [manager["agent"]], "completed": int(manager.get("status") == "concluído"), "total": 1},
         ],
         "manager": manager,
         "manager_report": manager.get("finding", "Gerente-Geral indisponível; nenhuma conclusão executiva foi emitida."),
@@ -765,12 +863,12 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "synthesis_gate": synthesis_gate,
         "trade_plan": manager_plan,
         "roles": roles,
-        "completed": sum(x["status"] == "concluído" for x in roles),
-        "total": 7,
+        "completed": completed,
+        "total": 3,
         "performance": {
             "max_concurrency": MAX_AGENT_CONCURRENCY,
-            "group1_ms": group1_ms,
-            "group2_ms": group2_ms,
+            "analyst_ms": analyst_ms,
+            "reviewer_ms": reviewer_ms,
             "manager_ms": manager_ms,
             "total_elapsed_ms": round((time.monotonic() - started_total) * 1000),
         },
@@ -780,16 +878,16 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
             "order_execution": "disabled",
             "approval_authority": "CEO",
             "report_gate": "Gerente-Geral obrigatório",
-            "reason": "O Gerente-Geral consolida as seis análises; a aprovação humana continua obrigatória e nenhuma probabilidade é inventada.",
+            "reason": "Fluxo padrão de três etapas: análise primária, revisão independente e síntese do Gerente-Geral. Falhas ou gates bloqueados produzem resultado inconclusivo/sem entrada; nenhuma probabilidade é inventada.",
         },
         "limitations": [
-            "Cada papel pode ser roteado para um provedor/modelo distinto; a independência real depende das credenciais gratuitas configuradas e da disponibilidade de cada serviço.",
-            "O Grupo 1 e o Grupo 2 têm três especialistas cada; o Gerente-Geral é a sétima chamada e a única camada de entrega executiva.",
-            "Cada grupo pode disparar até três chamadas em paralelo; cada provedor mantém seu próprio limitador para evitar que uma cota afete os demais.",
-            "O histórico de paper trades é retrospectivo e dependente de amostra; não atualiza pesos do modelo nem comprova vantagem estatística.",
-            "A disponibilidade e a cota gratuita dependem do provedor e podem mudar.",
-            "Nenhum agente possui ferramentas para enviar ordens ou alterar configurações.",
-            "O ChatGPT desta conversa pode atuar como coordenador estratégico externo; esta aplicação não chama a conta ChatGPT nem a API da OpenAI. O Gerente-Geral automatizado usa o provedor definido para seu papel (Gemini por padrão nesta configuração); o roteador escolhe outro provedor configurado somente quando o preferido não está disponível.",
+            "O fluxo padrão usa até três chamadas LLM; falha em etapa obrigatória interrompe chamadas seguintes para preservar quota.",
+            "Macro, notícias, indicadores, volume, liquidez e validações continuam como dados/módulos do snapshot; não exigem uma chamada LLM individual por especialidade.",
+            "A revisão recebe o snapshot original e a análise primária; a síntese recebe as evidências, a revisão e os gates.",
+            "Orçamento de requisição conservador e progressivo; bytes não são tokens e o limite efetivo de TPM/RPD continua sendo definido pelo provedor/conta.",
+            "A disponibilidade e as cotas gratuitas dependem das contas e dos modelos configurados; não há garantia de quatro análises diárias.",
+            "Nenhum agente possui ferramentas para enviar ordens ou abrir posições simuladas.",
+            "O ChatGPT desta conversa não é chamado como API pela aplicação; o Gerente-Geral automatizado usa os provedores configurados no servidor.",
         ],
     }
 
