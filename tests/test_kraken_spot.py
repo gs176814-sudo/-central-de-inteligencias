@@ -4,6 +4,7 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from central.kraken_spot import KrakenDataError, fetch_spot_ohlc, fetch_spot_context
+from central.market_intelligence import analyze_klines
 
 
 class FakeResponse:
@@ -150,6 +151,25 @@ class KrakenSpotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_spot_ohlc("XBTUSD", "3m", 100)
         fetch.assert_not_called()
+
+
+    @patch("central.kraken_spot._fetch_json")
+    def test_kraken_closed_ohlc_candles_pass_technical_analyzer_without_fake_taker_flow(self, fetch):
+        base = 1767225600
+        rows = [
+            [base + index * 3600, "100", "102", "99", str(100 + (index % 3) * 0.1), "100.5", "12.5", "10"]
+            for index in range(61)
+        ]
+        fetch.return_value = {"last": base + 59 * 3600, "XXBTZUSD": rows}
+        candles, meta = fetch_spot_ohlc("XBTUSD", "1h", 60)
+        snapshot = analyze_klines("XBTUSD", "1h", candles)
+        self.assertEqual(snapshot["technical_evidence"]["sample_size"], 60)
+        self.assertEqual(snapshot["volume_evidence"]["volume_type"], "source_reported")
+        self.assertIsNone(snapshot["indicators"]["taker_buy_ratio_20"])
+        self.assertIsNone(snapshot["indicators"]["taker_buy_quote_ratio_20"])
+        self.assertIsNone(snapshot["quote_volume"])
+        self.assertIsNone(snapshot["trade_count"])
+        self.assertEqual(meta["venue"], "kraken")
 
 
 if __name__ == "__main__":
