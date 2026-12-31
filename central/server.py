@@ -2829,7 +2829,7 @@ def _build_market_agent_review(
             manager["policy_note"] = policy_reason
             review["manager"] = manager
             original_report = str(review.get("manager_report") or manager.get("finding") or "")
-            review["manager_report"] = (original_report + "\n\nPOLÍTICA DA PLATAFORMA: " + policy_reason).strip()
+            review["manager_report"] = (original_report + "\n\nPOLÍTICA DE EXECUÇÃO / PLATAFORMA: " + policy_reason).strip()
             review["trade_plan"] = blocked_plan
             decision = review.get("decision") if isinstance(review.get("decision"), dict) else {}
             decision["stance"] = "analysis_only"
