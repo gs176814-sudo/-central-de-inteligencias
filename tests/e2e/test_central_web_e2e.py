@@ -65,7 +65,7 @@ class CentralWebE2ETests(unittest.TestCase):
     def test_primary_navigation_switches_pages_without_reload(self):
         self.page.locator('nav.nav button[data-page="brokers"]').click()
         self.assertIn("active", (self.page.locator("#brokers").get_attribute("class") or "").split())
-        self.assertEqual(self.page.locator("#brokers h2").inner_text(), "Central de Corretoras")
+        self.assertEqual(self.page.locator("#brokers h2").inner_text(), "Minhas Corretoras e fontes")
         self.page.locator('nav.nav button[data-page="market"]').click()
         self.assertIn("active", (self.page.locator("#market").get_attribute("class") or "").split())
         self.assertEqual(self.page.locator("#market h2").inner_text(), "Inteligência de mercado")
