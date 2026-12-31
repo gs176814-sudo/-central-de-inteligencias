@@ -73,11 +73,38 @@ class ExecutionBridgeTests(unittest.TestCase):
 
     def test_revoked_device_cannot_poll_or_finish(self):
         _, device = self.pair()
+        create_ping_command(self.store, device["device_id"])
         authenticated = authenticate_device(self.store, device["device_token"])
         self.assertTrue(revoke_device(self.store, device["device_id"]))
         with self.assertRaises(ExecutionBridgeError):
+            poll_command(self.store, authenticated)
+        with self.assertRaises(ExecutionBridgeError):
             authenticate_device(self.store, device["device_token"])
         self.assertFalse(revoke_device(self.store, device["device_id"]))
+
+    def test_claimed_command_cannot_be_completed_after_expiry(self):
+        _, device = self.pair()
+        queued = create_ping_command(self.store, device["device_id"])
+        authenticated = authenticate_device(self.store, device["device_token"])
+        command = poll_command(self.store, authenticated)
+        with self.store.session() as db:
+            db.execute(
+                "UPDATE execution_bridge_commands SET expires_at = '2000-01-01T00:00:00+00:00' WHERE id = ?",
+                (queued["id"],),
+            )
+        with self.assertRaises(ExecutionBridgeError):
+            finish_command(
+                self.store, authenticated, command["id"],
+                {"status": "succeeded", "message": "late result"},
+            )
+
+    def test_local_client_rejects_insecure_remote_transport(self):
+        with self.assertRaises(ValueError):
+            BridgeClient("http://central.example.com")
+        with self.assertRaises(ValueError):
+            BridgeClient("https://user:pass@central.example.com")
+        self.assertEqual(BridgeClient("https://central.example.com").server_url, "https://central.example.com")
+        self.assertEqual(BridgeClient("http://127.0.0.1:8000").server_url, "http://127.0.0.1:8000")
 
     def test_local_client_only_handles_ping_and_rejects_unknown_commands(self):
         class FakeClient:
