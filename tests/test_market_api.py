@@ -569,25 +569,29 @@ class MarketApiRouteTests(unittest.TestCase):
         response = self.client.get("/api/market/analysis")
         self.assertEqual(response.status_code, 401)
 
+    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT"})
     @patch("central.server.analyze_klines", return_value=market_snapshot())
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
-    def test_market_analysis_route_uses_public_candle_pipeline(self, fetch, analyze):
+    def test_market_analysis_route_uses_public_candle_pipeline(self, fetch, analyze, spot_ticker):
         response = self.client.get(
             "/api/market/analysis?symbol=BTCUSDT&interval=1h&limit=100",
             headers=self.headers,
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["symbol"], "BTCUSDT")
+        self.assertEqual(response.json()["spot_24h_ticker"]["status"], "available")
         fetch.assert_called_once_with("BTCUSDT", "1h", 100)
         analyze.assert_called_once()
+        spot_ticker.assert_called_once_with("BTCUSDT")
 
+    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT"})
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     @patch("central.server.analyze_klines")
     @patch("central.server.fetch_order_book", return_value={"bids": [], "asks": []})
     @patch("central.server.analyze_order_book")
     @patch("central.server._snapshot_freshness_reason", return_value=None)
     def test_market_analysis_optional_liquidity_gate_returns_approved_freshness(
-        self, freshness, analyze_book, fetch_book, analyze, fetch
+        self, freshness, analyze_book, fetch_book, analyze, fetch, spot_ticker
     ):
         now = datetime.now(timezone.utc)
         snapshot = market_snapshot()
@@ -624,6 +628,7 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch_book.assert_called_once_with("BTCUSDT", limit=20)
         analyze_book.assert_called_once()
 
+    @patch("central.server.fetch_spot_24h_ticker", return_value={"status": "available", "symbol": "BTCUSDT"})
     @patch("central.server.fetch_global_central_bank_news", return_value={
         "available_sources": 2, "items": [], "sources": [], "limitations": []
     })
@@ -641,7 +646,7 @@ class MarketApiRouteTests(unittest.TestCase):
     @patch("central.server.analyze_klines", return_value=market_snapshot())
     @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
     def test_integrated_report_route_consolidates_seven_roles(
-        self, fetch, analyze, order_book, analyze_book, macro, news
+        self, fetch, analyze, order_book, analyze_book, macro, news, spot_ticker
     ):
         response = self.client.get(
             "/api/market/report?symbol=BTCUSDT&interval=1h&limit=100",
@@ -654,6 +659,8 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(payload["decision"]["order_execution"], "disabled")
         self.assertEqual(payload["mode"], "rules_based_read_only")
         self.assertIn("reference_time_gap_seconds", payload["snapshot"]["liquidity"])
+        self.assertEqual(payload["snapshot"]["spot_24h_ticker"]["status"], "available")
+        spot_ticker.assert_called_once_with("BTCUSDT")
         fetch.assert_called_once()
         analyze.assert_called_once()
         order_book.assert_called_once()
