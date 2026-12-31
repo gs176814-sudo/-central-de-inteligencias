@@ -28,7 +28,7 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
     manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
     roles = review.get("roles") if isinstance(review.get("roles"), list) else []
     specialists = [x for x in roles if isinstance(x, dict) and x.get("agent") != manager.get("agent")]
-    all_specialists_complete = len(specialists) == 6 and all(
+    all_specialists_complete = len(specialists) == 2 and all(
         x.get("status") == "concluído" for x in specialists
     )
     manager_complete = manager.get("status") == "concluído"
@@ -78,7 +78,7 @@ def build_market_forecast(snapshot: dict[str, Any], review: dict[str, Any]) -> d
             except (TypeError, ValueError, OverflowError):
                 decision_reason = "Plano rejeitado pelo diário: níveis numéricos ausentes ou inválidos."
     elif plan.get("status") == "proposta" and not all_specialists_complete:
-        decision_reason = "Registro bloqueado: os seis especialistas não concluíram."
+        decision_reason = "Registro bloqueado: os dois agentes especialistas obrigatórios não concluíram."
     elif plan.get("status") == "proposta" and not manager_complete:
         decision_reason = "Registro bloqueado: Gerente-Geral não concluiu."
 
