@@ -45,6 +45,7 @@ from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connec
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 from central.credential_vault import (CredentialVaultError, encryption_key_ready, save_binance_credentials, load_binance_credentials, get_binance_credential_status, record_binance_test, delete_binance_credentials)
+from central.execution_bridge import (ExecutionBridgeError, start_pairing, complete_pairing, authenticate_device, create_ping_command, poll_command, finish_command, list_devices, list_commands, revoke_device)
 from central.economic_calendar import CalendarDataError, fetch_economic_calendar
 from central.browser_control import build_router as build_browser_router
 
@@ -547,6 +548,48 @@ class CentralStore:
                     data TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS execution_bridge_devices (
+                    id TEXT PRIMARY KEY,
+                    label TEXT NOT NULL,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    status TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    last_seen_at TEXT,
+                    revoked_at TEXT
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_execution_bridge_devices_status
+                ON execution_bridge_devices(status, created_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS execution_bridge_pairings (
+                    code_hash TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    consumed_at TEXT
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS execution_bridge_commands (
+                    id TEXT PRIMARY KEY,
+                    device_id TEXT NOT NULL,
+                    command_type TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    claimed_at TEXT,
+                    completed_at TEXT,
+                    result TEXT,
+                    FOREIGN KEY(device_id) REFERENCES execution_bridge_devices(id)
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_execution_bridge_commands_queue
+                ON execution_bridge_commands(device_id, status, created_at)
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS learning_observations (
@@ -1747,6 +1790,76 @@ def require_ceo(
     if cookie_ok:
         _issue_session_cookie(response, expected)
     return "ceo-session"
+
+
+def require_execution_bridge_device(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> dict[str, Any]:
+    supplied = credentials.credentials if credentials else ""
+    try:
+        return authenticate_device(configured_store(), supplied)
+    except ExecutionBridgeError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+@app.post("/api/execution-bridge/pairing/start")
+def execution_bridge_pairing_start(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return start_pairing(configured_store())
+
+
+@app.post("/api/execution-bridge/pairing/complete")
+def execution_bridge_pairing_complete(payload: dict[str, Any]) -> dict[str, Any]:
+    if set(payload) != {"pairing_code", "device_label"}:
+        raise HTTPException(status_code=422, detail="Payload de pareamento contém campos não permitidos.")
+    try:
+        return complete_pairing(configured_store(), payload.get("pairing_code"), payload.get("device_label"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExecutionBridgeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/execution-bridge/devices")
+def execution_bridge_devices(_: str = Depends(require_ceo)) -> dict[str, Any]:
+    return {"items": list_devices(configured_store())}
+
+
+@app.post("/api/execution-bridge/devices/{device_id}/ping")
+def execution_bridge_queue_ping(device_id: str, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    try:
+        return create_ping_command(configured_store(), device_id)
+    except ExecutionBridgeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/execution-bridge/devices/{device_id}/commands")
+def execution_bridge_device_commands(
+    device_id: str, limit: int = 50, _: str = Depends(require_ceo)
+) -> dict[str, Any]:
+    return {"items": list_commands(configured_store(), device_id, limit)}
+
+
+@app.post("/api/execution-bridge/devices/{device_id}/revoke")
+def execution_bridge_revoke_device(device_id: str, _: str = Depends(require_ceo)) -> dict[str, Any]:
+    return {"revoked": revoke_device(configured_store(), device_id)}
+
+
+@app.get("/api/execution-bridge/commands/poll")
+def execution_bridge_poll(device: dict[str, Any] = Depends(require_execution_bridge_device)) -> dict[str, Any]:
+    return {"command": poll_command(configured_store(), device)}
+
+
+@app.post("/api/execution-bridge/commands/{command_id}/result")
+def execution_bridge_command_result(
+    command_id: str, payload: dict[str, Any],
+    device: dict[str, Any] = Depends(require_execution_bridge_device),
+) -> dict[str, Any]:
+    try:
+        return finish_command(configured_store(), device, command_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExecutionBridgeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 app.include_router(build_browser_router(configured_store, require_ceo))
