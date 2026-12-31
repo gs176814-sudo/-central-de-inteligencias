@@ -2149,3 +2149,26 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - O tamanho de contexto anunciado pelo modelo não equivale a TPM/RPD gratuito disponível. Quotas dependem da conta e do provedor.
 - Não foi feita chamada autenticada a provedores de IA em produção nesta publicação; o CEO precisa executar o teste funcional no app.
 - Execução financeira real continua desabilitada; nenhuma ordem real foi enviada.
+
+
+## Atualização 31/12/2026 — prioridade de análise gráfica e oportunidades graduadas (em implementação)
+
+### Diretriz aprovada pelo CEO
+- [x] Prioridade máxima para análise gráfica/price action: tendência, topos/fundos, suportes e resistências como zonas, consolidação, rompimentos/retestes e padrões OHLC.
+- [x] Padrões a avaliar: engolfo de alta/baixa, martelo, estrela cadente, pin bar, doji e rejeições, distinguindo padrão confirmado de formação.
+- [x] Segunda prioridade: volume, fluxo e liquidez; diferenciar volume negociado, agressão executada e liquidez passiva do livro.
+- [x] Indicadores clássicos passam a confirmação, não veto automático.
+- [x] Macro/notícias passam a prioridade média; ausência de notícia não invalida sinal técnico.
+- [x] Classificar oportunidades como forte, moderada ou antecipada/em observação; reservar sem entrada para ausência de estrutura negociável, invalidação material, dados essenciais inválidos/desatualizados ou risco-retorno inviável.
+- [x] Ausência de dado opcional deve ser divulgada como lacuna, não tratada automaticamente como falha crítica.
+- [ ] Validar estatisticamente se price action, níveis, consolidação e candles têm vantagem em diferentes ativos/timeframes. A experiência relatada pelo CEO motiva prioridade de teste, mas ainda não comprova desempenho geral.
+- [ ] Comparar indicadores individualmente e em combinação; não promover vencedor sem amostra fora da amostra (OOS).
+
+### Implementação técnica em andamento
+- [x] Branch criada: `feat/price-action-priority-opportunity-engine`.
+- [x] Prompts do Analista/Revisor/Gerente atualizados para priorizar price action e reduzir bloqueios por ausência de contexto opcional.
+- [x] Validação determinística distingue `passed_with_gaps` de falha material; lacunas informativas não devem, isoladamente, bloquear proposta.
+- [ ] Testes unitários, integração, CI e revisão do diff.
+- [ ] PR, integração e publicação manual Render (AutoDeploy off) somente após CI verde.
+- [ ] Teste funcional autenticado e avaliação prospectiva.
+- Execução real permanece desabilitada; nenhuma ordem ou posição simulada deve ser aberta automaticamente.
