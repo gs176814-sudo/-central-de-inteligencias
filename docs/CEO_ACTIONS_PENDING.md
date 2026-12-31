@@ -455,3 +455,19 @@ Limite: consulta Futures nesta correção apresenta contexto público de derivat
 - Branch criada: `fix/agent-runtime-payload-budget`; ainda sem implementação desta revisão.
 - **Status:** plano registrado; execução técnica pendente. Não marcar como concluído.
 - Segurança: execução real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## Validação CEO — arquitetura multiagente PR #230 publicada — 31/12/2026
+- [ ] Abrir o app Render com sessão autenticada: https://central-de-inteligencias-2vea.onrender.com.
+- [ ] Rodar BTC/USDT e confirmar fluxo Analista de Mercado → Revisor Cético e de Risco → Gerente-Geral.
+- [ ] Confirmar preço, venue/fonte, timeframe, candle fechado e timestamps atuais.
+- [ ] Rodar BNB/BRL (ou outro par) para verificar que o erro de payload/compactação não retorna.
+- [ ] Confirmar que os gates do Revisor e da validação independente são exibidos e respeitados.
+- [ ] Confirmar que indisponibilidade de etapa gera estado inconclusivo/bloqueado, não um falso sinal.
+- [ ] Confirmar que nenhuma posição simulada é aberta sem parâmetros e confirmação explícita.
+- [ ] Confirmar que execução financeira real permanece desabilitada.
+- [ ] Após o teste, registrar a resposta real de cada etapa, provedor/modelo, status, latência e qualquer falha; corrigir regressões se encontradas.
+- [ ] Decidir posteriormente se será necessário implementar um teto persistente de quatro análises completas/dia. Esse contador ainda não existe.
+- [x] PR #230 integrada; CI PR #1008/#1009 e CI pós-merge #1010 aprovados; GitHub Pages #110 sucesso.
+- [x] Render deploy `dep-dcr9ch0u01pc73866h10` LIVE; /health e GET / HTTP 200; nenhum erro novo no intervalo pós-deploy consultado.
+- Segurança: nenhuma ordem real enviada; execução real desabilitada.
