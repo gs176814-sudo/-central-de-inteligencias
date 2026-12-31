@@ -91,3 +91,21 @@ Não iniciar nem solicitar estes testes até o CEO liberar:
 4. **Binance Spot/Futures/Options no backend publicado:** executar os painéis com sessão CEO autenticada para confirmar que o ambiente Render consegue consultar as fontes sem contornar restrições regionais.
 
 Execução financeira real permanece desabilitada. Nenhuma ordem real foi enviada.
+
+## Atualização adicional — PRs #208–#210 — 31/12/2026
+
+- [x] PR #208 integrada: valores ausentes no painel Options aparecem como “—”, não NaN/zero. CI run 52877845442: 36 unitários + 4 E2E aprovados.
+- [x] PR #209 integrada: ticker 24h por contrato Options para os dois contratos amostrais CALL/PUT; inclui volume em contratos, amount em ativo de cotação, variação, bid/ask e trade count. CI run 52878196001: 91 unitários + 4 E2E aprovados.
+- [x] PR #210 integrada: ticker Spot 24h com validação de símbolo, volumes, preço, bid/ask, timestamps e frescor de 120 s; incluído no endpoint de análise e no relatório integrado de sete papéis, sem bloquear o relatório se indisponível. CI run 52878551699: 542 testes unitários da suíte completa aprovados; E2E corretamente ignorados por não haver alteração web.
+- Merge #210: 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc.
+- [ ] Deploy combinado das PRs #208–#210: iniciado no Render como dep-dcqqv7n40ujc73br7k20; aguardar status live e confirmar startup/health antes de marcar publicação concluída.
+- [x] Serviço Render continua no plano Free; AutoDeploy desligado; nenhum serviço pago foi criado.
+
+### Pendências CEO que continuam reais
+1. Cross Margin: BINANCE_API_KEY existe no Render, mas permissão MARKET_DATA e chamada autenticada ainda não foram validadas. Não compartilhar chave.
+2. MetaTrader 5: MT5_BRIDGE_TOKEN ausente no Render; CEO precisa executar setup.bat no PC, cadastrar o mesmo token em Render e .env local, abrir MT5 e parear.
+3. IQ Option e Quotex: importar um CSV real exportado de cada plataforma. Fixtures automatizadas não substituem arquivos reais.
+4. Binance Spot/Futures/Options: executar painéis com sessão CEO autenticada no Render para validar conectividade do processo Render; conectores externos desta conversa não comprovam a rota de rede do serviço.
+5. Restrições regionais Binance: não contornar HTTP 451/403, não usar proxy/worker/rota alternativa para burlar elegibilidade.
+
+Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução financeira real permanece desabilitada.
