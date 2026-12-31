@@ -30,13 +30,12 @@ Provedores de IA opcionais:
 - `OPENROUTER_API_KEY`
 - Cloudflare Workers AI exige `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
 
-Integração privada Binance opcional:
-- `BINANCE_API_KEY` — leitura privada Spot (quando elegível); também é usada como cabeçalho `MARKET_DATA` no contexto Cross Margin.
-- `BINANCE_API_SECRET` — somente para a consulta assinada de saldos Spot; nunca é usado no módulo Margin.
+Integração Binance opcional:
+- `BINANCE_API_KEY` — cabeçalho `MARKET_DATA` do contexto Cross Margin read-only. Não é usado pela nova conexão pessoal Spot.
+- `BINANCE_API_SECRET` — não é necessário para o contexto Margin; não configure uma chave global para a conexão pessoal Spot.
+- `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` — chave mestra AES-256-GCM do cofre pessoal; configure separadamente conforme a seção abaixo.
 
-Use para Binance apenas uma chave com permissão de leitura. Não habilite saque ou negociação. A presença das chaves não significa que a conectividade foi testada. Não compartilhar os valores com o GitHub, painel público, código-fonte, logs ou chat.
-
-As credenciais devem ser cadastradas diretamente no painel de Environment do Render. A interface usa sessão de navegador; não coloque o token em variáveis de frontend nem no HTML.
+A conexão pessoal Spot recebe API Key/Secret pela tela autenticada e armazena ciphertext no banco. Use uma chave com somente leitura, sem trade, saque ou transferência. Nunca compartilhe os valores com GitHub, logs ou chat.
 
 ## Render
 
