@@ -1388,5 +1388,123 @@ class MarketApiRouteTests(unittest.TestCase):
         fetch_binance_candles.assert_not_called()
 
 
+    def test_okx_spot_analysis_uses_explicit_closed_ohlc_without_binance_fallback(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        analyzed = {
+            **market_snapshot(), "symbol": "BTC-USDT", "market": "OKX Spot",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(minutes=1)).isoformat(),
+        }
+        candles = [[int(now.timestamp() * 1000) - i * 3_600_000, "100", "101", "99", "100", "12", 0]
+                   for i in range(60)]
+        meta = {
+            "venue": "okx", "market": "OKX Spot", "source": "OKX public history-candles endpoint",
+            "volume_semantics": "source_reported_base_asset_trade_volume",
+            "taker_buy_volume": "unavailable_from_public_OHLC",
+            "limitations": ["OKX public OHLC limitations."], "execution": "disabled",
+        }
+        with (
+            patch("central.server.fetch_okx_spot_ohlc", return_value=(candles, meta)) as fetch_okx,
+            patch("central.server.fetch_klines") as fetch_binance,
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server._snapshot_freshness_reason", return_value=None),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=BTC-USDT&interval=1h&limit=60&source=okx_spot",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["market_data_source"], "OKX Spot")
+        self.assertEqual(payload["market"], "OKX Spot")
+        self.assertEqual(payload["source"], "OKX public Spot OHLC API")
+        self.assertEqual(payload["okx_ohlc_context"]["venue"], "okx")
+        self.assertIn("taker-buy volume", " ".join(payload["limitations"]))
+        self.assertEqual(payload["volume_source_semantics"], "source_reported_volume")
+        fetch_okx.assert_called_once_with("BTC-USDT", "1h", 60)
+        fetch_binance.assert_not_called()
+
+    def test_okx_spot_analysis_attaches_only_venue_specific_order_book(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        analyzed = {
+            **market_snapshot(), "symbol": "BTC-USDT", "market": "OKX Spot",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(minutes=1)).isoformat(),
+        }
+        candles = [[int(now.timestamp() * 1000) - i * 3_600_000, "100", "101", "99", "100", "12", 0]
+                   for i in range(60)]
+        meta = {"venue": "okx", "market": "OKX Spot", "limitations": [], "execution": "disabled"}
+        book = {
+            "status": "available", "venue": "okx", "best_bid": 99.9, "best_ask": 100.1,
+            "mid_price": 100.0, "spread_bps": 20.0,
+            "bid_depth_quote_1pct": 1000.0, "ask_depth_quote_1pct": 900.0,
+            "depth_imbalance_1pct": 100 / 1900, "observed_at": now.isoformat(),
+        }
+        context = {"status": "available", "venue": "okx", "order_book": book, "ticker_24h": None}
+        with (
+            patch("central.server.fetch_okx_spot_ohlc", return_value=(candles, meta)),
+            patch("central.server.fetch_okx_spot_context", return_value=context) as fetch_context,
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server._snapshot_freshness_reason", return_value=None),
+            patch("central.server.evaluate_radar_data_gates", return_value={"status": "approved", "reasons": []}),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=BTC-USDT&interval=1h&limit=60&source=okx_spot&include_liquidity=true",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["okx_context"]["venue"], "okx")
+        self.assertIn(payload["liquidity_status"], {"available", "available_with_reference_gap"})
+        self.assertEqual(payload["radar_gate"]["status"], "approved")
+        fetch_context.assert_called_once_with("BTC-USDT")
+
+    def test_okx_spot_multi_agent_review_keeps_venue_and_blocks_paper_trade(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        analyzed = {
+            **market_snapshot(), "symbol": "BTC-USDT", "market": "OKX Spot",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(minutes=1)).isoformat(),
+        }
+        candles = [[int(now.timestamp() * 1000) - i * 3_600_000, "100", "101", "99", "100", "12", 0]
+                   for i in range(60)]
+        meta = {"venue": "okx", "market": "OKX Spot", "limitations": ["no taker-buy"]}
+        book = {
+            "status": "available", "venue": "okx", "best_bid": 99.9, "best_ask": 100.1,
+            "mid_price": 100.0, "spread_bps": 20.0, "bid_depth_quote_1pct": 1000.0,
+            "ask_depth_quote_1pct": 900.0, "depth_imbalance_1pct": 100 / 1900,
+            "observed_at": now.isoformat(),
+        }
+        with (
+            patch("central.server.runtime_status", return_value={"configured": True}),
+            patch("central.server._load_market_candles", return_value=("BTC-USDT", "1h", 100, candles, "OKX Spot", meta)),
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server.fetch_okx_spot_context", return_value={"status": "available", "venue": "okx", "order_book": book}),
+            patch("central.server.fetch_order_book") as fetch_binance_book,
+            patch("central.server.fetch_klines") as fetch_binance_candles,
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"indicators": {}, "limitations": []}),
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": [], "sources": [], "limitations": []}),
+            patch("central.server.fetch_economic_calendar", return_value={"status": "available", "events": [], "sources": [], "limitations": []}),
+            patch("central.server.generate_multi_agent_review", return_value={
+                "trade_plan": {"status": "proposta", "direction": "long"},
+                "manager": {}, "decision": {},
+            }),
+        ):
+            snapshot, review = _build_market_agent_review("BTC-USDT", "1h", 100, source="okx_spot")
+        self.assertEqual(snapshot["market_data_source"], "OKX Spot")
+        self.assertEqual(snapshot["market"], "OKX Spot")
+        self.assertEqual(snapshot["okx_context"]["venue"], "okx")
+        self.assertEqual(snapshot["liquidity_status"], "available")
+        self.assertEqual(review["market_data_source"], "OKX Spot")
+        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertEqual(review["decision"]["order_execution"], "disabled")
+        self.assertFalse(review["platform_policy"]["trade_proposal_allowed"])
+        fetch_binance_book.assert_not_called()
+        fetch_binance_candles.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

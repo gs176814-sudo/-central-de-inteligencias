@@ -428,3 +428,14 @@ Este bloco substitui as declarações anteriores de que o backend Render ainda n
 - [ ] Integrar Kraken ao processamento estatístico de previsões, caso seja aprovado como objetivo distinto do backtest/walk-forward.
 
 Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## OKX Spot — adaptador público read-only em desenvolvimento
+
+- Integração proposta usa endpoints oficiais públicos Market Data: ticker, livro de ofertas e history-candles; não requer API Key ou autenticação privada. Documentação: https://www.okx.com/docs-v5/en/ (Market Data: ticker, books, history-candles).
+- Ticker expõe preço, bid/ask e volume móvel 24h em ativo-base e moeda de cotação; livro público expõe até 20 níveis por lado e profundidade quote dentro de 1% do mid.
+- OHLC usa apenas candles com `confirm=1`, paginação backward, máximo de 3.000 candles na Central e intervalos explicitamente permitidos.
+- Fonte OKX é identificada separadamente; não mistura Binance/Kraken; contexto de derivativos Binance não é anexado a OKX.
+- OHLC não fornece taker-buy nesta integração; não inferir. Spread histórico bid-ask não está disponível; backtest exigirá premissa explícita.
+- Sem conta, saldo, ordens, transferências ou execução. Paper trading/propostas permanecem bloqueados para fontes diferentes da Binance Spot.
+- Estado: branch feat/okx-spot-readonly em desenvolvimento; sem deploy nem validação live. Aguardar CI e revisão antes de merge.

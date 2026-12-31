@@ -339,7 +339,7 @@ class WebMvpTests(unittest.TestCase):
     def test_broker_catalog_distinguishes_platform_capabilities_and_limits(self):
         self.assertIn('data-page="brokers"', self.html)
         self.assertIn('id="brokers" class="page"', self.html)
-        for platform in ("Binance Spot", "Binance USD-M Futures", "Binance Options", "Binance Cross Margin", "MetaTrader 5", "IQ Option", "Quotex"):
+        for platform in ("Binance Spot", "OKX Spot", "Binance USD-M Futures", "Binance Options", "Binance Cross Margin", "MetaTrader 5", "IQ Option", "Quotex"):
             with self.subTest(platform=platform):
                 self.assertIn(platform, self.html)
         self.assertIn("Dados públicos", self.html)
@@ -464,6 +464,29 @@ class WebMvpTests(unittest.TestCase):
         ):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.html)
+
+
+    def test_okx_spot_public_context_and_explicit_analysis_source_are_exposed(self):
+        for fragment in (
+            'id="platform-okx-spot"',
+            'id="okxInstrument"',
+            'value="BTC-USDT"',
+            'id="loadOkxContext"',
+            'id="okxContextResult"',
+            "/api/market/okx?inst_id=",
+            '<option value="okx_spot">OKX Spot • API pública</option>',
+            '<option value="okx">OKX Spot • dados públicos</option>',
+            "platform==='okx'?'okx_spot'",
+            "OKX Spot: análise multiagente com OHLC e livro da própria venue",
+            "okxEvidenceHtml",
+            "latest_closed_candle_volume_base",
+            "latest_closed_candle_volume_quote",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.html)
+        server = (Path(__file__).resolve().parents[1] / "central" / "server.py").read_text(encoding="utf-8")
+        self.assertIn('source == "okx_spot"', server)
+        self.assertIn('data_source == "OKX Spot"', server)
 
 
 if __name__ == "__main__":
