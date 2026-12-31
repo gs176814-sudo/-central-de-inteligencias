@@ -1530,3 +1530,28 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 - [ ] Secret GitHub `CENTRAL_CEO_TOKEN` ainda depende de configuração manual pelo CEO; usar o mesmo valor de `CENTRAL_API_TOKEN` do Render, sem colar no chat.
 - [ ] Após configurar o secret, rodar `Scheduled forecast evaluation` e verificar counters, cursor, erros e artefato. `checked=0` deve permanecer rotulado `no_matured_forecasts`.
 - Execução financeira real permanece desabilitada.
+
+
+## Atualização de execução — PRs #204 e #205: amostra histórica e diagnóstico HAC — 31/12/2026
+
+### PR #204 — histórico ampliado
+- [x] PR #204 integrada por squash; merge commit `81d84710f018831b9e04a16e909dda7102a97be2`.
+- [x] Paginação Binance Spot via `endTime`, até 3.000 candles, deduplicação, corte de candle em formação e verificação de continuidade.
+- [x] Falha fechada se histórico solicitado estiver incompleto ou houver lacunas/duplicatas.
+- [x] API/UI expõem fonte, candles solicitados/recebidos, estado e modo de paginação.
+- CI run #52872504761: 530 testes unitários + 4 E2E aprovados.
+- [ ] Deploy `dep-dcqqa9jl550s73ckqmf0` permanece `update_in_progress`; build succeeded e app registrou inicialização completa/Uvicorn na porta 10000, mas ainda não há evento `deploy_ended` nem novo `GET /health 200`. Não marcar como publicado/live.
+
+### PR #205 — diagnóstico HAC
+- [x] PR #205 integrada por squash; merge commit `ea6f3599f03ca3c93ddb79467807d31ef4013825`.
+- [x] Intervalo aproximado Newey–West/HAC de 95% para média de retornos por fold OOS, apenas com 20 folds e 30 trades.
+- [x] Abaixo dos mínimos, intervalo omitido; mesmo acima, `statistical_validation=not_established`.
+- CI run #52873283453: 104 testes unitários + 4 E2E aprovados.
+- [ ] Deploy do merge #205 ainda não iniciado; aguardar diagnóstico do deploy #204 para evitar deploys concorrentes.
+
+### Limitação estatística
+- A janela máxima de 3.000 candles aumenta cobertura (cerca de 125 dias em 1h), mas não comprova vantagem estatística. O HAC é exploratório e não corrige seleção múltipla, não estacionariedade ou mudança de regime.
+- Spread histórico real de saída continua indisponível; backtest usa premissa explicitamente identificada.
+
+### Segurança
+- Apenas candles públicos Spot e simulação. Nenhuma ordem enviada; execução financeira real continua desabilitada.
