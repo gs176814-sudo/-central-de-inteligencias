@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 USER_AGENT = "CentralLocalExecutionBridge/0.1"
 
@@ -49,6 +50,13 @@ def save_env_value(path: Path, key: str, value: str) -> None:
 
 class BridgeClient:
     def __init__(self, server_url: str, token: str = "", timeout: int = 10):
+        parsed = urlsplit(str(server_url).strip())
+        host = (parsed.hostname or "").lower()
+        loopback = host in {"localhost", "127.0.0.1", "::1"}
+        if (not host or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or parsed.path not in {"", "/"}
+                or parsed.scheme != "https" and not (parsed.scheme == "http" and loopback)):
+            raise ValueError("CENTRAL_URL inválida: use HTTPS; HTTP só é permitido em loopback para testes locais.")
         self.server_url = server_url.rstrip("/")
         self.token = token
         self.timeout = timeout
