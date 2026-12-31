@@ -73,6 +73,18 @@ def _parse_ticker(result: dict[str, Any], requested_pair: str) -> dict[str, Any]
     best_bid = _number(bid[0], "bid", positive=True)
     best_ask = _number(ask[0], "ask", positive=True)
     volume_24h = _number(volume[1] if len(volume) > 1 else volume[0], "volume24h", nonnegative=True)
+    trades_24h = None
+    if isinstance(item.get("t"), (list, tuple)) and len(item["t"]) > 1:
+        try:
+            trades_24h = int(item["t"][1])
+            if trades_24h < 0:
+                raise ValueError("negative")
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise KrakenDataError("Contagem de negócios 24h inválida na Kraken.") from exc
+    high_24h = _number(item["h"][1], "high24h", positive=True) if isinstance(item.get("h"), (list, tuple)) and len(item["h"]) > 1 else None
+    low_24h = _number(item["l"][1], "low24h", positive=True) if isinstance(item.get("l"), (list, tuple)) and len(item["l"]) > 1 else None
+    if high_24h is not None and low_24h is not None and low_24h > high_24h:
+        raise KrakenDataError("Faixa high/low inválida no ticker Kraken.")
     if best_ask < best_bid:
         raise KrakenDataError("Ticker Kraken cruzado: ask abaixo do bid.")
     mid = (best_bid + best_ask) / 2.0
@@ -86,10 +98,10 @@ def _parse_ticker(result: dict[str, Any], requested_pair: str) -> dict[str, Any]
         "spread_bps": (best_ask - best_bid) / mid * 10000.0,
         "volume_24h_base": volume_24h,
         "volume_window": "rolling_24h",
-        "trades_24h": int(item["t"][1]) if isinstance(item.get("t"), (list, tuple)) and len(item["t"]) > 1 else None,
+        "trades_24h": trades_24h,
         "vwap_24h": _number(item["p"][1], "vwap24h", positive=True) if isinstance(item.get("p"), (list, tuple)) and len(item["p"]) > 1 else None,
-        "high_24h": _number(item["h"][1], "high24h", positive=True) if isinstance(item.get("h"), (list, tuple)) and len(item["h"]) > 1 else None,
-        "low_24h": _number(item["l"][1], "low24h", positive=True) if isinstance(item.get("l"), (list, tuple)) and len(item["l"]) > 1 else None,
+        "high_24h": high_24h,
+        "low_24h": low_24h,
     }
 
 
