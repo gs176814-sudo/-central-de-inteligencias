@@ -1646,3 +1646,6 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 
 - Run #917 (`52957711998`) do HEAD anterior `ce7a3437a1ca0e332c9d24fe9fb39bb5ed6aa0fd` concluiu **success**: 569 testes unitários aprovados em 10,411s e job web-e2e aprovado com Chromium/screenshots. Corrige a observação anterior de que unit-tests ainda estava em andamento.
 - O HEAD atual `739d1490d7ead46d03ae333982fa5fceb253c5cd` inclui ainda o limite da fila e seu teste; workflow #919 (`52957876680`) está em execução. O resultado do #917 não cobre o teste novo de fila e não deve ser usado como aprovação do HEAD atual.
+
+
+- **Ocorrência operacional durante acompanhamento do CI #919:** tentativa de obter logs do job `unit-tests` enquanto ainda estava em execução retornou HTTP 404 `BlobNotFound` da API de artefatos/logs. O estado do job continuava `in_progress`, sem indicação de falha; classificado como indisponibilidade temporária de logs durante execução, não como falha de teste. Reconsultar após conclusão.
