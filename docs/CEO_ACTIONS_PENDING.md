@@ -109,3 +109,14 @@ Execução financeira real permanece desabilitada. Nenhuma ordem real foi enviad
 5. Restrições regionais Binance: não contornar HTTP 451/403, não usar proxy/worker/rota alternativa para burlar elegibilidade.
 
 Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução financeira real permanece desabilitada.
+
+## Avaliação de outras plataformas — 31/12/2026
+
+- [x] Avaliação documental concluída para Kraken, OKX, Bybit, Coinbase Exchange/Advanced Trade, Deribit e Bitget.
+- [x] Matriz de endpoints públicos, autenticação, limites e limitações registrada em `docs/PLATFORM_INTEGRATION_MATRIX.md`.
+- [x] Kraken priorizada para primeiro adaptador Spot read-only; OKX segunda; Bybit terceira; Coinbase e Bitget secundárias; Deribit para opções.
+- [x] Mapa mental oficial atualizado no repositório central-obsidian.
+- [x] Nenhum código alterado nesta etapa; nenhum teste executado ou repetido. Não rodar suítes existentes por causa desta avaliação documental.
+- [ ] Implementar e testar adaptador Kraken Spot read-only, com testes unitários novos e direcionados; validar conectividade pública no Render em baixa frequência.
+- [ ] Avaliar implementação OKX depois da validação Kraken.
+- [ ] Não presumir elegibilidade no Brasil: verificar termos e acesso regional sem contornar restrições. Nenhuma chave, conta ou permissão foi criada.
