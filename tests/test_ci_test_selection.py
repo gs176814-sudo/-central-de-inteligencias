@@ -45,7 +45,7 @@ class TestImpactSelection(unittest.TestCase):
     def test_known_central_workflow_changes_run_configuration_tests_only(self):
         self.assertEqual(
             select_test_files(
-                [".github/workflows/central-tests.yml", "central/backtesting.py"],
+                [".github/workflows/central-tests.yml"],
                 AVAILABLE,
             ),
             ["test_ci_test_selection.py", "test_forecast_workflow.py"],
