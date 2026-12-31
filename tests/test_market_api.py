@@ -1194,5 +1194,95 @@ class MarketApiRouteTests(unittest.TestCase):
         self.assertEqual(len(configured_store().list_market_forecasts(limit=10)), 1)
 
 
+    def test_kraken_spot_analysis_uses_explicit_closed_ohlc_source_without_binance_fallback(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        analyzed = {
+            **market_snapshot(), "symbol": "XBTUSD", "market": "Kraken Spot",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(minutes=1)).isoformat(),
+        }
+        candles = [[int(now.timestamp() * 1000) - i * 3_600_000, "100", "101", "99", "100", "12", 0]
+                   for i in range(60)]
+        meta = {
+            "venue": "kraken", "market": "Kraken Spot", "source": "Kraken Spot public OHLC endpoint",
+            "volume_semantics": "source_reported_base_asset_trade_volume",
+            "taker_buy_volume": "unavailable_from_public_OHLC",
+            "latest_closed_candle_trade_count": 10, "latest_closed_candle_vwap": 100.0,
+            "limitations": ["Kraken public OHLC limitations."], "execution": "disabled",
+        }
+        with (
+            patch("central.server.fetch_kraken_spot_ohlc", return_value=(candles, meta)) as fetch_kraken,
+            patch("central.server.fetch_klines") as fetch_binance,
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server._snapshot_freshness_reason", return_value=None),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=XBTUSD&interval=1h&limit=60&source=kraken_spot",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["market_data_source"], "Kraken Spot")
+        self.assertEqual(payload["market"], "Kraken Spot")
+        self.assertEqual(payload["source"], "Kraken Spot public OHLC API")
+        self.assertEqual(payload["kraken_ohlc_context"]["venue"], "kraken")
+        self.assertIn("taker-buy volume", " ".join(payload["limitations"]))
+        self.assertEqual(payload["volume_source_semantics"], "source_reported_volume")
+        fetch_kraken.assert_called_once_with("XBTUSD", "1h", 60)
+        fetch_binance.assert_not_called()
+
+    def test_kraken_spot_analysis_can_attach_venue_specific_public_order_book(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        analyzed = {
+            **market_snapshot(), "symbol": "XBTUSD", "market": "Kraken Spot",
+            "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(minutes=1)).isoformat(),
+        }
+        candles = [[int(now.timestamp() * 1000) - i * 3_600_000, "100", "101", "99", "100", "12", 0]
+                   for i in range(60)]
+        meta = {"venue": "kraken", "market": "Kraken Spot", "limitations": [], "execution": "disabled"}
+        book = {
+            "status": "available", "venue": "kraken", "best_bid": 99.9, "best_ask": 100.1,
+            "mid_price": 100.0, "spread_bps": 20.0,
+            "bid_depth_quote_1pct": 1000.0, "ask_depth_quote_1pct": 900.0,
+            "depth_imbalance": 100 / 1900, "observed_at": now.isoformat(),
+            "observed_at_source": "local_receipt_time", "limitations": [],
+        }
+        context = {"status": "available", "venue": "kraken", "order_book": book, "ticker_24h": None}
+        with (
+            patch("central.server.fetch_kraken_spot_ohlc", return_value=(candles, meta)),
+            patch("central.server.fetch_kraken_spot_context", return_value=context) as fetch_context,
+            patch("central.server.analyze_klines", return_value=analyzed),
+            patch("central.server._snapshot_freshness_reason", return_value=None),
+            patch("central.server.evaluate_radar_data_gates", return_value={"status": "approved", "reasons": []}),
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=XBTUSD&interval=1h&limit=60&source=kraken_spot&include_liquidity=true",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["kraken_context"]["venue"], "kraken")
+        self.assertEqual(payload["liquidity_status"], "available")
+        self.assertEqual(payload["liquidity"]["source"], "Kraken Spot public order book")
+        self.assertEqual(payload["radar_gate"]["status"], "approved")
+        fetch_context.assert_called_once_with("XBTUSD")
+
+    def test_kraken_spot_failure_does_not_fallback_to_binance(self):
+        with (
+            patch("central.server.fetch_kraken_spot_ohlc", side_effect=MarketDataError("Kraken unavailable")),
+            patch("central.server.fetch_klines") as fetch_binance,
+        ):
+            response = self.client.get(
+                "/api/market/analysis?symbol=XBTUSD&interval=1h&limit=60&source=kraken_spot",
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("Kraken unavailable", response.json()["detail"])
+        fetch_binance.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
