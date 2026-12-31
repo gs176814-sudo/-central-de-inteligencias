@@ -199,6 +199,97 @@ class ExecutionStateMachineTests(unittest.TestCase):
         with self.assertRaises(StateTransitionError):
             gateway.submit(client_order_id="g-4", payload_hash="b" * 64, quantity="1", dry_run_result=DRY_RUN, kill_switch_active=False)
 
+    def test_reconciliation_mismatch_is_rejected_before_submission(self):
+        with self.assertRaises(StateTransitionError):
+            self.machine.apply("order-1", "reconcile_mismatch")
+
+    def test_partial_reconciliation_requires_a_valid_average_price(self):
+        self.machine.apply("order-1", "submit")
+        self.machine.apply("order-1", "timeout_after_submit")
+        with self.assertRaises(ValueError):
+            self.machine.apply("order-1", "reconcile", status="partially_filled", filled_quantity="0.4")
+        result = self.machine.apply(
+            "order-1", "reconcile", status="partially_filled",
+            filled_quantity="0.4", average_fill_price="101.25",
+        )
+        self.assertEqual(result["filled_quantity"], "0.4")
+        self.assertEqual(result["average_fill_price"], "101.25")
+
+    def test_durable_ledger_restores_order_audit_and_event_deduplication_after_restart(self):
+        import tempfile
+        from pathlib import Path
+        from central.server import CentralStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = CentralStore(str(Path(directory) / "execution.sqlite3"))
+            first = SimulatedExecutionGateway(store=store, state_key="test:restart")
+            first.submit(client_order_id="persist-1", payload_hash=HASH, quantity="1",
+                         dry_run_result=DRY_RUN, kill_switch_active=False)
+            first.fill("persist-1", quantity="0.25", price="100", event_id="exchange-fill-1")
+            audit_count = len(first.state_machine.audit_events())
+
+            recovered = SimulatedExecutionGateway(store=store, state_key="test:restart")
+            restored = recovered.state_machine.get("persist-1")
+            self.assertEqual(restored["state"], "partially_filled")
+            self.assertEqual(restored["filled_quantity"], "0.25")
+            self.assertEqual(len(recovered.state_machine.audit_events()), audit_count)
+
+            duplicate = recovered.fill("persist-1", quantity="0.75", price="110",
+                                       event_id="exchange-fill-1")
+            self.assertEqual(duplicate["filled_quantity"], "0.25")
+            self.assertEqual(len(recovered.state_machine.audit_events()), audit_count)
+
+    def test_two_gateway_instances_serialize_same_event_id_without_double_fill(self):
+        import tempfile
+        from pathlib import Path
+        from central.server import CentralStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = CentralStore(str(Path(directory) / "execution.sqlite3"))
+            first = SimulatedExecutionGateway(store=store, state_key="test:concurrent")
+            first.submit(client_order_id="shared-1", payload_hash=HASH, quantity="1",
+                         dry_run_result=DRY_RUN, kill_switch_active=False)
+            second = SimulatedExecutionGateway(store=store, state_key="test:concurrent")
+            first.fill("shared-1", quantity="0.3", price="100", event_id="same-fill")
+            result = second.fill("shared-1", quantity="0.3", price="100", event_id="same-fill")
+            self.assertEqual(result["filled_quantity"], "0.3")
+            self.assertEqual(second.state_machine.get("shared-1")["remaining_quantity"], "0.7")
+
+    def test_corrupt_durable_ledger_fails_closed(self):
+        import tempfile
+        from pathlib import Path
+        from central.server import CentralStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = CentralStore(str(Path(directory) / "execution.sqlite3"))
+            store.initialize()
+            with store.session() as db:
+                db.execute(
+                    "INSERT INTO runtime_state(state_key, data, updated_at) VALUES (?, ?, ?) "
+                    "ON CONFLICT(state_key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+                    ("test:corrupt", "{not-json", "2026-12-31T00:00:00+00:00"),
+                )
+            gateway = SimulatedExecutionGateway(store=store, state_key="test:corrupt")
+            with self.assertRaises(RuntimeError):
+                gateway.state_machine.all_orders()
+
+    def test_invalid_transition_does_not_mutate_durable_state(self):
+        import tempfile
+        from pathlib import Path
+        from central.server import CentralStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = CentralStore(str(Path(directory) / "execution.sqlite3"))
+            gateway = SimulatedExecutionGateway(store=store, state_key="test:rollback")
+            gateway.submit(client_order_id="rollback-1", payload_hash=HASH, quantity="1",
+                           dry_run_result=DRY_RUN, kill_switch_active=False)
+            before = gateway.state_machine.get("rollback-1")
+            with self.assertRaises(StateTransitionError):
+                gateway.state_machine.apply("rollback-1", "fill", quantity="2", price="100",
+                                            event_id="overfill")
+            after = gateway.state_machine.get("rollback-1")
+            self.assertEqual(before, after)
+
 
 if __name__ == "__main__":
     unittest.main()
