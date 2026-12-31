@@ -4019,7 +4019,7 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
                     return f"{float(value):,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
                 except (TypeError, ValueError, OverflowError):
                     return "indisponível"
-            content = "\\n".join([
+            content = "\n".join([
                 f"CONTEXTO PÚBLICO — BINANCE USD-M FUTURES — {market_request['requested_symbol']}",
                 f"Status da coleta: {context.get('status', 'indisponível')} • observado em {context.get('observed_at', 'horário não informado')}.",
                 f"Mark price: {_futures_fmt(context.get('mark_price'))} {market_request['requested_symbol'].split('/')[-1]} • Index price: {_futures_fmt(context.get('index_price'))}.",
