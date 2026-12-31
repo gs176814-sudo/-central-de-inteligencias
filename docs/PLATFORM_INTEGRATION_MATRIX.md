@@ -217,3 +217,30 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - [ ] Validar visualmente a UI após deploy manual.
 
 **Limites:** não é OAuth; Binance varejista usa API Key/Secret. Permissão somente de leitura; negociação, saque e transferência devem permanecer desativados. A conexão não habilita execução. O cofre é atualmente single-operator/CEO, não multiusuário; expansão multiusuário fica para fase posterior.
+
+
+## Atualização de conexão pessoal e viabilidade de execução — 31/12/2026
+
+### Binance Spot — PR #211
+- Conexão pessoal single-operator em desenvolvimento: API Key + Secret criadas pelo próprio CEO, cofre AES-256-GCM e leitura privada assinada de conta. Não é OAuth/Google login; Binance retail não expõe esse fluxo OAuth na API Spot usada aqui.
+- O painel é exibido em Inteligência de Mercado > Conta e permissões. Campos são password/autocomplete off, payload aceita somente `api_key` e `api_secret`, campos são limpos após salvar e não há persistência de credenciais no localStorage.
+- O cofre exige `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` externa de 32 bytes; sem ela a API responde 503 e não aceita credenciais. Não inserir credenciais até chave configurada e implantação revisada.
+- Somente `GET /api/v3/account` está ligado. Nenhuma rota de ordem real foi adicionada; execução real permanece desabilitada. HTTP 451 previamente observado na API privada continua como bloqueio regional/eligibilidade a validar com suporte, sem proxy/VPN/bypass.
+
+### IQ Option
+- Fontes públicas oficiais consultadas incluem termos atualizados em 21/10/2026 e materiais educacionais da própria IQ Option sobre bots. A existência de artigos sobre bots de terceiros não comprova uma API pública de conta, um protocolo de autenticação para aplicações externas ou autorização para integração direta.
+- Não foi localizada documentação pública oficial de API de trading retail/OAuth/credenciais para integrar saldo, histórico e envio de ordens. Bibliotecas que reproduzem WebSocket interno são não oficiais e ficam fora do escopo até autorização expressa e documentação do fornecedor.
+- Próxima ação segura: solicitar ao suporte/comercial da IQ Option confirmação por escrito de API/partner integration autorizada para conta individual, escopos de leitura/execução, ambiente demo e limites. Até lá, manter CSV/manual e nenhuma senha/sessão.
+
+### Quotex
+- Regras oficiais de operações, seção 2.5.2, proíbem mecanismos automatizados, algoritmos e software especializado que permitam realizar operações sem participação direta do cliente: https://quotex.io/documents/pt/Rules_of_Trading_operations_QTX.pdf
+- Por esse texto contratual, não implementar bot/execução automática via integração não autorizada. Manter importação CSV/manual apenas se compatível com os termos e uso do usuário. Reavaliar somente se a Quotex publicar API oficial e autorização que substitua/permita esse fluxo.
+- O Acordo de Serviço também descreve medidas que a empresa pode tomar diante de uso considerado abusivo de sistemas automatizados: https://quotex.com/documents/pt/Service_Agreement_QTX.pdf
+
+### MetaTrader 5
+- A ponte existente permanece local e read-only; precisa de terminal Windows, token e pareamento. Próxima fase deve estudar a API oficial MetaTrader5 Python para leitura de conta e, separadamente, execução, sem abrir ordem até projeto de segurança e autorização.
+
+### Política de decisão
+- Não simular botões de login nem coletar e-mail/senha quando o fornecedor não disponibiliza OAuth/API oficial documentada.
+- Não usar wrappers comunitários que imitam protocolos internos, scraping, sessão de navegador, cookies ou endpoints privados sem autorização expressa.
+- Priorizar integração oficial por API key/OAuth com escopos mínimos, ambiente demo e capacidade de revogar a conexão.
