@@ -382,7 +382,8 @@ class MarketApiRouteTests(unittest.TestCase):
         ).isoformat()
         forecast = {
             "kind": "market_forecast", "symbol": "EURUSD_OTC",
-            "market": "Manual feed (Quotex)", "source": "Manual CSV: Quotex",
+            "market": "Manual feed (Quotex)", "source": "Binance Spot public candles",
+            "market_data_source": "Manual CSV: Quotex",
             "interval": "1h", "observed_at": anchor_close,
             "last_candle_close_time": anchor_close, "reference_price": 1.1,
             "decision_status": "proposta", "decision": {"direction": "long"},
@@ -504,8 +505,8 @@ class MarketApiRouteTests(unittest.TestCase):
         ).isoformat()
         forecast = {
             "kind": "market_forecast", "symbol": "EURUSD", "market": "MetaTrader 5",
-            "source": "MetaTrader5 local bridge", "interval": "1h",
-            "observed_at": anchor_close, "last_candle_close_time": anchor_close,
+            "source": "Binance Spot public candles", "market_data_source": "MetaTrader5",
+            "interval": "1h", "observed_at": anchor_close, "last_candle_close_time": anchor_close,
             "reference_price": 100.0, "decision_status": "proposta",
             "decision": {"direction": "long"},
             "evaluation_status": "pending",
