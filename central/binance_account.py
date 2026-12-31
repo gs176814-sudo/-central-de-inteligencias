@@ -63,9 +63,9 @@ def _exchange_http_error(exc: HTTPError) -> str:
     return f"Binance respondeu HTTP {exc.code}{detail}."
 
 
-def fetch_spot_account() -> dict[str, Any]:
-    api_key = os.getenv("BINANCE_API_KEY", "").strip()
-    secret = os.getenv("BINANCE_API_SECRET", "").strip()
+def fetch_spot_account(api_key: str | None = None, api_secret: str | None = None) -> dict[str, Any]:
+    api_key = (api_key if api_key is not None else os.getenv("BINANCE_API_KEY", "")).strip()
+    secret = (api_secret if api_secret is not None else os.getenv("BINANCE_API_SECRET", "")).strip()
     if not api_key or not secret:
         raise BinanceAccountUnavailable("Configure BINANCE_API_KEY e BINANCE_API_SECRET no Render.")
     params = {"timestamp": int(time.time() * 1000), "recvWindow": 5000}
