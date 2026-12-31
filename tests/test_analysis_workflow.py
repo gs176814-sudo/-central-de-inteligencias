@@ -125,5 +125,31 @@ class IntegratedWorkflowTests(unittest.TestCase):
         self.assertTrue(any("volume cotado" in item.lower() for item in role["evidence"]))
 
 
+    def test_reports_spot_24h_ticker_volume_and_freshness_as_separate_evidence(self):
+        snapshot = dict(self.snapshot)
+        snapshot["spot_24h_ticker"] = {
+            "status": "available", "price_change_pct": 1.25,
+            "volume_base": 1200.5, "quote_volume": 120500.25,
+            "trade_count": 4321, "low_price": 95.0, "high_price": 105.0,
+            "age_seconds": 4.0, "last_price_vs_closed_candle_pct": 0.8,
+        }
+        role = build_integrated_report(snapshot)["roles"][3]
+        evidence = " ".join(role["evidence"])
+        self.assertIn("Ticker Spot 24h (available)", evidence)
+        self.assertIn("120500.25", evidence)
+        self.assertIn("4321", evidence)
+        self.assertIn("0.8%", evidence)
+
+    def test_marks_stale_spot_24h_ticker_as_stale_evidence(self):
+        snapshot = dict(self.snapshot)
+        snapshot["spot_24h_ticker"] = {
+            "status": "stale", "price_change_pct": -2.0,
+            "volume_base": 100.0, "quote_volume": 10000.0,
+            "trade_count": 100, "low_price": 90.0, "high_price": 110.0,
+            "age_seconds": 300.0, "last_price_vs_closed_candle_pct": -1.0,
+        }
+        role = build_integrated_report(snapshot)["roles"][3]
+        self.assertIn("Ticker Spot 24h (stale)", " ".join(role["evidence"]))
+
 if __name__ == "__main__":
     unittest.main()
