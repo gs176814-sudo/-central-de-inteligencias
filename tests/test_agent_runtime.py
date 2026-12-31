@@ -321,7 +321,7 @@ class AgentRuntimeTests(unittest.TestCase):
             "price": 2500.0, "observed_at": "2026-12-31T12:00:00Z",
             "last_candle_close_time": "2026-12-31T11:45:00Z",
             "chart_candles": [{"close": 2500.0, "volume": 100.0, "padding": "x" * 500} for _ in range(40)],
-            "calculation_audit": {"sma20_close_values": [float(x) for x in range(100)]},
+            "calculation_audit": {"sma20_close_values": [float(x) for x in range(100)], "sma50_close_values": [float(x) for x in range(50)], "rsi14_close_values": [float(x) for x in range(60)], "levels_20_high_values": [float(x) for x in range(20)], "levels_20_low_values": [float(x) for x in range(20)], "volume_20_values": [float(x) for x in range(20)]},
             "official_news": {"items": [{"title": "n" * 1000, "summary": "s" * 1000} for _ in range(8)]},
         }
         system = "Instrução extensa e específica. " * 300
@@ -340,6 +340,12 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(compact["price"], 2500.0)
         self.assertTrue(compact["chart_candles"])
         self.assertIn("sma20_close_values", compact["calculation_audit"])
+        self.assertEqual(len(compact["calculation_audit"]["sma20_close_values"]), 20)
+        self.assertEqual(len(compact["calculation_audit"]["sma50_close_values"]), 50)
+        self.assertEqual(len(compact["calculation_audit"]["rsi14_close_values"]), 51)
+        self.assertEqual(len(compact["calculation_audit"]["levels_20_high_values"]), 20)
+        self.assertEqual(len(compact["calculation_audit"]["levels_20_low_values"]), 20)
+        self.assertEqual(len(compact["calculation_audit"]["volume_20_values"]), 20)
 
 
     def test_extracts_text_from_openai_compatible_content_parts(self):
