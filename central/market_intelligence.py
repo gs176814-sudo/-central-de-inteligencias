@@ -200,6 +200,101 @@ def _fetch_klines_page(
     return payload
 
 
+def fetch_spot_24h_ticker(symbol: str) -> dict[str, Any]:
+    """Fetch and validate the public rolling 24h Spot ticker for one symbol."""
+    symbol = str(symbol or "").strip().upper()
+    if not SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
+    url = "https://data-api.binance.vision/api/v3/ticker/24hr?" + urlencode({"symbol": symbol})
+    request = Request(url, headers={"User-Agent": "CentralDeInteligencias/0.1"})
+    try:
+        with urlopen(request, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        raise MarketDataError(f"Binance Market Data API respondeu HTTP {exc.code} ao consultar ticker 24h.") from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise MarketDataError(f"Falha de rede ou resposta inválida no ticker 24h ({type(exc).__name__}).") from exc
+    if isinstance(payload, list):
+        payload = next((item for item in payload if isinstance(item, dict) and item.get("symbol") == symbol), None)
+    if not isinstance(payload, dict) or payload.get("symbol") != symbol:
+        raise MarketDataError("Ticker 24h retornou formato inválido ou símbolo divergente.")
+
+    def number(field: str, *, positive: bool = False, nonnegative: bool = False) -> float:
+        try:
+            value = float(payload.get(field))
+        except (TypeError, ValueError) as exc:
+            raise MarketDataError(f"Campo inválido no ticker 24h: {field}.") from exc
+        if not math.isfinite(value) or (positive and value <= 0) or (nonnegative and value < 0):
+            raise MarketDataError(f"Valor fora do intervalo válido no ticker 24h: {field}.")
+        return value
+
+    try:
+        open_time_ms = int(payload.get("openTime"))
+        close_time_ms = int(payload.get("closeTime"))
+        trade_count = int(payload.get("count"))
+        if open_time_ms <= 0 or close_time_ms <= 0 or close_time_ms < open_time_ms or trade_count < 0:
+            raise ValueError("timestamps/count")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise MarketDataError("Timestamp ou contagem inválidos no ticker 24h.") from exc
+
+    price_change_pct = number("priceChangePercent")
+    last_price = number("lastPrice", positive=True)
+    high_price = number("highPrice", positive=True)
+    low_price = number("lowPrice", positive=True)
+    volume = number("volume", nonnegative=True)
+    quote_volume = number("quoteVolume", nonnegative=True)
+    if low_price > high_price:
+        raise MarketDataError("Faixa high/low inválida no ticker 24h.")
+    bid_price = _optional_ticker_number(payload.get("bidPrice"), positive=True)
+    ask_price = _optional_ticker_number(payload.get("askPrice"), positive=True)
+    if bid_price is not None and ask_price is not None and ask_price < bid_price:
+        raise MarketDataError("Bid/ask cruzado no ticker 24h.")
+
+    now_ms = int(time.time() * 1000)
+    if close_time_ms > now_ms + 30_000:
+        raise MarketDataError("Ticker 24h contém closeTime no futuro.")
+    age_seconds = max(0.0, (now_ms - close_time_ms) / 1000.0)
+    freshness_status = "fresh" if age_seconds <= 120 else "stale"
+    return {
+        "status": "available" if freshness_status == "fresh" else "stale",
+        "symbol": symbol,
+        "price_change_pct": price_change_pct,
+        "last_price": last_price,
+        "weighted_avg_price": _optional_ticker_number(payload.get("weightedAvgPrice"), positive=True),
+        "high_price": high_price,
+        "low_price": low_price,
+        "volume_base": volume,
+        "quote_volume": quote_volume,
+        "trade_count": trade_count,
+        "best_bid": bid_price,
+        "best_bid_quantity": _optional_ticker_number(payload.get("bidQty"), nonnegative=True),
+        "best_ask": ask_price,
+        "best_ask_quantity": _optional_ticker_number(payload.get("askQty"), nonnegative=True),
+        "open_time": datetime.fromtimestamp(open_time_ms / 1000, timezone.utc).isoformat(),
+        "close_time": datetime.fromtimestamp(close_time_ms / 1000, timezone.utc).isoformat(),
+        "window_seconds": round((close_time_ms - open_time_ms) / 1000.0, 1),
+        "age_seconds": round(age_seconds, 1),
+        "freshness_status": freshness_status,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "limitations": [
+            "Ticker 24h é uma janela móvel e não equivale ao volume de um candle específico.",
+            "lastPrice/bid/ask são observações mais recentes que o fechamento do último candle; não comparar como preços simultâneos.",
+        ],
+    }
+
+
+def _optional_ticker_number(value: Any, *, positive: bool = False, nonnegative: bool = False) -> float | None:
+    if value is None:
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(parsed) or (positive and parsed <= 0) or (nonnegative and parsed < 0):
+        return None
+    return parsed
+
+
 def _validate_kline_continuity(candles: list[list], interval: str) -> None:
     expected_ms = FIXED_INTERVAL_MILLISECONDS.get(interval)
     previous_open_time: int | None = None
