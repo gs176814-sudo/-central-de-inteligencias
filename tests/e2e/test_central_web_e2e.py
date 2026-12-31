@@ -86,6 +86,10 @@ class CentralWebE2ETests(unittest.TestCase):
     def test_personal_binance_connection_panel_is_present_and_secret_fields_are_masked(self):
         self.page.locator('nav.nav button[data-page="brokers"]').click()
         self.assertEqual(self.page.locator("#brokers h2").inner_text(), "Minhas Corretoras e fontes")
+        bridge_panel = self.page.locator("#localExecutionBridgePanel")
+        self.assertTrue(bridge_panel.is_visible())
+        self.assertTrue(bridge_panel.get_by_role("button", name="Gerar código de pareamento").is_visible())
+        self.assertIn("não conecta à Binance", bridge_panel.inner_text())
         self.page.locator('#platform-binance-spot button[data-broker-target="binanceAccountPanel"]').click()
         panel = self.page.locator("#binanceAccountPanel")
         self.assertTrue(panel.is_visible())
