@@ -359,3 +359,16 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - [ ] Validar estatisticamente previsões fora da amostra.
 - [ ] Revisão visual final em Android/PC.
 - Segurança: execução financeira real permanece desabilitada; nenhuma ordem real enviada.
+
+
+## Atualização 31/12/2026 — OKX Spot #218
+- [x] PR #218 integrada por squash: 8722fb2f2ac27b593f694269fe46d18b704d16d3.
+- [x] CI PR #218: 603 unitários + 11 E2E Chromium aprovados (run #964 / 52971345917).
+- [x] Render LIVE: deploy dep-dcr5btavcj2c73abnugg, build succeeded; /health e / retornaram HTTP 200 nos logs.
+- [x] GitHub Pages workflow #104 sucesso.
+- [x] OKX Spot read-only adicionado: ticker 24h, livro 20 níveis, profundidade/imbalance, OHLC fechado paginado, proveniência e UI.
+- [ ] CI pós-merge main #965 / 52971601965 estava em andamento na última consulta.
+- [ ] Teste autenticado OKX BTC-USDT no app Render depende de sessão CEO; E2E cobre bloqueio sem sessão.
+- [ ] Confirmar Environment Groups/chave mestra Binance, destino Render→Neon, geração de relatório com sessão, extensão Chrome em navegador real, ponte MT5 local, CSVs IQ Option/Quotex e validação estatística OOS.
+- [ ] PR #212 segue Draft/ping-only, sem leitura Binance; não integrar.
+- Segurança: OKX não acessa contas/ordens; execução financeira real desabilitada; nenhuma ordem real enviada.
