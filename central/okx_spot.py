@@ -234,12 +234,14 @@ def fetch_spot_ohlc(inst_id: str, interval: str, limit: int = 100) -> tuple[list
             low = _number(raw[3], "low", positive=True)
             close = _number(raw[4], "close", positive=True)
             volume_base = _number(raw[5], "vol", nonnegative=True)
-            volume_quote = _number(raw[6], "volCcy", nonnegative=True)
+            volume_quote_ccy = _number(raw[6], "volCcy", nonnegative=True)
+            volume_quote = _number(raw[7], "volCcyQuote", nonnegative=True)
             if low > min(open_price, close) or high < max(open_price, close) or low > high:
                 raise OkxDataError("Candle OHLC OKX com faixa inconsistente.")
             collected[timestamp] = [
                 timestamp, str(open_price), str(high), str(low), str(close),
-                str(volume_base), timestamp + interval_ms - 1,
+                str(volume_base), timestamp + interval_ms - 1, str(volume_quote),
+                None, None, None, None,
             ]
         pages += 1
         if oldest is None or after == str(oldest):
@@ -255,6 +257,7 @@ def fetch_spot_ohlc(inst_id: str, interval: str, limit: int = 100) -> tuple[list
         "interval": interval, "source": "OKX public history-candles endpoint",
         "volume_semantics": "source_reported_base_asset_trade_volume",
         "latest_closed_candle_volume_base": float(candles[-1][5]),
+        "latest_closed_candle_volume_quote": float(candles[-1][7]),
         "closed_candles_returned": len(candles), "pages_fetched": pages,
         "taker_buy_volume": "unavailable_from_public_OHLC",
         "limitations": [
