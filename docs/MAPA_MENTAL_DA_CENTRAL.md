@@ -2054,3 +2054,49 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - A correção Futures entrega contexto público de derivativos, não varredura multiactivo nem análise técnica completa de candles Futures.
 - A análise não deve inventar entrada, stop ou alvo sem evidência técnica suficiente.
 - Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
+
+
+## Plano aprovado para revisão da arquitetura multiagente — 31/12/2026
+
+### Motivo e diagnóstico
+- [x] Teste funcional do CEO identificou falha de análise BNB/BRL: coleta de mercado e validações quantitativas foram concluídas, mas todos os agentes e o Gerente-Geral falharam com `Conteúdo da análise excedeu o limite interno seguro após compactação`.
+- [x] Inspeção de `central/agent_runtime.py` identificou limites atuais `MAX_USER_CONTENT_BYTES = 8_000` e `MAX_REQUEST_BYTES = 16_000`, compactação de snapshot/prior findings e verificação do tamanho total incluindo system prompt.
+- [x] O erro observado é compatível com o limite interno de payload após compactação; não deve ser atribuído automaticamente a limite de tokens/quota do provedor.
+- [x] Branch de trabalho criada: `fix/agent-runtime-payload-budget`. Na data deste registro, a branch existe, mas ainda não contém a implementação desta revisão.
+- [x] Foi discutida e recomendada uma arquitetura padrão com três chamadas de IA por análise completa. **Este registro formaliza o plano; não significa que a arquitetura já foi implementada ou publicada.**
+
+### Arquitetura-alvo proposta
+1. **Analista de Mercado:** primeira análise integrada com tendência, estrutura de preço, indicadores, suportes/resistências, volume, liquidez, dados da venue, timestamp e contexto macro/notícias quando disponível.
+2. **Revisor Cético e de Risco:** revisão independente usando as evidências originais e a análise primária; deve apontar inconsistências, dados ausentes, invalidação, risco e entradas prematuras.
+3. **Gerente-Geral:** síntese final, aplicação dos gates de qualidade/segurança e conclusão clara: oportunidade válida, sem entrada, ou inconclusivo por insuficiência/indisponibilidade de dados.
+- As sete funções especializadas existentes não devem ser simplesmente apagadas. Indicadores, estrutura técnica, volume, liquidez, macro/notícias, risco e validações devem continuar como módulos determinísticos/de dados, acionados conforme a necessidade. Não exigir uma chamada individual de LLM para cada especialidade em toda análise.
+- Especialistas adicionais poderão ser chamados sob demanda quando o ativo, mercado ou evidência justificar; o fluxo padrão deve permanecer em três chamadas.
+- O Revisor deve receber evidências quantitativas originais suficientes para auditar o Analista; o Gerente deve receber síntese concisa, gates e referências às evidências, sem perder rastreabilidade.
+
+### Plano técnico de execução
+- [ ] Inspecionar `central/agent_runtime.py`, orquestrador, configuração de agentes/provedores e testes existentes na branch de trabalho e na main atual.
+- [ ] Redesenhar orçamento de contexto por provedor/modelo e por papel, considerando system prompt + user payload; não confundir bytes com tokens nem usar janela de contexto teórica como quota gratuita disponível.
+- [ ] Substituir o teto rígido que causa falha por orçamento adaptativo com limite superior seguro por modelo/provedor; compactar por prioridade e manter campos essenciais: ativo, venue/mercado, timeframe, preços, timestamps, candles/indicadores, níveis, volume, liquidez, validações, limitações e gates.
+- [ ] Criar projeções de contexto específicas para Analista, Revisor e Gerente; remover redundâncias e dados de baixa prioridade sem apagar evidência necessária à auditoria.
+- [ ] Implementar fluxo padrão de três agentes, com especialistas adicionais apenas sob demanda; manter cálculos determinísticos independentes do LLM.
+- [ ] Implementar política explícita de provedores/modelos gratuitos permitidos, sem fallback acidental para rota paga; respeitar cotas por conta/projeto, cooldown, Retry-After/backoff e evitar loops de tentativas.
+- [ ] Definir orçamento operacional inicial de referência de até quatro análises completas por dia, sem obrigação de consumir a cota. Se não houver quota gratuita ou dados suficientes, informar/bloquear em vez de produzir resposta artificial. Ajustar limites por configuração e evidência real das contas.
+- [ ] Tratar resposta vazia/malformada, indisponibilidade e rate limit com estado explícito; não marcar análise como concluída quando qualquer etapa obrigatória falhar.
+- [ ] Preservar segurança: nenhuma ordem real; nenhuma posição simulada aberta sem parâmetros e confirmação explícita; execução real continua desabilitada.
+
+### Testes e critérios de aceite
+- [ ] Testar payloads pequenos, típicos e grandes, incluindo system prompts longos; comprovar que o orçamento não falha em casos normais e bloqueia payloads realmente excessivos com mensagem diagnóstica útil.
+- [ ] Testar que o fluxo padrão faz três chamadas LLM e que módulos determinísticos continuam disponíveis sem chamadas extras.
+- [ ] Testar que o Revisor recebe evidências originais e consegue apontar divergências; o Gerente recebe revisão, gates e dados suficientes para justificar a conclusão.
+- [ ] Testar falha de cada provedor, resposta vazia, rate limit, timeout e fallback exclusivamente gratuito permitido.
+- [ ] Testar que nenhuma falha vira falso “sem oportunidade” nem falso “oportunidade válida”; distinguir conclusão negativa de análise inconclusiva.
+- [ ] Testar que nenhuma posição paper é criada sem confirmação e que nenhuma ordem real pode ser enviada.
+- [ ] Executar CI, revisar diff e abrir PR. Integrar/publicar somente com CI verde e revisão satisfatória; Render tem AutoDeploy desligado, portanto eventual publicação exige deploy manual e verificação.
+- [ ] Atualizar este mapa, o espelho em `docs/MAPA_MENTAL_DA_CENTRAL.md` e `docs/CEO_ACTIONS_PENDING.md` com SHAs, CI, PR, deploy e limites reais após cada etapa comprovada.
+
+### Meta e limites
+- Meta inicial de planejamento: até quatro análises completas por dia, priorizando qualidade e completude sobre quantidade; não é garantia de disponibilidade nem de quota.
+- A política de R$0 permanece obrigatória: não usar rota paga, não cadastrar cartão e não exceder cotas gratuitas. Limites efetivos precisam ser confirmados nas contas/provedores configurados.
+- O tamanho de contexto anunciado por um modelo não equivale a tokens/minuto ou requisições/dia disponíveis no plano gratuito.
+- Nenhuma alteração foi ainda implementada, testada, integrada ou publicada como parte deste plano.
+- Execução financeira real permanece desabilitada; nenhuma ordem real foi enviada.
