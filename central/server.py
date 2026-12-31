@@ -3807,7 +3807,7 @@ def manager_chat_history(
 def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     """Route explicit trading requests to market data, never to stale snapshot chat."""
     raw = str(message or "")
-    normalized = re.sub(r"\\s+", " ", raw).strip().casefold()
+    normalized = re.sub(r"\s+", " ", raw).strip().casefold()
     trade_intent = any(phrase in normalized for phrase in (
         "entrada", "stop", "stop loss", "stop-loss", "stop gain", "stop-gain",
         "stop gem", "alvo", "trade", "operar", "operação", "operacao",
@@ -3822,19 +3822,19 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         "analisar", "análise", "analise", "preço atual", "preco atual",
         "candles", "gráfico", "grafico",
     ))
-    is_futures = bool(re.search(r"\\b(?:future|futures|futuro|futuros)\\b", normalized))
+    is_futures = bool(re.search(r"\b(?:future|futures|futuro|futuros)\b", normalized))
     if not (trade_intent or scan_intent or analysis_intent or is_futures):
         return None
 
     upper = raw.upper()
     pair = re.search(
-        r"\\b([A-Z0-9]{2,12})\\s*[/\\-]\\s*(USDT|USDC|BRL|USD|BTC|ETH)\\b",
+        r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
         upper,
     )
     if not pair:
         stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
         for candidate in re.finditer(
-            r"\\b([A-Z0-9]{2,12})\\s+(USDT|USDC|BRL|USD|BTC|ETH)\\b",
+            r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
             upper,
         ):
             if candidate.group(1) not in stopwords:
@@ -3842,7 +3842,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
                 break
     if not pair:
         pair = re.search(
-            r"\\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\\b",
+            r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
             upper,
         )
     if not pair:
@@ -3859,7 +3859,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
 
     base, quote = pair.group(1), pair.group(2)
     compact_symbol = base + quote
-    interval_match = re.search(r"\\b(15m|1h|4h|1d)\\b", normalized)
+    interval_match = re.search(r"\b(15m|1h|4h|1d)\b", normalized)
     interval = interval_match.group(1) if interval_match else "1h"
     if is_futures:
         return {
