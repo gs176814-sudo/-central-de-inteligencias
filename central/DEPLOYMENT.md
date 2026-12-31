@@ -16,6 +16,7 @@ Obrigatórias para a operação conectada:
 
 - `CENTRAL_API_TOKEN`: segredo aleatório forte com pelo menos 32 caracteres.
 - `CENTRAL_DATABASE_URL`: URL PostgreSQL do Neon com SSL, por exemplo com parâmetro `sslmode=require`.
+- `CENTRAL_CREDENTIAL_ENCRYPTION_KEY`: chave mestra Base64 URL-safe que decodifica exatamente 32 bytes; obrigatória antes de aceitar credenciais pessoais de corretoras. Gere com `python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"` e cadastre diretamente no Render → Environment. Nunca coloque o valor no Git, frontend, logs ou chat. Perder/rotacionar essa chave sem recriptografar o cofre torna as credenciais armazenadas irrecuperáveis.
 
 Alternativa local:
 - `CENTRAL_DATABASE_PATH`: caminho SQLite; padrão do container `/data/central.sqlite3`. Em hospedagem sem disco persistente, não usar SQLite como armazenamento de produção.
@@ -83,3 +84,12 @@ O fluxo multiagente contém dois grupos de três especialistas e um Gerente-Gera
 A versão atual oferece dados públicos Binance Spot, contexto público USD-M Futures, contexto público Binance Options e contexto Cross Margin somente leitura (este último depende de API key com permissão MARKET_DATA). A consulta privada de saldo Spot está implementada em modo somente leitura, mas foi bloqueada por HTTP 451 na última verificação; não contornar restrições regionais. A ponte local MetaTrader 5 recebe candles fechados e bid/ask, sem conta/ordens, mas depende de instalação Windows e `MT5_BRIDGE_TOKEN` configurado pelo CEO. IQ Option e Quotex possuem somente importação manual de CSV exportado pelo usuário; não há login, scraping ou API direta. Consulte `docs/PLATFORM_INTEGRATION_MATRIX.md` para o estado exato de cada conector. Nenhuma dessas integrações envia ordens.
 
 A Central não se conecta à API do ChatGPT/OpenAI nem Claude nesta implementação. O ChatGPT desta conversa atua como coordenador externo, não como uma chamada de modelo dentro da aplicação.
+
+
+## Conexão pessoal Binance Spot — etapa inicial
+
+A Central agora contém, na branch de desenvolvimento, um cofre AES-256-GCM para a API Key e API Secret da conta pessoal do CEO. O registro criptografado é armazenado no estado operacional do banco; a chave mestra fica exclusivamente em `CENTRAL_CREDENTIAL_ENCRYPTION_KEY`. A interface envia as credenciais diretamente ao backend, limpa os campos após salvar e nunca as lê novamente.
+
+A integração Binance varejista não oferece OAuth de conta; a conexão é por API Key. A chave deve ter apenas leitura, sem trade, saque ou transferência. O endpoint privado consultado é `/api/v3/account` e a rota permanece somente leitura. O host de API usado anteriormente já apresentou HTTP 451; se a resposta persistir, a conexão deve permanecer bloqueada e a elegibilidade deve ser esclarecida com a Binance, sem proxy, VPN ou mudança artificial de região.
+
+Esta entrega não habilita ordens. Não usar a chave global `BINANCE_API_KEY`/`BINANCE_API_SECRET` para a conexão pessoal: a rota do painel passa a usar exclusivamente o cofre. As variáveis globais existentes continuam reservadas ao contexto de mercado/Margin onde aplicável.
