@@ -34,7 +34,7 @@ from central.forecast_journal import build_market_forecast
 from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons, summarize_forecast_performance
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
-from central.kraken_spot import KrakenDataError, fetch_spot_context as fetch_kraken_spot_context
+from central.kraken_spot import KrakenDataError, fetch_spot_context as fetch_kraken_spot_context, fetch_spot_ohlc as fetch_kraken_spot_ohlc
 from central.binance_margin import MarginDataError, fetch_margin_context
 from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 from central.global_news import fetch_global_central_bank_news
@@ -1830,6 +1830,14 @@ def market_analysis(
         snapshot["market_data_source"] = data_source
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
+        elif data_source == "Kraken Spot":
+            snapshot["market"] = "Kraken Spot"
+            snapshot["source"] = "Kraken Spot public OHLC API"
+            snapshot["volume_source"] = "Kraken Spot base-asset traded volume (closed OHLC candle)"
+            snapshot["kraken_ohlc_context"] = mt5_data
+            snapshot["volume_source_semantics"] = "source_reported_volume"
+            snapshot.setdefault("limitations", []).extend(mt5_data.get("limitations", []))
+            snapshot["limitations"].append("Kraken OHLC público não fornece taker-buy volume; proporção de agressão compradora não é inferida.")
         elif str(data_source).startswith("Manual CSV:"):
             _attach_manual_context(snapshot, mt5_data)
         else:
@@ -1859,6 +1867,14 @@ def market_analysis(
                     liquidity = analyze_order_book(fetch_order_book(symbol, limit=20))
                     _attach_market_data_consistency(snapshot, liquidity)
                 except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
+                    _attach_market_data_consistency(snapshot, None)
+            elif source == "kraken_spot":
+                try:
+                    context = fetch_kraken_spot_context(symbol)
+                    snapshot["kraken_context"] = context
+                    _attach_market_data_consistency(snapshot, context.get("order_book"))
+                except (KrakenDataError, ValueError, KeyError, TypeError, OverflowError):
+                    snapshot["kraken_context"] = {"status": "unavailable", "venue": "kraken"}
                     _attach_market_data_consistency(snapshot, None)
             else:
                 _attach_market_data_consistency(snapshot, None)
@@ -3060,12 +3076,19 @@ def _load_market_candles(
     if not MT5_SYMBOL_PATTERN.fullmatch(candidate):
         raise ValueError("Símbolo inválido.")
     source = str(source or "auto").strip().lower()
-    if source not in {"auto", "binance_spot", "mt5", "manual_csv"}:
+    if source not in {"auto", "binance_spot", "kraken_spot", "mt5", "manual_csv"}:
         raise ValueError("Fonte de mercado não suportada.")
     if source == "manual_csv" and venue not in MANUAL_MARKET_VENUES:
         raise ValueError("Selecione uma origem CSV válida: IQ Option, Quotex ou Other.")
     if source != "manual_csv" and venue:
         raise ValueError("Origem CSV só pode ser informada quando source=manual_csv.")
+
+    if source == "kraken_spot":
+        try:
+            candles, kraken_meta = fetch_kraken_spot_ohlc(candidate, interval, limit)
+        except KrakenDataError as exc:
+            raise MarketDataError(str(exc)) from exc
+        return candidate, interval, limit, candles, "Kraken Spot", kraken_meta
 
     if source == "binance_spot":
         candidate, interval, limit = validate_request(candidate, interval, limit)
