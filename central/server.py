@@ -3805,9 +3805,9 @@ def manager_chat_history(
 
 
 def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
-    """Route explicit trading requests to market data, never to stale snapshot chat."""
+    """Route crypto, FX and binary-options requests to an explicitly compatible feed."""
     raw = str(message or "")
-    normalized = re.sub(r"\s+", " ", raw).strip().casefold()
+    normalized = re.sub(r"\\s+", " ", raw).strip().casefold()
     explanatory_intent = any(phrase in normalized for phrase in (
         "explique", "explica", "o que é", "o que significa", "como funciona",
         "qual a diferença", "conceito de", "definição de",
@@ -3818,10 +3818,11 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     )) and not explanatory_intent
     trade_intent = any(phrase in normalized for phrase in (
         "entrada", "alvo", "trade", "operar", "operação", "operacao",
-        "compra", "venda", "comprar", "vender", "oportunidade",
+        "compra", "venda", "comprar", "vender", "oportunidade", "oportunidades",
     )) or stop_level_intent
     scan_intent = any(phrase in normalized for phrase in (
-        "procurar oportunidades", "buscar oportunidades", "varrer o mercado",
+        "procurar oportunidades", "procura oportunidades", "procure oportunidades",
+        "buscar oportunidades", "busque oportunidades", "varrer o mercado",
         "varrer mercado", "radar de oportunidades", "scan do mercado",
         "alguma oportunidade", "oportunidades no mercado",
     ))
@@ -3829,55 +3830,87 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         "analisar", "análise", "analise", "preço atual", "preco atual",
         "candles", "gráfico", "grafico",
     ))
-    is_futures = bool(re.search(r"\b(?:future|futures|futuro|futuros)\b", normalized))
+    is_futures = bool(re.search(r"\\b(?:future|futures|futuro|futuros)\\b", normalized))
     if not (trade_intent or scan_intent or analysis_intent or is_futures):
         return None
 
     upper = raw.upper()
+    binary_venue = (
+        "IQ Option" if "IQ OPTION" in upper or "IQOPTION" in upper
+        else "Quotex" if "QUOTEX" in upper
+        else None
+    )
+    binary_mode = bool(binary_venue or "opções binárias" in normalized or "opcoes binarias" in normalized)
+    if binary_mode and not binary_venue:
+        return {
+            "market_type": "forex", "platform_mode": "binary_options",
+            "needs_symbol": True, "needs_platform": True, "requested_symbol": None,
+            "interval": None, "scan_intervals": ["1m", "5m", "15m", "30m"],
+            "limit": 100, "candidates": [],
+        }
+
     pair = re.search(
-        r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
+        r"\\b([A-Z0-9]{2,12})\\s*[/\\-]\\s*(USDT|USDC|BRL|USD|BTC|ETH)\\b",
         upper,
     )
     if not pair:
-        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
+        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "PROCURA", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
         for candidate in re.finditer(
-            r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            r"\\b([A-Z0-9]{2,12})\\s+(USDT|USDC|BRL|USD|BTC|ETH)\\b",
             upper,
         ):
             if candidate.group(1) not in stopwords:
                 pair = candidate
                 break
     if not pair:
+        # Major FX pairs are recognized before compact crypto symbols (e.g. EURUSD).
         pair = re.search(
-            r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
+            r"\\b(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)\\b",
+            upper,
+        )
+    if not pair:
+        pair = re.search(
+            r"\\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\\b",
             upper,
         )
     if not pair:
         if scan_intent or trade_intent or is_futures:
             return {
                 "market_type": "futures" if is_futures else "spot",
-                "needs_symbol": True,
-                "requested_symbol": None,
-                "interval": "1h",
-                "limit": 100,
-                "candidates": [],
+                "needs_symbol": True, "requested_symbol": None,
+                "interval": "1h", "limit": 100, "candidates": [],
             }
         return None
 
     base, quote = pair.group(1), pair.group(2)
     compact_symbol = base + quote
-    interval_match = re.search(r"\b(15m|1h|4h|1d)\b", normalized)
-    interval = interval_match.group(1) if interval_match else "1h"
+    interval_match = re.search(r"\\b(1m|5m|15m|30m|1h|4h|1d)\\b", normalized)
+    interval = interval_match.group(1) if interval_match else None
+    is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and base != quote
     if is_futures:
         return {
-            "market_type": "futures",
-            "needs_symbol": False,
-            "requested_symbol": base + "/" + quote,
-            "futures_symbol": compact_symbol,
-            "interval": interval,
-            "limit": 100,
-            "candidates": [],
+            "market_type": "futures", "needs_symbol": False,
+            "requested_symbol": base + "/" + quote, "futures_symbol": compact_symbol,
+            "interval": interval or "1h", "limit": 100, "candidates": [],
         }
+
+    if is_fx:
+        platform_mode = "binary_options" if binary_mode else "forex_chart"
+        source = "manual_csv" if binary_mode else "mt5"
+        venue = binary_venue if binary_mode else None
+        intervals = (
+            [interval] if interval else
+            (["1m", "5m", "15m", "30m"] if binary_mode else ["5m", "15m", "1h", "4h", "1d"])
+        )
+        return {
+            "market_type": "forex", "asset_class": "forex",
+            "platform_mode": platform_mode, "venue": venue,
+            "needs_symbol": False, "requested_symbol": base + "/" + quote,
+            "symbol": compact_symbol, "interval": interval or ("5m" if binary_mode else "15m"),
+            "scan_intervals": intervals, "limit": 100,
+            "candidates": [(source, compact_symbol)],
+        }
+
     source_hint = (
         "okx_spot" if "okx" in normalized
         else "kraken_spot" if "kraken" in normalized
@@ -3894,13 +3927,14 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         "binance_spot", "okx_spot", "kraken_spot"
     ]
     return {
-        "market_type": "spot",
-        "needs_symbol": False,
+        "market_type": "spot", "asset_class": "crypto",
+        "platform_mode": "spot", "needs_symbol": False,
         "requested_symbol": base + "/" + quote,
-        "interval": interval,
+        "interval": interval or "1h", "scan_intervals": [interval] if interval else [],
         "limit": 100,
         "candidates": [(source, symbols[source]) for source in sources],
     }
+
 
 def _format_manager_market_review(
     requested_symbol: str, snapshot: dict[str, Any], review: dict[str, Any]
