@@ -484,7 +484,7 @@ Limite: consulta Futures nesta correção apresenta contexto público de derivat
 
 
 ## CEO — teste Forex multi-timeframe e opções binárias — PR #232
-- [ ] Após merge/publicação, abrir o app com sessão autenticada.
+- [ ] Após publicação LIVE, abrir o app com sessão autenticada.
 - [ ] Enviar ao Gerente-Geral: `EURUSD procura oportunidades` (sem timeframe). A Central deve consultar os snapshots MT5 recentes de 15m, 1h, 4h e 1d e entregar uma síntese consolidada.
 - [ ] Confirmar fonte MetaTrader5, horário de coleta, fechamento dos candles, preço e períodos realmente disponíveis; períodos ausentes devem ser informados, não inventados.
 - [ ] Para IQ Option, importar candles CSV recentes da IQ Option e pedir `EURUSD procura oportunidades na IQ Option`; repetir separadamente para Quotex com CSV próprio.
@@ -492,4 +492,4 @@ Limite: consulta Futures nesta correção apresenta contexto público de derivat
 - [ ] Confirmar que tick volume é identificado como atividade/proxy, não volume negociado centralizado; não emitir CALL/PUT ou expiração sem payout e regras da plataforma.
 - [ ] Registrar resultados reais e limitações; nenhuma ordem real ou posição simulada deve ser aberta automaticamente.
 
-Estado da PR #232: aberta; CI pendente. Não publicada.
+Estado da PR #232: integrada (merge `f80b19d78e1fa26e886f3a328f582cc01ddbd477`); CI aprovado (640 testes); deploy Render `dep-dcrb3s0n74is739hhtk0` em andamento.
