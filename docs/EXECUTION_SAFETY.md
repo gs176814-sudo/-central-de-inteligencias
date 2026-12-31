@@ -1,6 +1,6 @@
 # Arquitetura de segurança para execução futura
 
-**Estado atual: planejamento/documentação. Execução real permanece desabilitada.** Este documento não autoriza conexão de negociação, envio de ordens ou uso de capital real.
+**Estado atual: Fase 1 simulada implementada; execução financeira real permanece desabilitada.** O simulador/gateway e a máquina de estados operam sem conexão externa; o ledger durável é opcional e restrito ao modo simulado. Este documento não autoriza conexão de negociação, envio de ordens ou uso de capital real.
 
 ## 1. Princípios invioláveis
 
@@ -19,7 +19,7 @@
 - **Proposal service:** gera proposta descritiva e registra preço, origem, timestamps, plano e hash.
 - **CEO approval service:** registra decisão explícita e de uso único, com validade curta e trilha de auditoria.
 - **Pre-trade risk engine:** valida limites e filtros da corretora; não envia ordens.
-- **Execution gateway:** componente isolado, inexistente/desativado até aprovação formal do CEO e revisão de segurança.
+- **Execution gateway real:** inexistente/desativado até aprovação formal do CEO e revisão de segurança. Existe somente `SimulatedExecutionGateway`, local/dry-run, sem rede ou adaptador.
 - **Broker adapter:** implementação independente por corretora e mercado; começar somente com Binance Spot se e quando houver autorização.
 - **Reconciliation worker:** compara intenção, resposta da corretora e estado final; trata execução parcial e cancelamentos.
 - **Audit log:** eventos append-only, com hashes e referências cruzadas; sem segredos ou dados pessoais desnecessários.
@@ -97,8 +97,8 @@ Armazenar hashes, IDs, timestamps, campos operacionais e códigos de resposta. N
 
 | Fase | Escopo | Critério de saída |
 |---|---|---|
-| 0 | Arquitetura, threat model, contratos e testes negativos sem adaptador de envio | Revisão técnica aprovada |
-| 1 | Simulador de gateway e máquina de estados, sem conexão de ordens | Testes de idempotência e falhas aprovados |
+| 0 | Arquitetura, threat model, contratos e testes negativos sem adaptador de envio | Documentação e controles fail-closed definidos |
+| 1 | Simulador de gateway e máquina de estados, sem conexão de ordens; ledger durável opcional para recuperação | CI aprovado para transições, gates, idempotência, concorrência e recuperação; execução real continua impossível |
 | 2 | Sandbox/testnet oficial, quando disponível, sem capital real | Reconciliação e testes independentes aprovados |
 | 3 | Revisão de segurança independente, limites definidos pelo CEO e checklist operacional | Aprovação explícita do CEO |
 | 4 | Piloto real restrito, somente após autorização específica e credenciais mínimas | Monitoramento, kill switch e reconciliação comprovados |
