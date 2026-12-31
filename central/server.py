@@ -35,6 +35,7 @@ from central.forecast_evaluation import apply_forecast_evaluation, evaluate_mark
 from central.binance_futures import FuturesDataError, fetch_futures_context
 from central.binance_options import OptionsDataError, fetch_options_context
 from central.kraken_spot import KrakenDataError, fetch_spot_context as fetch_kraken_spot_context, fetch_spot_ohlc as fetch_kraken_spot_ohlc
+from central.okx_spot import OkxDataError, fetch_spot_context as fetch_okx_spot_context, fetch_spot_ohlc as fetch_okx_spot_ohlc
 from central.binance_margin import MarginDataError, fetch_margin_context
 from central.backtesting import run_sma_backtest, run_walk_forward_backtest
 from central.global_news import fetch_global_central_bank_news
@@ -1840,6 +1841,14 @@ def market_analysis(
             snapshot["volume_source_semantics"] = "source_reported_volume"
             snapshot.setdefault("limitations", []).extend(mt5_data.get("limitations", []))
             snapshot["limitations"].append("Kraken OHLC público não fornece taker-buy volume; proporção de agressão compradora não é inferida.")
+        elif data_source == "OKX Spot":
+            snapshot["market"] = "OKX Spot"
+            snapshot["source"] = "OKX public Spot OHLC API"
+            snapshot["volume_source"] = "OKX Spot base-asset traded volume (closed OHLC candle)"
+            snapshot["okx_ohlc_context"] = mt5_data
+            snapshot["volume_source_semantics"] = "source_reported_volume"
+            snapshot.setdefault("limitations", []).extend(mt5_data.get("limitations", []))
+            snapshot["limitations"].append("OHLC público OKX não fornece taker-buy volume; proporção de agressão compradora não é inferida.")
         elif str(data_source).startswith("Manual CSV:"):
             _attach_manual_context(snapshot, mt5_data)
         else:
@@ -1877,6 +1886,14 @@ def market_analysis(
                     _attach_market_data_consistency(snapshot, context.get("order_book"))
                 except (KrakenDataError, ValueError, KeyError, TypeError, OverflowError):
                     snapshot["kraken_context"] = {"status": "unavailable", "venue": "kraken"}
+                    _attach_market_data_consistency(snapshot, None)
+            elif source == "okx_spot":
+                try:
+                    context = fetch_okx_spot_context(symbol)
+                    snapshot["okx_context"] = context
+                    _attach_market_data_consistency(snapshot, context.get("order_book"))
+                except (OkxDataError, ValueError, KeyError, TypeError, OverflowError):
+                    snapshot["okx_context"] = {"status": "unavailable", "venue": "okx"}
                     _attach_market_data_consistency(snapshot, None)
             else:
                 _attach_market_data_consistency(snapshot, None)
@@ -2498,6 +2515,21 @@ def _build_market_agent_review(
             except (KrakenDataError, ValueError, KeyError, TypeError, OverflowError):
                 snapshot["kraken_context"] = {"status": "unavailable", "venue": "kraken"}
                 _attach_market_data_consistency(snapshot, None)
+        elif data_source == "OKX Spot":
+            snapshot["market"] = "OKX Spot"
+            snapshot["source"] = "OKX public Spot OHLC API"
+            snapshot["volume_source"] = "OKX Spot base-asset traded volume (closed OHLC candle)"
+            snapshot["okx_ohlc_context"] = mt5_data
+            snapshot["volume_source_semantics"] = "source_reported_volume"
+            snapshot.setdefault("limitations", []).extend(mt5_data.get("limitations", []))
+            snapshot["limitations"].append("OHLC público OKX não fornece taker-buy volume; proporção de agressão compradora não é inferida.")
+            try:
+                context = fetch_okx_spot_context(symbol)
+                snapshot["okx_context"] = context
+                _attach_market_data_consistency(snapshot, context.get("order_book"))
+            except (OkxDataError, ValueError, KeyError, TypeError, OverflowError):
+                snapshot["okx_context"] = {"status": "unavailable", "venue": "okx"}
+                _attach_market_data_consistency(snapshot, None)
         elif str(data_source).startswith("Manual CSV:"):
             _attach_manual_context(snapshot, mt5_data)
         else:
@@ -3056,6 +3088,20 @@ def kraken_spot_context(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/market/okx")
+def okx_spot_context(
+    inst_id: str = Query(default="BTC-USDT", min_length=5, max_length=32),
+    _: str = Depends(require_ceo),
+) -> dict[str, Any]:
+    """Return public OKX Spot ticker and order-book context; never accesses private account APIs."""
+    try:
+        return fetch_okx_spot_context(inst_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OkxDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @app.get("/api/market/options")
 def binance_options_context(
     underlying: str = Query(default="BTCUSDT", min_length=5, max_length=20),
@@ -3122,7 +3168,7 @@ def _load_market_candles(
     if not MT5_SYMBOL_PATTERN.fullmatch(candidate):
         raise ValueError("Símbolo inválido.")
     source = str(source or "auto").strip().lower()
-    if source not in {"auto", "binance_spot", "kraken_spot", "mt5", "manual_csv"}:
+    if source not in {"auto", "binance_spot", "kraken_spot", "okx_spot", "mt5", "manual_csv"}:
         raise ValueError("Fonte de mercado não suportada.")
     if source == "manual_csv" and venue not in MANUAL_MARKET_VENUES:
         raise ValueError("Selecione uma origem CSV válida: IQ Option, Quotex ou Other.")
@@ -3135,6 +3181,13 @@ def _load_market_candles(
         except KrakenDataError as exc:
             raise MarketDataError(str(exc)) from exc
         return candidate, interval, limit, candles, "Kraken Spot", kraken_meta
+
+    if source == "okx_spot":
+        try:
+            candles, okx_meta = fetch_okx_spot_ohlc(candidate, interval, limit)
+        except OkxDataError as exc:
+            raise MarketDataError(str(exc)) from exc
+        return candidate, interval, limit, candles, "OKX Spot", okx_meta
 
     if source == "binance_spot":
         candidate, interval, limit = validate_request(candidate, interval, limit)
