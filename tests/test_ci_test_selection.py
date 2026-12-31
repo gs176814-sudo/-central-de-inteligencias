@@ -11,6 +11,7 @@ AVAILABLE = {
     "test_market_api.py",
     "test_mt5_bridge.py",
     "test_paper_trading.py",
+    "test_forecast_workflow.py",
 }
 
 
@@ -41,12 +42,22 @@ class TestImpactSelection(unittest.TestCase):
     def test_server_change_requires_full_suite(self):
         self.assertIsNone(select_test_files(["central/server.py"], AVAILABLE))
 
-    def test_workflow_or_dependency_change_requires_full_suite(self):
-        self.assertIsNone(
+    def test_known_central_workflow_changes_run_configuration_tests_only(self):
+        self.assertEqual(
             select_test_files(
                 [".github/workflows/central-tests.yml", "central/backtesting.py"],
                 AVAILABLE,
-            )
+            ),
+            ["test_ci_test_selection.py", "test_forecast_workflow.py"],
+        )
+        self.assertEqual(
+            select_test_files([".github/workflows/forecast-evaluation.yml"], AVAILABLE),
+            ["test_ci_test_selection.py", "test_forecast_workflow.py"],
+        )
+
+    def test_unknown_workflow_or_dependency_change_requires_full_suite(self):
+        self.assertIsNone(
+            select_test_files([".github/workflows/unknown.yml"], AVAILABLE)
         )
         self.assertIsNone(
             select_test_files(["requirements-central.txt"], AVAILABLE)
