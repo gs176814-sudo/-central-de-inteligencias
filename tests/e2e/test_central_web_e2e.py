@@ -111,6 +111,8 @@ class CentralWebE2ETests(unittest.TestCase):
         self.page.locator('nav.nav button[data-page="manager"]').click()
         self.page.locator("#guidedPlatform").select_option("kraken")
         self.assertEqual(self.page.locator("#guidedSymbol").input_value(), "XBTUSD")
+        self.page.locator("#guidedNext").click()
+        self.page.locator("#guidedNext").click()
         self.assertFalse(self.page.locator('#guidedAssetMode option[value="scan"]').is_disabled())
         self.page.locator("#guidedAssetMode").select_option("scan")
         self.page.locator("#guidedScan").click()
