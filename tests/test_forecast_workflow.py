@@ -35,7 +35,7 @@ class ForecastWorkflowConfigurationTests(unittest.TestCase):
         self.assertIn("Detect changes that affect the web interface", self.workflow)
         self.assertIn("central/web/", self.workflow)
         self.assertIn("tests/e2e/", self.workflow)
-        self.assertIn("tests/test_.*web.*\\\\.py", self.workflow)
+        self.assertIn("tests/test_.*web.*\\.py", self.workflow)
         self.assertIn("Skipping Chromium E2E", self.workflow)
         self.assertIn("steps.web-changes.outputs.web == 'true'", self.workflow)
 
