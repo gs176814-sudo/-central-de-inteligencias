@@ -277,7 +277,7 @@ class ForecastEvaluationTests(unittest.TestCase):
                 fetch.assert_not_called()
                 self.assertEqual(result["evaluation_status"], "unavailable")
                 self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
-                self.assertIn("somente Binance Spot", result["evaluation"]["1h"]["reason"])
+                self.assertIn("não usa candles Binance como proxy", result["evaluation"]["1h"]["reason"])
 
 
 if __name__ == "__main__":
