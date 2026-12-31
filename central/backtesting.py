@@ -158,6 +158,14 @@ def run_sma_backtest(
         "slippage_bps_per_side": slippage_bps,
         "quoted_spread_bps": spread_bps,
         "spread_model": "OHLC tratado como preço mid/indicativo; metade do spread total aplicada em cada lado. Spread histórico não disponível.",
+        "spread_evidence": {
+            "status": "assumption_only",
+            "observed": False,
+            "source": "user_supplied_parameter",
+            "entry_spread_bps": spread_bps,
+            "exit_spread_bps": spread_bps,
+            "note": "O mesmo spread informado é aplicado na entrada e na saída; OHLC não contém bid/ask histórico e não comprova o spread efetivo.",
+        },
         "trade_history": trades[-50:],
         "equity_curve": equity_curve,
         "limitations": [
@@ -289,6 +297,14 @@ def run_walk_forward_backtest(
         })
         train_end += test_window
 
+    oos_trades = sum(fold["out_of_sample_trades"] for fold in folds)
+    evidence_reasons = []
+    if len(folds) < 5:
+        evidence_reasons.append("Menos de cinco folds OOS; a amostra temporal é insuficiente.")
+    if oos_trades < 30:
+        evidence_reasons.append("Menos de 30 trades OOS; não há base mínima para uma conclusão de desempenho.")
+    evidence_status = "insufficient_oos_evidence" if evidence_reasons else "provisional_oos_evidence"
+
     return {
         "method": "expanding_window_walk_forward",
         "parameter_selection": (
@@ -302,7 +318,20 @@ def run_walk_forward_backtest(
         "out_of_sample_compounded_final_equity": round(compounded_equity, 8),
         "out_of_sample_compounded_return_pct": round((compounded_equity / initial_capital - 1) * 100, 6),
         "folds_count": len(folds),
-        "total_out_of_sample_trades": sum(fold["out_of_sample_trades"] for fold in folds),
+        "total_out_of_sample_trades": oos_trades,
+        "evidence_status": evidence_status,
+        "evidence_reasons": evidence_reasons,
+        "conclusion_status": "descriptive_only",
+        "statistical_validation": "not_established",
+        "minimum_evidence_requirements": {"oos_folds": 5, "oos_trades": 30},
+        "spread_evidence": {
+            "status": "assumption_only",
+            "observed": False,
+            "source": "user_supplied_parameter",
+            "entry_spread_bps": spread_bps,
+            "exit_spread_bps": spread_bps,
+            "note": "Spread constante assumido nos dois lados; não há série histórica bid/ask para validar custos reais de saída.",
+        },
         "max_fold_drawdown_pct": round(max(fold["out_of_sample_max_drawdown_pct"] for fold in folds), 6),
         "folds": folds,
         "cost_assumptions": {
