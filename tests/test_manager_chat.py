@@ -143,9 +143,10 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(data["market_data_source"], "Binance Spot")
         self.assertEqual(run.call_args.args, ("BNBBRL", "1h", 100))
         self.assertEqual(run.call_args.kwargs["source"], "binance_spot")
-        self.assertIn("candles disponibilizados para visualização: 80", data["message"]["content"])
+        self.assertIn("candles entregues para visualização: 80", data["message"]["content"])
         self.assertIn("REVISÃO DOS PAPÉIS ESPECIALIZADOS", data["message"]["content"])
         self.assertIn("SEM ENTRADA", data["message"]["content"])
+        self.assertIn("Gráfico/estrutura", data["message"]["content"])
         self.assertNotIn("Use o Assistente de análise guiada", data["message"]["content"])
 
     def test_manager_market_chat_tries_other_venue_without_mixing_sources(self):
