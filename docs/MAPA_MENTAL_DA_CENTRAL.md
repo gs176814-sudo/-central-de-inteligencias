@@ -1577,3 +1577,12 @@ CI run #52870019484 — workflow `Python tests`, run number 863, conclusão `suc
 - tests/test_central_web.py: 36 aprovados.
 - tests/test_market_api.py: 47 aprovados.
 - Chromium E2E: desktop, mobile, navegação principal e skip-link — 4 aprovados.
+
+## Correção de teste — PR #207 — 31/12/2026
+
+- [x] Corrigido ResourceWarning em tests/test_mt5_bridge.py: leitura do arquivo-fonte agora usa Path.read_text() e fecha corretamente.
+- [x] PR #207 integrada por squash; merge commit feeb7fa58e52c168d64086fb0874ceb77c1db91f.
+- [x] CI run 52877436862 (#885) aprovado; módulo tests/test_mt5_bridge.py: 4 testes aprovados em 0,002 s, sem ResourceWarning.
+- [x] Job E2E passou com execução dos testes ignorada por não haver alteração web. Não contar como E2E executado.
+- [x] Não repetir a suíte completa; mudança restrita a teste.
+- [x] Validação externa adicional: Binance USD-M Futures 24h ticker BTCUSDT e Options 24h ticker BTC-261231-52250-C responderam com dados; isso não comprova a conectividade do processo Render.
