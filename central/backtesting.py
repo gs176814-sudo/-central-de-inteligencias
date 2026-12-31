@@ -6,13 +6,83 @@ This is an educational simulation, not a live strategy or a performance promise.
 """
 from __future__ import annotations
 
-from math import isfinite
+from math import isfinite, sqrt
 from statistics import median
 from typing import Any
 
 
 def _sma(values: list[float], period: int, end: int) -> float:
     return sum(values[end - period + 1:end + 1]) / period
+
+
+def _newey_west_oos_diagnostics(
+    folds: list[dict[str, Any]], total_oos_trades: int,
+) -> dict[str, Any]:
+    """Exploratory HAC interval for sequential, non-overlapping OOS fold returns.
+
+    This is a diagnostic only: it does not correct parameter-selection multiplicity,
+    non-stationarity, regime changes, or all dependence induced by strategy selection.
+    """
+    returns = [float(fold["out_of_sample_net_return_pct"]) for fold in folds]
+    if not returns or not all(isfinite(value) for value in returns):
+        return {
+            "status": "invalid_or_missing_oos_returns",
+            "n_folds": len(returns),
+            "total_oos_trades": total_oos_trades,
+            "hac_ci95_pct": None,
+        }
+
+    n = len(returns)
+    mean_return = sum(returns) / n
+    positive_folds = sum(value > 0 for value in returns)
+    result: dict[str, Any] = {
+        "status": "insufficient_sample",
+        "n_folds": n,
+        "total_oos_trades": total_oos_trades,
+        "mean_fold_return_pct": round(mean_return, 6),
+        "median_fold_return_pct": round(median(returns), 6),
+        "positive_fold_count": positive_folds,
+        "positive_fold_rate_pct": round(positive_folds / n * 100, 6),
+        "minimum_requirements": {"oos_folds": 20, "oos_trades": 30},
+        "hac_lags": None,
+        "hac_standard_error_pct": None,
+        "hac_t_statistic": None,
+        "hac_ci95_pct": None,
+        "interpretation": (
+            "Diagnóstico exploratório; não estabelece significância, vantagem estatística "
+            "ou desempenho futuro."
+        ),
+    }
+    if n < 20 or total_oos_trades < 30:
+        return result
+
+    centered = [value - mean_return for value in returns]
+    lags = min(n - 1, max(1, int(n ** (1 / 3))))
+    long_run_variance = sum(value * value for value in centered) / n
+    for lag in range(1, lags + 1):
+        covariance = sum(
+            centered[index] * centered[index - lag]
+            for index in range(lag, n)
+        ) / n
+        bartlett_weight = 1 - lag / (lags + 1)
+        long_run_variance += 2 * bartlett_weight * covariance
+
+    standard_error = sqrt(max(0.0, long_run_variance) / n)
+    result["hac_lags"] = lags
+    result["hac_standard_error_pct"] = round(standard_error, 8)
+    if not isfinite(standard_error) or standard_error <= 0:
+        result["status"] = "degenerate_variance"
+        return result
+
+    result.update({
+        "status": "provisional_hac_diagnostic",
+        "hac_t_statistic": round(mean_return / standard_error, 6),
+        "hac_ci95_pct": {
+            "lower": round(mean_return - 1.96 * standard_error, 6),
+            "upper": round(mean_return + 1.96 * standard_error, 6),
+        },
+    })
+    return result
 
 
 def run_sma_backtest(
@@ -335,6 +405,7 @@ def run_walk_forward_backtest(
         "evidence_reasons": evidence_reasons,
         "conclusion_status": "descriptive_only",
         "statistical_validation": "not_established",
+        "statistical_diagnostics": _newey_west_oos_diagnostics(folds, oos_trades),
         "minimum_evidence_requirements": {"oos_folds": 5, "oos_trades": 30},
         "spread_evidence": {
             "status": "assumption_only",
