@@ -361,3 +361,13 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - Artifact visual `18329882242` inspecionado; cartão visível e layout desktop/mobile responsivo.
 - **Publicação:** PR #215 não foi publicada no Render. AutoDeploy desligado; deploy manual ainda depende de revisão/autorização do CEO.
 - **Limite:** painel consulta Ticker e Depth pela rota autenticada; Kraken ainda não está integrado ao seletor de candles/radar/estratégia. OHLC e trades históricos permanecem pendentes. Conectividade live Render não foi comprovada.
+
+
+## Kraken Spot — candles e análise técnica em revisão (PR #216)
+
+- OHLC público Kraken integrado ao carregador explícito de candles e à rota CEO autenticada `/api/market/analysis?source=kraken_spot`.
+- Fontes Ticker, Depth e OHLC permanecem no venue Kraken; não há fallback automático para Binance quando Kraken falha.
+- Candles em formação excluídos pelo marcador `last`; volume-base e contagem de negócios são preservados como reportados, mas taker-buy/quote volume não são inventados.
+- Multiagente recebe contexto Kraken e mantém a política analysis-only; propostas e paper trading continuam bloqueados fora da Binance Spot.
+- Interface passa a permitir selecionar Kraken Spot no formulário de análise e no fluxo guiado; formulário manual é conectado à rota de análise e exibe proveniência OHLC.
+- **Estado:** PR #216 em desenvolvimento; CI ainda não iniciado. Sem deploy Render.
