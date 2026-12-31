@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import patch
 
-from central.backtesting import run_sma_backtest, run_walk_forward_backtest
+from central.backtesting import (
+    _newey_west_oos_diagnostics, run_sma_backtest, run_walk_forward_backtest,
+)
 
 
 def make_candles(closes):
@@ -102,6 +104,7 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["folds_count"], 28)
         self.assertEqual(result["evidence_status"], "insufficient_oos_evidence")
         self.assertEqual(result["statistical_validation"], "not_established")
+        self.assertEqual(result["statistical_diagnostics"]["status"], "insufficient_sample")
 
     def test_walk_forward_uses_expanding_train_and_later_test_windows(self):
         closes = [100 + i for i in range(500)]
@@ -209,6 +212,27 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["spread_evidence"]["source"], "user_supplied_parameter")
         self.assertFalse(result["spread_evidence"]["observed"])
         self.assertEqual(result["spread_evidence"]["exit_spread_bps"], 12)
+
+    def test_hac_diagnostic_requires_twenty_folds_and_thirty_trades(self):
+        folds = [{"out_of_sample_net_return_pct": float(index % 5 - 1)} for index in range(19)]
+        result = _newey_west_oos_diagnostics(folds, 30)
+        self.assertEqual(result["status"], "insufficient_sample")
+        self.assertIsNone(result["hac_ci95_pct"])
+        enough_trades = _newey_west_oos_diagnostics(folds + [
+            {"out_of_sample_net_return_pct": 1.0}
+        ], 30)
+        self.assertEqual(enough_trades["status"], "provisional_hac_diagnostic")
+        self.assertEqual(enough_trades["n_folds"], 20)
+        self.assertEqual(enough_trades["hac_lags"], 2)
+        self.assertLess(enough_trades["hac_ci95_pct"]["lower"], enough_trades["mean_fold_return_pct"])
+        self.assertGreater(enough_trades["hac_ci95_pct"]["upper"], enough_trades["mean_fold_return_pct"])
+        self.assertIn("não estabelece significância", enough_trades["interpretation"])
+
+    def test_hac_diagnostic_remains_insufficient_below_trade_minimum(self):
+        folds = [{"out_of_sample_net_return_pct": float(index % 4 - 1)} for index in range(25)]
+        result = _newey_west_oos_diagnostics(folds, 29)
+        self.assertEqual(result["status"], "insufficient_sample")
+        self.assertIsNone(result["hac_ci95_pct"])
 
     def test_walk_forward_requires_full_train_and_test_window(self):
         with self.assertRaises(ValueError):
