@@ -48,7 +48,7 @@ class AgentValidationTests(unittest.TestCase):
                             "close": base + 0.2, "volume": 10})
         candles.extend([
             {"open": 104.0, "high": 104.2, "low": 102.8, "close": 103.0, "volume": 12},
-            {"open": 102.7, "high": 104.0, "low": 102.5, "close": 103.8, "volume": 15},
+            {"open": 102.7, "high": 104.3, "low": 102.5, "close": 104.1, "volume": 15},
         ])
         result = analyze_price_action(candles)
         self.assertEqual(result["status"], "computed")
