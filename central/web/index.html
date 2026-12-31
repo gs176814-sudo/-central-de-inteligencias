@@ -782,8 +782,8 @@ $('#marketSource').addEventListener('change',()=>{
  const source=$('#marketSource').value;
  $('#marketVenueWrap').classList.toggle('hidden',source!=='manual_csv');
  const symbol=$('#marketSymbol').value.trim().toUpperCase();
- if(source==='okx_spot'&&symbol==='BTCUSDT')$('#marketSymbol').value='BTC-USDT';
- else if(source==='kraken_spot'&&symbol==='BTCUSDT')$('#marketSymbol').value='XBTUSD';
+ if(source==='okx_spot'&&(symbol==='BTCUSDT'||symbol==='XBTUSD'))$('#marketSymbol').value='BTC-USDT';
+ else if(source==='kraken_spot'&&(symbol==='BTCUSDT'||symbol==='BTC-USDT'))$('#marketSymbol').value='XBTUSD';
  else if(source==='binance_spot'&&(symbol==='BTC-USDT'||symbol==='XBTUSD'))$('#marketSymbol').value='BTCUSDT';
 });
 form.addEventListener('submit',async event=>{
