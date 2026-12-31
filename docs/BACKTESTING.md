@@ -16,10 +16,10 @@
 
 A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `GET /api/v3/klines`: https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#klines.
 
-- Backtest SMA e walk-forward aceitam de 60 a 999 candles fechados.
-- A API pública Binance permite até 1.000 linhas por solicitação; a Central pede `limit + 1`, descarta a vela ainda em formação e conserva até 999 candles fechados.
+- Backtest SMA e walk-forward aceitam de 60 a 3000 candles fechados.
+- A API pública Binance permite até 1.000 linhas por solicitação; a Central pagina para trás usando `endTime`, deduplica pelo horário de abertura, descarta candles ainda em formação e conserva até 3000 candles fechados. Cada chamada respeita o limite de 1000 linhas.
 - O endpoint de análise técnica e as fontes MT5/CSV mantêm limites próprios; esta ampliação aplica-se ao backtest Binance Spot.
-- O teto de 999 candles é maior que o anterior, mas ainda representa amostra limitada. Não comprova robustez, vantagem estatística nem desempenho futuro.
+- O teto de 3000 candles amplia a janela histórica (por exemplo, cerca de 125 dias em 1h), mas ainda representa amostra limitada e não comprova robustez, vantagem estatística nem desempenho futuro. Não comprova robustez, vantagem estatística nem desempenho futuro.
 
 ## Walk-forward expanding-window
 
@@ -30,7 +30,7 @@ A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `G
 - O retorno do período completo de treino continua exibido apenas como métrica descritiva; não é mais o objetivo principal de seleção.
 - As janelas internas usam somente dados anteriores ao teste OOS externo. Isso reduz a dependência de um único retorno agregado in-sample, mas não elimina sobreajuste, múltiplos testes nem a necessidade de amostras maiores.
 - Cada fold começa com capital inicial próprio; o retorno agregado é composto entre folds. Não representa uma única carteira contínua com posições carregadas.
-- Com limite 999 e janelas padrão 200/100, podem existir até sete folds completos, dependendo do tamanho efetivo da amostra.
+- Com limite 3000 e janelas padrão 200/100, podem existir até 28 folds completos, dependendo do tamanho efetivo da amostra.
 - O resultado recebe `evidence_status=insufficient_oos_evidence` quando há menos de cinco folds OOS ou menos de 30 trades OOS. Acima desses limites, continua `provisional_oos_evidence`, não uma validação estatística definitiva.
 - `conclusion_status` permanece `descriptive_only` e `statistical_validation=not_established`: a amostra máxima atual não substitui validação em período independente maior, análise de dependência temporal, múltiplos testes e custos observados.
 
