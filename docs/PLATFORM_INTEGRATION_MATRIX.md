@@ -53,7 +53,7 @@ Nenhuma dessas mudanças habilita execução financeira real. Nenhuma credencial
 | MetaTrader 5 | Ponte local somente leitura implementada e testada; token de produção ausente | MT5_BRIDGE_TOKEN não consta no ambiente Render; exige token local, terminal MT5 aberto e pareamento pelo CEO. Envia candles fechados e bid/ask; não acessa conta nem envia ordens. A seleção explícita MT5 não faz fallback para Binance |
 | IQ Option | Importação manual CSV implementada e coberta por testes; exportação real pendente | Candles exportados pelo usuário; formato canônico validado; sem senha, sessão, scraping ou automação de conta |
 | Quotex | Importação manual CSV implementada e coberta por testes; exportação real pendente | Sem API pública oficial localizada; contrato aponta servidor da plataforma como referência de cotações. Somente CSV obtido pelo CEO na própria plataforma; sem login, scraping, bot ou execução automática |
-| Outras corretoras/mercados | Não avaliados individualmente | Adicionar somente após passar pelos critérios de aceitação abaixo |
+| Outras corretoras/mercados | Avaliação documental concluída: Kraken, OKX, Bybit, Coinbase, Deribit e Bitget | Nenhuma integrada ou validada no Render; Kraken priorizada para primeiro adaptador read-only; critérios e fontes oficiais registrados abaixo |
 
 ## Binance
 
