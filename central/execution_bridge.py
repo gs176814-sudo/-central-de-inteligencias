@@ -29,6 +29,9 @@ class ExecutionBridgeError(RuntimeError):
     pass
 
 
+MAX_PENDING_COMMANDS_PER_DEVICE = 5
+
+
 def start_pairing(store: Any) -> dict[str, str]:
     code = secrets.token_urlsafe(32)
     now = _now()
@@ -109,6 +112,13 @@ def create_ping_command(store: Any, device_id: str) -> dict[str, Any]:
         ).fetchone()
         if not device:
             raise ExecutionBridgeError("Dispositivo local não está ativo.")
+        pending = db.execute(
+            "SELECT COUNT(*) AS total FROM execution_bridge_commands "
+            "WHERE device_id = ? AND status IN ('queued', 'claimed') AND expires_at > ?",
+            (device_id, _iso(now)),
+        ).fetchone()
+        if int(pending["total"] or 0) >= MAX_PENDING_COMMANDS_PER_DEVICE:
+            raise ExecutionBridgeError("Fila local cheia; aguarde os comandos pendentes expirarem ou serem concluídos.")
         db.execute(
             "INSERT INTO execution_bridge_commands(id, device_id, command_type, payload, status, created_at, expires_at, claimed_at, completed_at, result) "
             "VALUES (?, ?, 'ping', '{}', 'queued', ?, ?, NULL, NULL, NULL)",
