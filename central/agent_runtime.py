@@ -20,7 +20,7 @@ from central.ai_providers import (
     PROVIDERS, call_compatible, provider_model, provider_status, resolve_provider,
 )
 from central.agent_validation import (
-    parse_reviewer_gate, parse_synthesis_gate, validate_market_snapshot,
+    analyze_price_action, parse_reviewer_gate, parse_synthesis_gate, validate_market_snapshot,
 )
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -732,6 +732,10 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
     if not status["configured"]:
         raise AgentRuntimeUnavailable("Configure ao menos um provedor de IA gratuito no Render para ativar os agentes.")
     started_total = time.monotonic()
+    snapshot["price_action"] = {
+        **(snapshot.get("price_action") if isinstance(snapshot.get("price_action"), dict) else {}),
+        **analyze_price_action(snapshot.get("chart_candles")),
+    }
     independent_validation = validate_market_snapshot(snapshot)
     snapshot["independent_validation"] = independent_validation
 
