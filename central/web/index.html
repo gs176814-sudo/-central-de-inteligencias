@@ -101,6 +101,103 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:560px){button,input,select,textarea{max-width:100%}.panel,.card,.item{min-width:0}main{min-width:0}}
 </style>
+
+<style id="central-blue-violet-theme">
+:root{
+ color-scheme:dark;
+ --bg:#05091a;--panel:#0b1230;--panel2:#111a3d;--line:#30266f;
+ --text:#f4f2ff;--muted:#a9add0;--accent:#8b5cf6;--green:#19df83;
+ --yellow:#ffc857;--red:#ff5b78;--radius:17px;
+}
+body{
+ background:
+  radial-gradient(ellipse at 12% 8%,rgba(49,91,255,.20),transparent 34%),
+  radial-gradient(ellipse at 88% 16%,rgba(125,48,255,.17),transparent 32%),
+  radial-gradient(ellipse at 50% 100%,rgba(45,35,150,.18),transparent 42%),
+  #05091a;
+ color:var(--text);
+}
+.shell{max-width:1600px;padding:22px}
+.layout{grid-template-columns:238px minmax(0,1fr);gap:18px}
+.nav,.panel,.metric{
+ background:linear-gradient(145deg,rgba(14,20,55,.97),rgba(7,13,36,.97));
+ border:1px solid rgba(113,91,255,.35);
+ border-radius:var(--radius);
+ box-shadow:0 10px 30px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.035);
+}
+.nav{padding:14px;backdrop-filter:blur(14px)}
+.nav-group-label{color:#858ac0;letter-spacing:.12em}
+.nav button{border-radius:11px;color:#c4c7e7;transition:background .18s,border-color .18s,color .18s}
+.nav button:hover{background:rgba(82,79,190,.18);border-color:rgba(126,93,255,.28);color:#fff}
+.nav button.active{
+ background:linear-gradient(105deg,#4531c8,#6d28d9 75%,#3920a3);
+ border-color:#9c7bff;color:#fff;
+ box-shadow:0 0 22px rgba(111,67,255,.30),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.mark{background:linear-gradient(135deg,#2b8cff,#8b5cf6 72%,#c05cff);color:#fff;box-shadow:0 0 24px rgba(106,78,255,.35)}
+.top{margin-bottom:20px}
+.top-actions{gap:9px}
+.status{color:#42e99b;border-color:rgba(25,223,131,.35);background:rgba(8,104,69,.20)}
+button{border-color:rgba(112,101,221,.38);background:linear-gradient(145deg,#151d4b,#101638);transition:transform .16s,border-color .16s,box-shadow .16s}
+button:hover{border-color:#8b72ff;box-shadow:0 0 18px rgba(112,83,255,.18)}
+button.primary{
+ background:linear-gradient(110deg,#4934d6,#782de0);
+ border-color:#9b7aff;color:#fff;
+ box-shadow:0 5px 18px rgba(105,58,225,.24);
+}
+input,select,textarea{background:#080f2a;border-color:rgba(110,104,205,.42);color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(139,92,246,.48);outline-offset:1px}
+.heading h2{letter-spacing:-.025em}
+.overview-hero{
+ padding:24px;border:1px solid rgba(112,87,255,.55);border-radius:19px;
+ background:linear-gradient(110deg,rgba(29,37,111,.88),rgba(25,17,78,.82) 58%,rgba(8,22,62,.9));
+ box-shadow:0 12px 34px rgba(27,19,108,.23),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.overview-hero h3{font-size:clamp(23px,3vw,34px);letter-spacing:-.035em}
+.overview-hero p{max-width:780px;color:#c4c9ec;line-height:1.55}
+.tag{border-radius:999px}
+.tag.yellow{background:rgba(255,200,87,.12);border-color:rgba(255,200,87,.35);color:#ffd777}
+.manager-chat{
+ border-color:rgba(113,88,255,.55);
+ background:linear-gradient(145deg,rgba(14,20,59,.98),rgba(7,13,37,.98));
+ box-shadow:0 12px 36px rgba(0,0,0,.23),0 0 26px rgba(87,55,220,.10);
+}
+.manager-chat-head h3{color:#fff}
+.manager-chat-messages{background:rgba(4,9,28,.58);border-color:rgba(110,100,210,.28)}
+.manager-chat-form textarea{background:#080e29}
+.overview-action{
+ border:1px solid rgba(108,91,221,.35);
+ border-radius:14px;
+ background:linear-gradient(120deg,rgba(20,28,78,.94),rgba(12,18,52,.94));
+ box-shadow:0 8px 22px rgba(0,0,0,.16);
+}
+.overview-action:hover{border-color:#8d71ff;box-shadow:0 0 22px rgba(108,75,255,.18)}
+.overview-action-icon{color:#a58bff}
+.metric{
+ background:linear-gradient(145deg,rgba(16,27,75,.98),rgba(9,16,48,.98));
+ border-color:rgba(101,93,219,.42);
+}
+.metric strong{color:#f5f3ff}
+.overview-section-head h3{color:#f6f3ff}
+.cols>.panel{background:linear-gradient(145deg,rgba(14,22,61,.98),rgba(8,14,39,.98))}
+.notice{border-color:rgba(103,95,201,.32);background:rgba(18,24,64,.65);color:#c0c5e6}
+a{color:#8fdcff}
+a:hover{color:#c7a7ff}
+#market .panel,#operations .panel,#intelligence .panel,#brokers .panel{border-color:rgba(103,91,219,.35)}
+@media(max-width:900px){
+ .shell{padding:14px}
+ .layout{grid-template-columns:1fr;gap:12px}
+ .nav{position:static}
+}
+@media(max-width:560px){
+ .shell{padding:10px}
+ .overview-hero{padding:17px}
+ .overview-actions{gap:9px}
+ .overview-action{padding:12px}
+ .metrics{gap:9px}
+}
+</style>
+
 </head>
 <body>
 <a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
