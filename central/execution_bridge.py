@@ -143,8 +143,10 @@ def poll_command(store: Any, device: dict[str, Any]) -> dict[str, Any] | None:
             return None
         cursor = db.execute(
             "UPDATE execution_bridge_commands SET status = 'claimed', claimed_at = ? "
-            "WHERE id = ? AND device_id = ? AND status = 'queued'",
-            (_iso(now), row["id"], device["id"]),
+            "WHERE id = ? AND device_id = ? AND status = 'queued' "
+            "AND EXISTS (SELECT 1 FROM execution_bridge_devices "
+            "WHERE id = ? AND status = 'active')",
+            (_iso(now), row["id"], device["id"], device["id"]),
         )
         if cursor.rowcount != 1:
             return None
