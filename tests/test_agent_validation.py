@@ -89,13 +89,14 @@ class AgentValidationTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("source_temporal_integrity", result["critical_failures"])
 
-    def test_missing_audit_or_order_book_is_inconclusive(self):
+    def test_missing_optional_audit_or_order_book_is_disclosed_but_not_automatic_block(self):
         snapshot = valid_snapshot()
         snapshot.pop("calculation_audit")
         snapshot.pop("liquidity")
         result = validate_market_snapshot(snapshot)
-        self.assertEqual(result["status"], "inconclusive")
-        self.assertFalse(result["can_propose"])
+        self.assertEqual(result["status"], "passed_with_gaps")
+        self.assertTrue(result["can_propose"])
+        self.assertGreater(result["checks_inconclusive"], 0)
 
     def test_reviewer_gate_requires_explicit_clear_json(self):
         clear = parse_reviewer_gate('{"status":"clear","issues":[],"verified_facts":["spread recalculado"]}')
