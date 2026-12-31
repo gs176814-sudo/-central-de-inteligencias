@@ -10,7 +10,7 @@
 - O benchmark buy-and-hold começa no mesmo candle executável da estratégia.
 - A posição remanescente é liquidada no fim da amostra; custos de liquidação entram na equity curve e no drawdown.
 - Custos configuráveis: taxa por lado, slippage por lado e spread total bid-ask assumido.
-- OHLC é usado como proxy de preço mid/indicativo. O spread não é observado no histórico.
+- OHLC é usado como proxy de preço mid/indicativo. O spread não é observado no histórico. O parâmetro informado é aplicado simetricamente na entrada e na saída e permanece rotulado como premissa, nunca como cotação observada.
 
 ## Limite de dados
 
@@ -31,6 +31,12 @@ A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `G
 - As janelas internas usam somente dados anteriores ao teste OOS externo. Isso reduz a dependência de um único retorno agregado in-sample, mas não elimina sobreajuste, múltiplos testes nem a necessidade de amostras maiores.
 - Cada fold começa com capital inicial próprio; o retorno agregado é composto entre folds. Não representa uma única carteira contínua com posições carregadas.
 - Com limite 999 e janelas padrão 200/100, podem existir até sete folds completos, dependendo do tamanho efetivo da amostra.
+- O resultado recebe `evidence_status=insufficient_oos_evidence` quando há menos de cinco folds OOS ou menos de 30 trades OOS. Acima desses limites, continua `provisional_oos_evidence`, não uma validação estatística definitiva.
+- `conclusion_status` permanece `descriptive_only` e `statistical_validation=not_established`: a amostra máxima atual não substitui validação em período independente maior, análise de dependência temporal, múltiplos testes e custos observados.
+
+## Evidência de spread de saída
+
+O backtest OHLC não contém bid/ask histórico. Portanto, o spread usado no walk-forward é uma premissa fornecida, aplicada tanto na entrada quanto na saída. A resposta da API explicita `spread_evidence.status=assumption_only` e `observed=false`. Não interpretar essa simulação como evidência de spread real de saída. Para isso será necessário armazenar snapshots bid/ask históricos sincronizados com os eventos de execução.
 
 ## Limitações não modeladas
 
