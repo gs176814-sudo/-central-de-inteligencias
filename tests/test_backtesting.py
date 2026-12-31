@@ -37,21 +37,21 @@ class BacktestTests(unittest.TestCase):
             run_sma_backtest(candles)
 
 
-    def test_walk_forward_accepts_999_candles_and_rejects_1000(self):
+    def test_walk_forward_accepts_999_candles_and_rejects_above_3000(self):
         candles = make_candles([100.0 + index * 0.01 for index in range(999)])
         result = run_walk_forward_backtest(candles, train_window=200, test_window=100)
         self.assertGreater(result["folds_count"], 0)
         with self.assertRaises(ValueError):
             run_walk_forward_backtest(
-                make_candles([100.0 + index * 0.01 for index in range(1000)]),
+                make_candles([100.0 + index * 0.01 for index in range(3001)]),
                 train_window=200, test_window=100,
             )
 
-    def test_accepts_999_candles_and_rejects_1000(self):
+    def test_accepts_999_candles_and_rejects_above_3000(self):
         result = run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(999)]))
         self.assertEqual(result["candles"], 999)
         with self.assertRaises(ValueError):
-            run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(1000)]))
+            run_sma_backtest(make_candles([100.0 + index * 0.01 for index in range(3001)]))
 
     def test_final_liquidation_costs_are_included_in_drawdown_and_equity_curve(self):
         closes = [100 + i for i in range(100)]
@@ -89,6 +89,19 @@ class BacktestTests(unittest.TestCase):
         spread = run_sma_backtest(make_candles(closes), fee_bps=0, slippage_bps=0, spread_bps=20)
         self.assertEqual(spread["quoted_spread_bps"], 20)
         self.assertLess(spread["final_equity"], baseline["final_equity"])
+
+    def test_sma_backtest_accepts_3000_closed_candles(self):
+        result = run_sma_backtest(make_candles([100.0] * 3000))
+        self.assertEqual(result["candles"], 3000)
+
+    def test_walk_forward_runs_full_3000_candle_history_and_keeps_evidence_gate(self):
+        result = run_walk_forward_backtest(
+            make_candles([100.0 + index * 0.01 for index in range(3000)]),
+            train_window=200, test_window=100,
+        )
+        self.assertEqual(result["folds_count"], 28)
+        self.assertEqual(result["evidence_status"], "insufficient_oos_evidence")
+        self.assertEqual(result["statistical_validation"], "not_established")
 
     def test_walk_forward_uses_expanding_train_and_later_test_windows(self):
         closes = [100 + i for i in range(500)]

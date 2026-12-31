@@ -331,7 +331,7 @@ class PaperTradeCloseInput(BaseModel):
 class BacktestInput(BaseModel):
     symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
     interval: str = "1h"
-    limit: int = Field(default=500, ge=60, le=999)
+    limit: int = Field(default=500, ge=60, le=3000)
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
@@ -341,7 +341,7 @@ class BacktestInput(BaseModel):
 class BacktestWalkForwardInput(BaseModel):
     symbol: str = Field(default="BTCUSDT", min_length=5, max_length=20)
     interval: str = "1h"
-    limit: int = Field(default=500, ge=300, le=999)
+    limit: int = Field(default=500, ge=300, le=3000)
     initial_capital: float = Field(default=1000.0, gt=0)
     fee_bps: float = Field(default=10.0, ge=0, le=100)
     slippage_bps: float = Field(default=5.0, ge=0, le=100)
@@ -2104,12 +2104,23 @@ def historical_backtest(payload: BacktestInput, _: str = Depends(require_ceo)) -
     try:
         symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
         candles = fetch_klines(symbol, interval, limit)
+        if len(candles) != limit:
+            raise MarketDataError(
+                f"Histórico incompleto: {len(candles)} de {limit} candles fechados solicitados."
+            )
         result = run_sma_backtest(
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
             spread_bps=payload.spread_bps,
         )
-        result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
+        result.update({
+            "symbol": symbol, "market": "Binance Spot", "interval": interval,
+            "market_data_source": "Binance Spot public klines",
+            "requested_closed_candles": limit,
+            "received_closed_candles": len(candles),
+            "historical_data_status": "complete" if len(candles) == limit else "insufficient",
+            "historical_pagination": "backward_endTime" if limit > 999 else "single_request",
+        })
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -2125,13 +2136,24 @@ def historical_walk_forward_backtest(
     try:
         symbol, interval, limit = validate_request(payload.symbol, payload.interval, payload.limit)
         candles = fetch_klines(symbol, interval, limit)
+        if len(candles) != limit:
+            raise MarketDataError(
+                f"Histórico incompleto: {len(candles)} de {limit} candles fechados solicitados."
+            )
         result = run_walk_forward_backtest(
             candles, initial_capital=payload.initial_capital,
             fee_bps=payload.fee_bps, slippage_bps=payload.slippage_bps,
             spread_bps=payload.spread_bps,
             train_window=payload.train_window, test_window=payload.test_window,
         )
-        result.update({"symbol": symbol, "market": "Binance Spot", "interval": interval})
+        result.update({
+            "symbol": symbol, "market": "Binance Spot", "interval": interval,
+            "market_data_source": "Binance Spot public klines",
+            "requested_closed_candles": limit,
+            "received_closed_candles": len(candles),
+            "historical_data_status": "complete" if len(candles) == limit else "insufficient",
+            "historical_pagination": "backward_endTime" if limit > 999 else "single_request",
+        })
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
