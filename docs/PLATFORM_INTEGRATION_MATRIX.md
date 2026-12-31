@@ -324,13 +324,30 @@ Sem esses dados, o resultado deve ser **SEM ENTRADA / SEM AVALIAÇÃO**, nunca u
 - [ ] Validar escrita integrada Render→Neon em teste não destrutivo, com backup/registro e sem alterar dados de produção existentes.
 - [ ] Aceite visual no Android/PC e teste autenticado do relatório CEO.
 
-## Kraken Spot — adaptador read-only em revisão (PR #214)
+## Kraken Spot — adaptador read-only integrado (PR #214)
 
 - Módulo isolado `central.kraken_spot` consulta endpoints públicos Ticker e Depth sem credenciais.
 - Normaliza último preço, bid/ask, spread, volume base móvel de 24h, VWAP, high/low, contagem de negócios, profundidade quote em 1% do mid e imbalance.
 - Preserva `venue=kraken`, `market=Kraken Spot`, fonte e horário; nunca agrega volume Kraken com Binance ou outros venues.
 - Rota autenticada CEO `GET /api/market/kraken?pair=XBTUSD` adicionada; retorna `execution=disabled`.
 - Testes automatizados cobrem dados válidos, falha parcial, indisponibilidade, par inválido, livro cruzado, resposta ambígua e autenticação da rota.
-- **Estado:** PR #214 aberta, ainda não integrada/publicada. Fixtures de teste não comprovam conectividade live. A integração não cobre OHLC/trades históricos nem conecta ainda o radar/interface.
-- **Próximos gates:** CI verde; revisão do contrato de dados e limites de rate; merge; deploy manual após revisão; validação live no Render se elegível; só então integrar o feed ao radar sem misturar venues.
+- **Estado:** PR #214 integrada na main por squash em `c6da88d98ba760dec515155e2345235fca4d252e`; CI final #52964036024 aprovado com 577 testes unitários. Não publicada no Render; AutoDeploy desligado. Fixtures não comprovam conectividade live.
+- **Próximos gates:** deploy manual após revisão e autorização; validar conectividade live no Render se elegível; integrar candles/feed ao radar sem misturar venues.
 - Nenhuma chave privada, conta, saldo, ordem ou permissão de trading é utilizada.
+
+
+## Kraken Spot — PR #214 integrada — 31/12/2026
+
+- PR #214 foi integrada por squash à `main`: merge commit `c6da88d98ba760dec515155e2345235fca4d252e`.
+- CI final do HEAD pré-merge `385fb0b9a4c6b196948b6e165a2fe94493e05222`: run `52964036024` success; 577 testes unitários aprovados, incluindo 7 testes do adaptador e 3 da rota. E2E web success (Chromium corretamente ignorado nesta PR sem alterações de UI).
+- Adaptador público Kraken Spot disponível no backend: Ticker + Depth, spread, volume base móvel 24h, VWAP, high/low, negócios, profundidade quote 1% e imbalance; rate limiter process-wide de 1 req/s; validação de payload e respostas parciais.
+- Rota CEO autenticada `GET /api/market/kraken?pair=XBTUSD`; execução desabilitada, sem chaves privadas, saldo, margem ou ordens.
+- **Publicação:** não houve deploy Render. AutoDeploy está desligado; o último deploy continua no commit da PR #210. A rota Kraken só estará disponível na aplicação publicada após deploy manual aprovado.
+- **Limite funcional:** ainda não há integração do feed Kraken ao seletor de fonte/candles/radar; o endpoint consulta ticker e livro. OHLC/trades históricos e validação live no Render permanecem pendentes.
+
+## Kraken Spot — interface de corretoras em andamento — PR #215
+
+- PR #215 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/215.
+- Adiciona cartão Kraken Spot à página Minhas Corretoras, campo de par XBTUSD e botão de consulta, exibindo ticker, spread, volume 24h, livro, profundidade, imbalance, fonte, horário e limitações.
+- Inclui teste estático da UI; CI/Chromium E2E ainda em andamento no momento desta atualização.
+- Não publicar até CI verde e revisão. Sem deploy automático/manual.
