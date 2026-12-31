@@ -272,3 +272,16 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - Foram adicionados testes para parser OHLC, exclusão de candle atual, análise técnica sem taker-buy fabricado, rota, ausência de fallback, multiagente e UI/E2E.
 - **Estado:** PR aberta; CI do HEAD atual `92bbcd09ba0b37c1748a42317f29d8ed977baee5` em andamento. Não marcar concluído nem fazer deploy até CI verde e revisão.
 - Referência oficial: https://docs.kraken.com/exchange/guides/general/historical-data.
+
+
+## Kraken Spot — fonte OHLC integrada — PR #216 — 31/12/2026
+
+- PR #216 integrada por squash à `main`: merge commit `b4df8452dd48e0692140d8e462bbe76ffee2345d`.
+- CI final HEAD `d5735a7d1fdeb4179339227bcfcce3657fd93b71`, run `52965904196`: success, 588 testes unitários aprovados e 7 Chromium E2E aprovados.
+- Kraken Spot agora é fonte explícita de candles OHLC fechados para a análise técnica e multiagente. Suporta 1m, 5m, 15m, 30m, 1h, 4h, 1d e 1w; usa marcador `last` para excluir vela em formação; exige 60 candles e limita a 500.
+- Rota `GET /api/market/analysis?source=kraken_spot&symbol=XBTUSD&interval=1h&limit=100` integrada; `include_liquidity=true` anexa ticker e livro da própria Kraken, com consistência temporal/preço.
+- UI inclui Kraken no seletor de fonte e fluxo guiado; formulário manual de análise foi conectado à API e apresenta evidências OHLC específicas.
+- Multiagente usa contexto Kraken, não chama livro/candles Binance para esse venue e bloqueia proposta/paper trade; execução permanece desabilitada.
+- Taker-buy volume não é fornecido pelo OHLC público e não é inferido. Volume-base é source-reported; VWAP/contagem do último candle ficam como metadados.
+- **Publicação:** não houve deploy Render. AutoDeploy desligado; o commit de produção permanece anterior às PRs #211, #214, #215 e #216. Deploy manual e validação live ainda dependem de revisão/autorização do CEO.
+- **Limites:** Kraken OHLC fornece até 720 candles fechados mais o atual; backtest histórico com Kraken e inclusão no radar multiactivo ainda não implementados; conectividade live no Render não comprovada.
