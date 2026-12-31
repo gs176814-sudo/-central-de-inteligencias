@@ -21,6 +21,7 @@ EXCHANGE_INFO_URL = BASE_URL + "/eapi/v1/exchangeInfo"
 INDEX_URL = BASE_URL + "/eapi/v1/index"
 MARK_URL = BASE_URL + "/eapi/v1/mark"
 DEPTH_URL = BASE_URL + "/eapi/v1/depth"
+TICKER_URL = BASE_URL + "/eapi/v1/ticker"
 
 
 class OptionsDataError(RuntimeError):
@@ -107,6 +108,51 @@ def _parse_option_order_book(payload: Any, symbol: str) -> dict[str, Any]:
         "depth_imbalance_contracts": (bid_quantity - ask_quantity) / total if total > 0 else None,
         "levels_received": min(len(bids), len(asks)),
         "exchange_time": exchange_time, "observed_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _parse_option_ticker(payload: Any, symbol: str) -> dict[str, Any]:
+    if isinstance(payload, list):
+        payload = next((item for item in payload if isinstance(item, dict) and item.get("symbol") == symbol), None)
+    if not isinstance(payload, dict) or payload.get("symbol") != symbol:
+        raise OptionsDataError("Ticker 24h de opções inválido ou com símbolo divergente.")
+    price_change_pct = _optional_number(payload.get("priceChangePercent"))
+    volume = _optional_number(payload.get("volume"), nonnegative=True)
+    amount = _optional_number(payload.get("amount"), nonnegative=True)
+    raw_count = _optional_number(payload.get("tradeCount"), nonnegative=True)
+    if price_change_pct is None or volume is None or amount is None or raw_count is None or not raw_count.is_integer():
+        raise OptionsDataError("Volume, amount, variação ou contagem inválidos no ticker 24h de opções.")
+    high_price = _optional_number(payload.get("high"), positive=True)
+    low_price = _optional_number(payload.get("low"), positive=True)
+    if high_price is not None and low_price is not None and low_price > high_price:
+        raise OptionsDataError("Faixa high/low inválida no ticker 24h de opções.")
+    bid_price = _optional_number(payload.get("bidPrice"), positive=True)
+    ask_price = _optional_number(payload.get("askPrice"), positive=True)
+    if bid_price is not None and ask_price is not None and ask_price < bid_price:
+        raise OptionsDataError("Bid/ask cruzado no ticker 24h de opções.")
+    def iso_time(value: Any) -> str | None:
+        if value is None:
+            return None
+        try:
+            timestamp = int(value)
+            if timestamp <= 0:
+                raise ValueError("timestamp")
+            return datetime.fromtimestamp(timestamp / 1000, timezone.utc).isoformat()
+        except (TypeError, ValueError, OverflowError, OSError) as exc:
+            raise OptionsDataError("Timestamp inválido no ticker 24h de opções.") from exc
+    return {
+        "status": "available", "symbol": symbol,
+        "price_change_pct": price_change_pct, "volume_contracts": volume,
+        "amount_quote": amount, "trade_count": int(raw_count),
+        "last_price": _optional_number(payload.get("lastPrice"), positive=True),
+        "high_price": high_price, "low_price": low_price,
+        "bid_price": bid_price, "ask_price": ask_price,
+        "open_time": iso_time(payload.get("openTime")),
+        "close_time": iso_time(payload.get("closeTime")),
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "limitations": [
+            "Ticker é uma janela móvel de 24 horas do contrato; volume e amount não substituem histórico por candle."
+        ],
     }
 
 
@@ -210,20 +256,29 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
                 reference_price = index_price if index_price is not None else candidates[0]["strike_price"]
                 liquidity_targets.append(min(candidates, key=lambda item: abs(item["strike_price"] - reference_price)))
     liquidity_results: dict[str, Any] = {}
+    ticker_results: dict[str, Any] = {}
     if liquidity_targets:
-        with ThreadPoolExecutor(max_workers=min(2, len(liquidity_targets))) as executor:
-            depth_futures = {
-                item["symbol"]: executor.submit(
-                    _fetch_json, DEPTH_URL + "?" + urlencode({"symbol": item["symbol"], "limit": 10})
+        with ThreadPoolExecutor(max_workers=min(4, len(liquidity_targets) * 2)) as executor:
+            requests = {}
+            for item in liquidity_targets:
+                contract_symbol = item["symbol"]
+                requests[("depth", contract_symbol)] = executor.submit(
+                    _fetch_json, DEPTH_URL + "?" + urlencode({"symbol": contract_symbol, "limit": 10})
                 )
-                for item in liquidity_targets
-            }
-            for contract_symbol, future in depth_futures.items():
+                requests[("ticker", contract_symbol)] = executor.submit(
+                    _fetch_json, TICKER_URL + "?" + urlencode({"symbol": contract_symbol})
+                )
+            for (kind, contract_symbol), future in requests.items():
                 try:
-                    liquidity_results[contract_symbol] = _parse_option_order_book(future.result(timeout=9), contract_symbol)
+                    payload = future.result(timeout=9)
+                    if kind == "depth":
+                        liquidity_results[contract_symbol] = _parse_option_order_book(payload, contract_symbol)
+                    else:
+                        ticker_results[contract_symbol] = _parse_option_ticker(payload, contract_symbol)
                 except Exception as exc:
-                    errors.append("depth " + contract_symbol + ": " + str(exc)[:140])
-                    liquidity_results[contract_symbol] = {
+                    errors.append(kind + " " + contract_symbol + ": " + str(exc)[:140])
+                    target = liquidity_results if kind == "depth" else ticker_results
+                    target[contract_symbol] = {
                         "status": "unavailable", "symbol": contract_symbol, "reason": str(exc)[:160],
                     }
     liquidity_sample = [
@@ -234,13 +289,22 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
                 "status": "unavailable", "symbol": item["symbol"],
                 "reason": "Livro não consultado para este contrato.",
             }),
+            "ticker_24h": ticker_results.get(item["symbol"], {
+                "status": "unavailable", "symbol": item["symbol"],
+                "reason": "Ticker 24h não consultado para este contrato.",
+            }),
         }
         for item in liquidity_targets
     ]
     available_books = sum(item.get("status") == "available" for item in liquidity_sample)
+    available_tickers = sum(item.get("ticker_24h", {}).get("status") == "available" for item in liquidity_sample)
     liquidity_sample_status = (
         "available" if liquidity_sample and available_books == len(liquidity_sample)
         else "partial" if available_books else "unavailable"
+    )
+    liquidity_ticker_status = (
+        "available" if liquidity_sample and available_tickers == len(liquidity_sample)
+        else "partial" if available_tickers else "unavailable"
     )
 
     marks_payload = payloads.get("marks")
@@ -298,7 +362,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
     limitations = [
         "A amostra contém até 18 contratos próximos do dinheiro nas três expirações mais próximas; não representa toda a cadeia.",
         "IV e Greeks são estimativas da fonte e dependem de modelo, liquidez e qualidade das cotações.",
-        "A amostra de livro cobre apenas CALL e PUT mais próximos do dinheiro na expiração mais próxima; não representa toda a cadeia.",
+        "A amostra de livro e ticker 24h cobre apenas CALL e PUT mais próximos do dinheiro na expiração mais próxima; não representa toda a cadeia.",
         "Não há cálculo de payoff, margem, risco máximo ou recomendação de compra/venda nesta consulta.",
         "O preço de índice do subjacente e os contratos de opções pertencem a mercados distintos do Spot e dos USD-M Futures.",
         "Não foram consultados posições, saldo, ordens, margem ou dados privados da conta.",
@@ -324,6 +388,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
         ],
         "contracts": output,
         "liquidity_sample_status": liquidity_sample_status,
+        "liquidity_ticker_status": liquidity_ticker_status,
         "liquidity_sample": liquidity_sample,
         "limitations": limitations,
         "execution": "disabled",

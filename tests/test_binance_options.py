@@ -2,6 +2,7 @@ import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from urllib.error import URLError
+from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
 
 from central.binance_options import OptionsDataError, fetch_options_context
@@ -46,7 +47,15 @@ def depth_payload(crossed=False):
             "bids": bids, "asks": asks}
 
 
-def response_for(request, exchange, index, marks, fail_depth=False, crossed=False):
+def ticker_payload(symbol):
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    return {"symbol":symbol,"priceChangePercent":"3.714","lastPrice":"165","open":"35",
+            "high":"190","low":"35","volume":"37.71","amount":"3817.9",
+            "bidPrice":"150","askPrice":"155","openTime":now_ms-86400000,
+            "closeTime":now_ms,"tradeCount":21}
+
+
+def response_for(request, exchange, index, marks, fail_depth=False, crossed=False, fail_ticker=False, invalid_ticker=False):
     url = request.full_url
     if "/exchangeInfo" in url: return FakeResponse(exchange)
     if "/index?" in url: return FakeResponse(index)
@@ -54,6 +63,12 @@ def response_for(request, exchange, index, marks, fail_depth=False, crossed=Fals
     if "/depth?" in url:
         if fail_depth: raise URLError("depth unavailable")
         return FakeResponse(depth_payload(crossed))
+    if "/ticker?" in url:
+        if fail_ticker: raise URLError("ticker unavailable")
+        symbol = parse_qs(urlparse(url).query).get("symbol", [""])[0]
+        payload = ticker_payload(symbol)
+        if invalid_ticker: payload["volume"] = "NaN"
+        return FakeResponse([payload])
     raise AssertionError(url)
 
 
@@ -77,6 +92,10 @@ class BinanceOptionsContextTests(unittest.TestCase):
         self.assertEqual(len(result["liquidity_sample"]),2)
         self.assertTrue(all(item["status"]=="available" for item in result["liquidity_sample"]))
         self.assertGreater(result["liquidity_sample"][0]["spread_pct"],0)
+        self.assertEqual(result["liquidity_ticker_status"],"available")
+        self.assertEqual(result["liquidity_sample"][0]["ticker_24h"]["volume_contracts"],37.71)
+        self.assertEqual(result["liquidity_sample"][0]["ticker_24h"]["amount_quote"],3817.9)
+        self.assertEqual(result["liquidity_sample"][0]["ticker_24h"]["trade_count"],21)
         self.assertEqual(result["execution"],"disabled")
 
     @patch("central.binance_options.urlopen")
@@ -102,7 +121,32 @@ class BinanceOptionsContextTests(unittest.TestCase):
         result=fetch_options_context("BTCUSDT")
         self.assertEqual(result["status"],"available")
         self.assertEqual(result["liquidity_sample_status"],"unavailable")
+        self.assertEqual(result["liquidity_ticker_status"],"available")
         self.assertTrue(all(item["status"]=="unavailable" for item in result["liquidity_sample"]))
+
+    @patch("central.binance_options.urlopen")
+    def test_ticker_failure_does_not_discard_valid_book_or_greeks(self, mocked):
+        exchange,index,marks=fixtures()
+        mocked.side_effect=lambda request,timeout=8: response_for(
+            request,exchange,index,marks,fail_ticker=True
+        )
+        result=fetch_options_context("BTCUSDT")
+        self.assertEqual(result["status"],"available")
+        self.assertEqual(result["liquidity_sample_status"],"available")
+        self.assertEqual(result["liquidity_ticker_status"],"unavailable")
+        self.assertTrue(all(item["ticker_24h"]["status"]=="unavailable" for item in result["liquidity_sample"]))
+
+    @patch("central.binance_options.urlopen")
+    def test_invalid_ticker_volume_is_rejected_without_discarding_book(self, mocked):
+        exchange,index,marks=fixtures()
+        mocked.side_effect=lambda request,timeout=8: response_for(
+            request,exchange,index,marks,invalid_ticker=True
+        )
+        result=fetch_options_context("BTCUSDT")
+        self.assertEqual(result["status"],"available")
+        self.assertEqual(result["liquidity_sample_status"],"available")
+        self.assertEqual(result["liquidity_ticker_status"],"unavailable")
+        self.assertTrue(any("ticker" in item.lower() for item in result["limitations"]))
 
     @patch("central.binance_options.urlopen")
     def test_crossed_option_book_is_rejected(self, mocked):
