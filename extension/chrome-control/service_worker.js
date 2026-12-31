@@ -1,6 +1,24 @@
 const API="https://central-de-inteligencias-2vea.onrender.com";
 let polling=false;
 async function getState(){return chrome.storage.local.get(["deviceId","deviceToken","authorizedTabId","authorizedOrigin","allowedOrigins"]);}
+async function navigateWithinOrigin(tabId,target,origin){
+ await new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);error?reject(error):resolve();};
+  const listener=(updatedId,info)=>{if(updatedId===tabId&&info.status==="complete")finish();};
+  const timer=setTimeout(()=>finish(Error("Tempo esgotado aguardando a navegação.")),12000);
+  chrome.tabs.onUpdated.addListener(listener);
+  chrome.tabs.update(tabId,{url:target}).catch(finish);
+ });
+ const finalTab=await chrome.tabs.get(tabId);
+ const finalUrl=new URL(finalTab.url);
+ if(finalUrl.origin!==origin){
+  await chrome.storage.local.set({authorizedTabId:null,authorizedOrigin:null});
+  throw Error("Redirecionamento para outra origem detectado; autorização local revogada.");
+ }
+ return {ok:true,action:"navigate",url:finalUrl.href,title:finalTab.title,finished_at:new Date().toISOString()};
+}
+
 async function poll(){
  if(polling)return;polling=true;
  try{
@@ -24,7 +42,7 @@ async function poll(){
    if(!(s.allowedOrigins||[]).includes(current.origin))throw Error("Origem fora da allowlist.");
    if(command.action==="navigate"){
     const target=new URL(command.url);if(target.origin!==current.origin||target.protocol!=="https:")throw Error("Navegação fora da origem autorizada.");
-    await chrome.tabs.update(tab.id,{url:target.href});result={ok:true,action:"navigate",url:target.href,title:tab.title,finished_at:new Date().toISOString()};
+    result=await navigateWithinOrigin(tab.id,target.href,current.origin);
    }else{
     await chrome.scripting.executeScript({target:{tabId:tab.id},files:["content.js"]});
     result=await chrome.tabs.sendMessage(tab.id,{target:"central-safe-content",action:command.action,selector:command.selector,value:command.value});
