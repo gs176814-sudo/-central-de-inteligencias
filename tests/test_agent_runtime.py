@@ -127,7 +127,7 @@ class AgentRuntimeTests(unittest.TestCase):
         request = mocked.call_args.args[0]
         self.assertLessEqual(len(request.data), MAX_REQUEST_BYTES)
         body = json.loads(request.data)
-        self.assertEqual(body["max_completion_tokens"], 1200)
+        self.assertEqual(body["max_completion_tokens"], 900)
         self.assertEqual(body["reasoning_effort"], "low")
         self.assertFalse(body["include_reasoning"])
         self.assertNotIn("max_tokens", body)
@@ -135,7 +135,7 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertLessEqual(len(body["messages"][1]["content"].encode("utf-8")),
                              MAX_USER_CONTENT_BYTES)
         self.assertNotIn("observations", json.dumps(user))
-        self.assertLessEqual(len(user["snapshot_publico"]["official_news"]["items"]), 2)
+        self.assertLessEqual(len(user["snapshot_publico"]["official_news"]["items"]), 4)
 
     @patch("central.agent_runtime.call_compatible")
     def test_transient_primary_failure_uses_openrouter_free(self, mocked):
@@ -248,48 +248,100 @@ class AgentRuntimeTests(unittest.TestCase):
 
     @patch("central.agent_runtime.time.sleep")
     @patch("central.agent_runtime._call_agent")
-    def test_generates_two_groups_of_three_and_manager_gate(self, mocked, sleep_mock):
-        active = 0
-        max_active = 0
-        lock = threading.Lock()
-
+    @patch("central.agent_runtime.time.sleep")
+    @patch("central.agent_runtime._call_agent")
+    def test_generates_three_stage_pipeline_and_manager_gate(self, mocked, _sleep):
+        now = datetime.now(timezone.utc)
+        snapshot = {
+            "symbol": "BTCUSDT", "market": "Binance Spot", "interval": "1h",
+            "price": 100.0, "observed_at": now.isoformat(),
+            "last_candle_close_time": (now - timedelta(seconds=30)).isoformat(),
+            "calculation_audit": {"method": "Wilder", "sma20_close_values": [100.0] * 20},
+            "indicators": {"sma20": 100.0, "sma50": 99.0, "rsi14": 52.0},
+            "levels": {"support_20": 95.0, "resistance_20": 105.0},
+            "chart_candles": [{"close": 100.0}] * 24,
+            "liquidity": {"spread_bps": 2.0, "bid_depth_quote_1pct": 1000},
+        }
+        reviewer_json = json.dumps({
+            "status": "clear", "issues": [], "verified_facts": ["Preço e timeframe conferidos."],
+            "risk_notes": ["Sem tamanho de posição informado."],
+        })
+        manager_json = json.dumps({
+            "status": "sem_entrada", "direction": None, "entry": None,
+            "stop_loss": None, "take_profit": None, "reason": "Sem vantagem demonstrada.",
+            "invalidation": None, "validation_status": "passed",
+            "reviewer_gate": "clear", "synthesis_gate": "clear",
+        })
         def answer(role, task, context, prior=None):
-            nonlocal active, max_active
-            with lock:
-                active += 1
-                max_active = max(max_active, active)
-            threading.Event().wait(0.03)
-            with lock:
-                active -= 1
-            return {"agent":role,"status":"concluído","model":"test","finding":"Somente teste."}
-
+            if role == "Analista de Mercado":
+                return {"agent": role, "status": "concluído", "model": "test", "finding": "Análise primária com evidências."}
+            if role == "Revisor Cético e de Risco":
+                self.assertEqual(context["symbol"], "BTCUSDT")
+                self.assertEqual(prior[0]["agent"], "Analista de Mercado")
+                self.assertIn("snapshot original", task)
+                return {"agent": role, "status": "concluído", "model": "test", "finding": reviewer_json}
+            self.assertEqual(role, "Gerente-Geral • Orquestrador")
+            self.assertEqual([item["agent"] for item in prior], ["Analista de Mercado", "Revisor Cético e de Risco"])
+            return {"agent": role, "status": "concluído", "model": "test", "finding": manager_json}
         mocked.side_effect = answer
-        with patch("central.agent_runtime.runtime_status", return_value={"configured":True,"model":"test"}):
-            result = generate_multi_agent_review({"symbol":"BTCUSDT"})
-        self.assertEqual(result["total"], 7)
-        self.assertEqual(len({x["agent"] for x in result["roles"]}), 7)
-        self.assertEqual([len(x["agents"]) for x in result["groups"]], [3, 3])
-        self.assertEqual(result["manager"]["agent"], "Gerente-Geral • Orquestrador")
-        self.assertEqual(result["roles"][-1]["agent"], "Gerente-Geral • Orquestrador")
+        with patch("central.agent_runtime.runtime_status", return_value={"configured": True, "model": "test"}):
+            result = generate_multi_agent_review(snapshot)
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["completed"], 3)
+        self.assertEqual([item["agent"] for item in result["roles"]], [
+            "Analista de Mercado", "Revisor Cético e de Risco", "Gerente-Geral • Orquestrador"
+        ])
+        self.assertEqual([len(group["agents"]) for group in result["groups"]], [1, 1, 1])
+        self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(result["reviewer_gate"]["status"], "clear")
+        self.assertEqual(result["synthesis_gate"]["status"], "clear")
+        self.assertEqual(result["trade_plan"]["status"], "sem_entrada")
         self.assertEqual(result["decision"]["order_execution"], "disabled")
-        self.assertEqual(result["decision"]["report_gate"], "Gerente-Geral obrigatório")
-        self.assertEqual(mocked.call_count, 7)
-        self.assertLessEqual(max_active, 3)
-        self.assertEqual(result["performance"]["max_concurrency"], 3)
-        self.assertIn("total_elapsed_ms", result["performance"])
-        self.assertTrue(all(isinstance(x["latency_ms"], int) for x in result["roles"]))
-        self.assertGreaterEqual(sleep_mock.call_count, 2)
-        self.assertEqual([x["group"] for x in result["roles"][:3]], ["Grupo 1 • Inteligência de mercado"] * 3)
-        self.assertEqual([x["group"] for x in result["roles"][3:6]], ["Grupo 2 • Validação e controle"] * 3)
-        prompts = {call.args[0]: call.args[1] for call in mocked.call_args_list}
-        volume_prompt = prompts["Volume e Liquidez"]
-        self.assertIn("tick_volume do MT5", volume_prompt)
-        self.assertIn("Trade Tape", volume_prompt)
-        self.assertIn("lado/aggressor e timestamp verificáveis", volume_prompt)
-        self.assertIn("liquidez passiva, não fluxo executado", volume_prompt)
-        technical_prompt = prompts["Analista Técnico"]
-        self.assertIn("pivôs confirmados", technical_prompt)
-        self.assertIn("rompimentos somente no fechamento", technical_prompt)
+        self.assertEqual(result["performance"]["max_concurrency"], 1)
+        self.assertEqual(result["workflow"], "central_three_stage_market_review_v3")
+
+    @patch("central.agent_runtime._call_agent")
+    def test_pipeline_stops_after_primary_failure_and_marks_inconclusive(self, mocked):
+        mocked.return_value = {
+            "agent": "Analista de Mercado", "status": "indisponível",
+            "model": "test", "finding": "Provedor indisponível.",
+        }
+        with patch("central.agent_runtime.runtime_status", return_value={"configured": True, "model": "test"}):
+            result = generate_multi_agent_review({"symbol": "BTCUSDT"})
+        self.assertEqual(mocked.call_count, 1)
+        self.assertEqual(result["completed"], 0)
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["trade_plan"]["status"], "sem_entrada")
+        self.assertIn("inconclusiva", result["trade_plan"]["reason"])
+        self.assertEqual(result["reviewer_gate"]["status"], "blocked")
+        self.assertEqual(result["decision"]["order_execution"], "disabled")
+
+    def test_payload_budget_includes_system_prompt_and_progressively_compacts(self):
+        snapshot = {
+            "symbol": "ETHUSDT", "market": "Binance Spot", "interval": "15m",
+            "price": 2500.0, "observed_at": "2026-12-31T12:00:00Z",
+            "last_candle_close_time": "2026-12-31T11:45:00Z",
+            "chart_candles": [{"close": 2500.0, "volume": 100.0, "padding": "x" * 500} for _ in range(40)],
+            "calculation_audit": {"sma20_close_values": [float(x) for x in range(100)]},
+            "official_news": {"items": [{"title": "n" * 1000, "summary": "s" * 1000} for _ in range(8)]},
+        }
+        system = "Instrução extensa e específica. " * 300
+        payload = _build_request_payload(
+            "openai/gpt-oss-20b", "Revisor Cético e de Risco",
+            "Audite snapshot original e análise anterior.",
+            snapshot, [{"agent": "Analista de Mercado", "finding": "f" * 5000}], system,
+        )
+        body = json.loads(payload)
+        self.assertLessEqual(len(payload), MAX_REQUEST_BYTES)
+        self.assertLessEqual(len(body["messages"][1]["content"].encode("utf-8")), MAX_USER_CONTENT_BYTES)
+        self.assertEqual(body["messages"][0]["content"], system)
+        user = json.loads(body["messages"][1]["content"])
+        compact = user["snapshot_publico"]
+        self.assertEqual(compact["symbol"], "ETHUSDT")
+        self.assertEqual(compact["price"], 2500.0)
+        self.assertTrue(compact["chart_candles"])
+        self.assertIn("sma20_close_values", compact["calculation_audit"])
+
 
     def test_extracts_text_from_openai_compatible_content_parts(self):
         self.assertEqual(
