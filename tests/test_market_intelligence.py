@@ -5,7 +5,28 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 
-from central.market_intelligence import analyze_klines, evaluate_radar_data_gates, fetch_klines, validate_request, MarketDataError
+from central.market_intelligence import analyze_klines, evaluate_radar_data_gates, fetch_klines, fetch_spot_24h_ticker, validate_request, MarketDataError
+
+
+class JsonResponse:
+    def __init__(self, payload):
+        self.payload = json.dumps(payload).encode("utf-8")
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def read(self): return self.payload
+
+
+def spot_ticker_payload(symbol="BTCUSDT", close_offset_ms=0):
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    close_time = now_ms - close_offset_ms
+    return {
+        "symbol": symbol, "priceChangePercent": "1.25", "lastPrice": "101.0",
+        "weightedAvgPrice": "100.2", "highPrice": "105.0", "lowPrice": "95.0",
+        "volume": "1200.5", "quoteVolume": "120500.25",
+        "bidPrice": "100.9", "bidQty": "3.0", "askPrice": "101.0", "askQty": "2.0",
+        "openTime": close_time - 86_400_000, "closeTime": close_time,
+        "count": 4321,
+    }
 
 
 def make_candles(closes):
@@ -450,6 +471,48 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertIsNone(result["price_action"]["breakout_volume_expansion_1_5x"])
         self.assertIsNone(result["price_action"]["breakout_volume_ratio_vs_prior20"])
 
+
+    @patch("central.market_intelligence.urlopen")
+    def test_fetches_and_validates_fresh_spot_24h_ticker_without_api_key(self, mocked):
+        mocked.return_value = JsonResponse(spot_ticker_payload())
+        result = fetch_spot_24h_ticker("btcusdt")
+        self.assertEqual(result["status"], "available")
+        self.assertEqual(result["freshness_status"], "fresh")
+        self.assertEqual(result["symbol"], "BTCUSDT")
+        self.assertEqual(result["trade_count"], 4321)
+        self.assertEqual(result["quote_volume"], 120500.25)
+        self.assertEqual(result["volume_base"], 1200.5)
+        request = mocked.call_args.args[0]
+        self.assertIn("symbol=BTCUSDT", request.full_url)
+        self.assertNotIn("X-mbx-apikey", [key for key, _ in request.header_items()])
+
+    @patch("central.market_intelligence.urlopen")
+    def test_marks_old_spot_24h_ticker_as_stale_without_discarding_fields(self, mocked):
+        mocked.return_value = JsonResponse(spot_ticker_payload(close_offset_ms=300_000))
+        result = fetch_spot_24h_ticker("BTCUSDT")
+        self.assertEqual(result["status"], "stale")
+        self.assertEqual(result["freshness_status"], "stale")
+        self.assertGreaterEqual(result["age_seconds"], 300)
+        self.assertEqual(result["quote_volume"], 120500.25)
+
+    @patch("central.market_intelligence.urlopen")
+    def test_rejects_spot_24h_ticker_symbol_mismatch(self, mocked):
+        mocked.return_value = JsonResponse(spot_ticker_payload(symbol="ETHUSDT"))
+        with self.assertRaisesRegex(MarketDataError, "símbolo divergente"):
+            fetch_spot_24h_ticker("BTCUSDT")
+
+    @patch("central.market_intelligence.urlopen")
+    def test_rejects_invalid_spot_24h_ticker_volume_and_crossed_book(self, mocked):
+        payload = spot_ticker_payload()
+        payload["quoteVolume"] = "-1"
+        mocked.return_value = JsonResponse(payload)
+        with self.assertRaisesRegex(MarketDataError, "quoteVolume"):
+            fetch_spot_24h_ticker("BTCUSDT")
+        payload = spot_ticker_payload()
+        payload["bidPrice"], payload["askPrice"] = "102", "101"
+        mocked.return_value = JsonResponse(payload)
+        with self.assertRaisesRegex(MarketDataError, "Bid/ask cruzado"):
+            fetch_spot_24h_ticker("BTCUSDT")
 
 if __name__ == "__main__":
     unittest.main()
