@@ -176,6 +176,25 @@ class BacktestTests(unittest.TestCase):
             (second["folds"][0]["selected_fast_period"], second["folds"][0]["selected_slow_period"]),
         )
 
+    def test_walk_forward_labels_small_oos_samples_as_insufficient(self):
+        result = run_walk_forward_backtest(
+            make_candles([100.0 + index * 0.01 for index in range(999)]),
+            train_window=200, test_window=100,
+        )
+        self.assertEqual(result["evidence_status"], "insufficient_oos_evidence")
+        self.assertEqual(result["conclusion_status"], "descriptive_only")
+        self.assertEqual(result["statistical_validation"], "not_established")
+        self.assertTrue(result["evidence_reasons"])
+        self.assertEqual(result["spread_evidence"]["status"], "assumption_only")
+        self.assertFalse(result["spread_evidence"]["observed"])
+        self.assertEqual(result["spread_evidence"]["entry_spread_bps"], result["spread_evidence"]["exit_spread_bps"])
+
+    def test_sma_backtest_marks_spread_as_assumption_not_observation(self):
+        result = run_sma_backtest(make_candles([100.0 + index for index in range(100)]), spread_bps=12)
+        self.assertEqual(result["spread_evidence"]["source"], "user_supplied_parameter")
+        self.assertFalse(result["spread_evidence"]["observed"])
+        self.assertEqual(result["spread_evidence"]["exit_spread_bps"], 12)
+
     def test_walk_forward_requires_full_train_and_test_window(self):
         with self.assertRaises(ValueError):
             run_walk_forward_backtest(make_candles([100.0] * 250), spread_bps=0)
