@@ -85,8 +85,8 @@ class CentralWebE2ETests(unittest.TestCase):
         self.page.screenshot(path=str(artifact_dir / "central-mobile.png"), full_page=True)
 
     def test_kraken_spot_radar_uses_venue_specific_pairs_and_source(self):
-        self.page.add_init_script("window.centralGetApiToken = () => 'e2e-test-token';")
         self.page.reload(wait_until="domcontentloaded")
+        self.page.evaluate("window.centralGetApiToken = () => 'e2e-test-token'")
         requests = []
 
         def mock_analysis(route):
