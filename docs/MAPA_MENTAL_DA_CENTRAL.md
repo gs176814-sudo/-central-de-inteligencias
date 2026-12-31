@@ -1480,7 +1480,7 @@ Observação do workflow: o run #52856267940 terminou success, mas as etapas de 
 - PR #202: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/202
 - Branch: `feat/statistical-evidence-forecast-provenance`.
 - HEAD validado no CI: `b08113b1aac182bacebaef327bffd75748402a63`.
-- PR aberta, não integrada no momento deste registro.
+- PR #202 integrada por squash em 31/12/2026; merge commit `fe8dc8de1be7d5c7d8d40441118a19fd387a09c1`.
 - 9 arquivos alterados; 18 commits na branch segundo metadados do PR. Não considerar deploy/publicação concluídos.
 
 ### Histórico de testes — registrar para evitar repetição desnecessária
