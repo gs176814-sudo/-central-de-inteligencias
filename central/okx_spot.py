@@ -21,7 +21,7 @@ INST_ID_PATTERN = re.compile(r"^[A-Z0-9]{2,15}-[A-Z0-9]{2,15}$")
 BAR_MAP = {
     "1m": ("1m", 60), "5m": ("5m", 300), "15m": ("15m", 900),
     "30m": ("30m", 1800), "1h": ("1H", 3600), "4h": ("4H", 14400),
-    "1d": ("1D", 86400), "1w": ("1W", 604800),
+    "1d": ("1Dutc", 86400), "1w": ("1Wutc", 604800),
 }
 MAX_HISTORY_CANDLES = 3000
 _REQUEST_LOCK = threading.Lock()
@@ -104,7 +104,7 @@ def _parse_ticker(rows: list[Any], inst_id: str) -> dict[str, Any]:
         "low_24h": _number(row.get("low24h"), "low24h", positive=True),
         "volume_24h_base": _number(row.get("vol24h"), "vol24h", nonnegative=True),
         "volume_24h_quote": _number(row.get("volCcy24h"), "volCcy24h", nonnegative=True),
-        "observed_at": datetime.fromtimestamp(_number(row.get("ts"), "ts", positive=True) / 1000, timezone.utc).isoformat(),
+        "observed_at": datetime.fromtimestamp(_number(row.get("ts"), "ts", positive=True) / 1000, timezone.utc).isoformat(),\n        "observed_at_source": "exchange_event_timestamp",
         "volume_semantics": "OKX Spot vol24h is base-asset quantity; volCcy24h is quote-currency quantity.",
     }
 
@@ -147,7 +147,7 @@ def _parse_book(rows: list[Any], inst_id: str) -> dict[str, Any]:
         "ask_depth_quote_1pct": round(ask_1, 8),
         "depth_imbalance_1pct": round((bid_1 - ask_1) / total, 6) if total else None,
         "levels_received": min(len(bids_raw), 20) + min(len(asks_raw), 20),
-        "observed_at": datetime.fromtimestamp(ts / 1000, timezone.utc).isoformat(),
+        "observed_at": datetime.fromtimestamp(ts / 1000, timezone.utc).isoformat(),\n        "observed_at_source": "exchange_event_timestamp",
         "sequence_id": row.get("seqId"),
     }
 
