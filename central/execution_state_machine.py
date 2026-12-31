@@ -9,6 +9,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+from threading import RLock
 from typing import Any
 
 
@@ -31,6 +32,7 @@ class ExecutionStateMachine:
         self.execution_enabled = False
         self._store = store
         self._state_key = state_key
+        self._lock = RLock()
         self._orders: dict[str, dict[str, Any]] = {}
         self._audit: list[dict[str, Any]] = []
         self._event_ids: set[tuple[str, str]] = set()
@@ -66,46 +68,47 @@ class ExecutionStateMachine:
 
     @contextmanager
     def _state_transaction(self, *, persist: bool = True):
-        before = self._snapshot()
-        if self._store is None:
+        with self._lock:
+            before = self._snapshot()
+            if self._store is None:
+                try:
+                    yield
+                except Exception:
+                    self._restore(before)
+                    raise
+                return
             try:
-                yield
+                with self._store.session() as db:
+                    if getattr(self._store, "is_postgres", False):
+                        db.execute("SELECT pg_advisory_xact_lock(1279876544, 20261231)")
+                    else:
+                        db.execute("BEGIN IMMEDIATE")
+                    row = db.execute(
+                        "SELECT data FROM runtime_state WHERE state_key = ?", (self._state_key,)
+                    ).fetchone()
+                    if row is None:
+                        self._restore({"version": 1, "orders": {}, "audit": [], "event_ids": []})
+                    else:
+                        try:
+                            loaded = json.loads(row["data"])
+                        except (TypeError, ValueError, KeyError) as exc:
+                            raise RuntimeError("Ledger de execução corrompido; operação bloqueada.") from exc
+                        self._restore(loaded)
+                    before = self._snapshot()
+                    yield
+                    if persist:
+                        encoded = json.dumps(
+                            self._snapshot(), sort_keys=True, separators=(",", ":"),
+                            ensure_ascii=False, allow_nan=False,
+                        )
+                        db.execute(
+                            "INSERT INTO runtime_state(state_key, data, updated_at) VALUES (?, ?, ?) "
+                            "ON CONFLICT(state_key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+                            (self._state_key, encoded, datetime.now(timezone.utc).isoformat()),
+                        )
             except Exception:
                 self._restore(before)
                 raise
-            return
-        try:
-            with self._store.session() as db:
-                if getattr(self._store, "is_postgres", False):
-                    db.execute("SELECT pg_advisory_xact_lock(1279876544, 20261231)")
-                else:
-                    db.execute("BEGIN IMMEDIATE")
-                row = db.execute(
-                    "SELECT data FROM runtime_state WHERE state_key = ?", (self._state_key,)
-                ).fetchone()
-                if row is None:
-                    self._restore({"version": 1, "orders": {}, "audit": [], "event_ids": []})
-                else:
-                    try:
-                        loaded = json.loads(row["data"])
-                    except (TypeError, ValueError, KeyError) as exc:
-                        raise RuntimeError("Ledger de execução corrompido; operação bloqueada.") from exc
-                    self._restore(loaded)
-                before = self._snapshot()
-                yield
-                if persist:
-                    encoded = json.dumps(
-                        self._snapshot(), sort_keys=True, separators=(",", ":"),
-                        ensure_ascii=False, allow_nan=False,
-                    )
-                    db.execute(
-                        "INSERT INTO runtime_state(state_key, data, updated_at) VALUES (?, ?, ?) "
-                        "ON CONFLICT(state_key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
-                        (self._state_key, encoded, datetime.now(timezone.utc).isoformat()),
-                    )
-        except Exception:
-            self._restore(before)
-            raise
 
     @staticmethod
     def _positive_decimal(value: Any, label: str) -> Decimal:
@@ -297,24 +300,21 @@ class SimulatedExecutionGateway:
             or dry_run_result.get("live_execution_available") is not False
         ):
             raise StateTransitionError("Gateway bloqueado: resultado dry-run ausente, inválido ou divergente.")
-        existing = next(
-            (item for item in self.state_machine.all_orders()
-             if item["client_order_id"] == client_order_id),
-            None,
-        )
-        if existing is not None:
-            expected_quantity = self.state_machine._format(
-                self.state_machine._positive_decimal(quantity, "Quantidade")
+        with self.state_machine._state_transaction():
+            existing = self.state_machine._orders.get(client_order_id)
+            if existing is not None:
+                expected_quantity = self.state_machine._format(
+                    self.state_machine._positive_decimal(quantity, "Quantidade")
+                )
+                if existing["payload_hash"] != payload_hash or existing["quantity"] != expected_quantity:
+                    raise StateTransitionError("Conflito de idempotência: ID já usado com dados diferentes.")
+                return deepcopy(existing)
+            self.state_machine._create(client_order_id, payload_hash, quantity)
+            for event in ("approve", "preflight_passed", "submit"):
+                self.state_machine._apply(client_order_id, event)
+            return self.state_machine._apply(
+                client_order_id, "acknowledge", external_order_id=f"sim-{client_order_id}"
             )
-            if existing["payload_hash"] != payload_hash or existing["quantity"] != expected_quantity:
-                raise StateTransitionError("Conflito de idempotência: ID já usado com dados diferentes.")
-            return existing
-        self.state_machine.create(client_order_id, payload_hash, quantity)
-        for event in ("approve", "preflight_passed", "submit"):
-            self.state_machine.apply(client_order_id, event)
-        return self.state_machine.apply(
-            client_order_id, "acknowledge", external_order_id=f"sim-{client_order_id}"
-        )
 
     def timeout(self, client_order_id: str, *, before_submit: bool = False) -> dict[str, Any]:
         event = "timeout_before_submit" if before_submit else "timeout_after_submit"
