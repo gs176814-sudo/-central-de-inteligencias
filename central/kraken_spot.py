@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from concurrent.futures import ThreadPoolExecutor
+import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -141,14 +141,15 @@ def fetch_spot_context(pair: str) -> dict[str, Any]:
     }
     results: dict[str, Any] = {}
     errors: list[str] = []
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = {name: executor.submit(_fetch_json, endpoint, params)
-                   for name, (endpoint, params) in endpoints.items()}
-        for name, future in futures.items():
-            try:
-                results[name] = future.result(timeout=10)
-            except Exception as exc:
-                errors.append(f"{name}: {str(exc)[:160]}")
+    # Kraken documents a public REST cadence of about one request per second.
+    # Keep requests sequential and separated to avoid parallel bursts per IP.
+    for index, (name, (endpoint, params)) in enumerate(endpoints.items()):
+        if index:
+            time.sleep(1.0)
+        try:
+            results[name] = _fetch_json(endpoint, params)
+        except Exception as exc:
+            errors.append(f"{name}: {str(exc)[:160]}")
     ticker = book = None
     if "ticker" in results:
         try:
