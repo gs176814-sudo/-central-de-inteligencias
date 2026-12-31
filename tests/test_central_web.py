@@ -117,7 +117,8 @@ class WebMvpTests(unittest.TestCase):
     def test_external_execution_is_explicitly_disabled(self):
         self.assertIn("Nenhuma ordem ou operação é enviada", self.html)
         self.assertIn("não autentica o CEO", self.html)
-        self.assertIn("provedores de IA independentes", self.html)
+        self.assertIn("três etapas de IA", self.html)
+        self.assertIn("provedores configurados no servidor", self.html)
         self.assertIn("Testar conexão dos provedores", self.html)
         self.assertIn("/api/agents/ai-status/check", self.html)
 
@@ -255,10 +256,10 @@ class WebMvpTests(unittest.TestCase):
         self.assertNotIn("API compartilhada (Groq)", self.html)
 
     def test_agent_execution_exposes_operational_status_not_internal_findings(self):
-        self.assertIn("Detalhes operacionais dos 7 papéis", self.html)
+        self.assertIn("Detalhes operacionais das três etapas", self.html)
         self.assertIn("provedor não identificado", self.html)
-        self.assertIn("Grupo 1:", self.html)
-        self.assertIn("Grupo 2:", self.html)
+        self.assertIn("Análise primária:", self.html)
+        self.assertIn("Auditoria independente:", self.html)
         self.assertIn("Requisições restantes:", self.html)
         self.assertIn("Tokens restantes:", self.html)
         self.assertIn("Síntese estruturada de convergências, divergências e gates", self.html)
@@ -371,11 +372,11 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("agent-runtime-layout", self.html)
         self.assertIn("agent-runtime-group-grid", self.html)
         self.assertIn("role.group||'Grupo não identificado'", self.html)
-        self.assertIn("Grupo 1 • Inteligência de mercado", self.html)
-        self.assertIn("Grupo 2 • Validação e controle", self.html)
-        self.assertIn("Gerência-Geral • entrega exclusiva ao CEO", self.html)
+        self.assertIn("Análise primária", self.html)
+        self.assertIn("Auditoria independente", self.html)
+        self.assertIn("Síntese executiva", self.html)
         self.assertIn("Nenhum resultado deste grupo consta na última execução.", self.html)
-        self.assertIn("roles.length+'/7 resultados registrados", self.html)
+        self.assertIn("roles.length+'/'+roles.length+' resultados registrados", self.html)
         self.assertNotIn("agent-runtime-grid", self.html)
 
     def test_broker_catalog_selects_correct_manual_csv_venue(self):
