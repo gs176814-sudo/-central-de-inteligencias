@@ -143,3 +143,43 @@ Não compartilhar tokens, API keys, cookies ou credenciais no chat. Execução f
 - **Evidência:** PR #213 integrada na main em `9fcdf77f71795d979f5b4b54d13dba72a166d281`; CI PR run #921 `52960469788` concluído `success`. E2E foi ignorado corretamente por ausência de alterações web.
 - **Limite:** os gates de mercado/saldo/filtros ainda são dados de entrada do simulador, não verificações independentes na corretora. Testnet oficial, integração read-only e revisão independente permanecem etapas separadas.
 - Execução financeira real continua desabilitada. Nenhuma ordem real foi enviada. Não foi necessário deploy Render porque não houve mudança de rota, UI ou conector de runtime.
+
+
+## Auditoria de continuidade — 31/12/2026, verificação autônoma adicional
+
+### Render / publicação
+- Serviço `srv-dco4dr4ipgvc73e945r0` ativo, plano **Free**, branch `main`, AutoDeploy desligado; URL https://central-de-inteligencias-2vea.onrender.com.
+- Último deploy consultado: `dep-dcqqv7n40ujc73br7k20`, status `live`, commit `2f17f011443fd155fd1eafdddcbb49d9fd3a11dc` (PR #210). Portanto, a PR #211 está integrada na main, mas **ainda não está publicada no Render**.
+- Logs de 31/12 mostram health checks HTTP 200 e chamada autenticada `POST /api/market/forecasts/evaluate?limit=3` HTTP 200 às 12:12:05 UTC. Consulta de logs de nível error/fatal desde 00:00 UTC não retornou entradas. Isso é uma janela de observação, não prova ausência histórica de falhas.
+- Variáveis diretas listadas no serviço incluem `CENTRAL_DATABASE_URL`, `CENTRAL_API_TOKEN` e as chaves de provedores; `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` e `MT5_BRIDGE_TOKEN` não aparecem na lista direta. O endpoint de listagem não inclui variáveis herdadas de Environment Groups; conferir esses grupos antes de afirmar ausência definitiva. Valores de segredos não foram lidos.
+- Nenhum deploy manual foi disparado: AutoDeploy está desligado e a PR #211 introduz uma conexão privada ainda sem chave mestra configurada/verificada. Publicação permanece ação controlada após conferência da variável e revisão final.
+
+### Neon / persistência
+- Dois projetos Neon encontrados na organização `org-muddy-voice-73688266`: `summer-feather-93843327` (nome exibido `central-de-inteligencias.`, branch production `br-falling-smoke-b6h6a632`) e `plain-mountain-62028481` (`central-inteligencias-v2`, branch production `br-silent-term-b6j4hpdc`). Não excluir, migrar ou sincronizar nenhum sem confirmar qual connection string o Render utiliza e sem backup.
+- Leitura direta read-only bem-sucedida no projeto `summer-feather-93843327`, banco `neondb`, branch `br-falling-smoke-b6h6a632`: PostgreSQL respondeu com role `neondb_owner`, branch pronta, e tabelas de aplicação presentes (`runtime_state`, `market_forecasts`, `audit_log`, entre outras).
+- Contagens consultadas: `runtime_state=1`, `market_forecasts=11`, `audit_log=39`. A chave de estado presente foi `market_forecast_evaluation_v1`, atualizada em 12:12:03 UTC; o conteúdo do estado não foi lido para evitar expor dados operacionais/segredos.
+- Isso comprova acesso direto ao Neon e persistência de dados existentes. Não comprova, isoladamente, que o processo Render está ligado a esse mesmo projeto nem valida uma escrita nova feita pela aplicação. Estado correto do checklist: **Neon acessível e leitura comprovada; vínculo Render↔Neon e teste integrado de escrita ainda pendentes**.
+- O segundo projeto tem branch de produção separada. Não presumir que seja descartável; identificar a origem antes de qualquer alteração.
+
+### Binance / PR #211
+- PR #211 está merged; merge commit `20df3ba31f2bffdbd5bc1bfa339ecc71b6286ce9`; CI run `52956472528` aprovado (557 unitários + 5 E2E conforme evidência da PR).
+- O código de cofre AES-256-GCM e rota read-only `GET /api/v3/account` está na main, mas o deploy live observado ainda é o commit da PR #210. A chave mestra `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` precisa ser conferida/configurada no Render antes de inserir qualquer API Key Binance.
+- A leitura privada Binance já retornou HTTP 451 em tentativas anteriores. Depois do deploy e da chave mestra, testar somente com chave criada pelo titular e permissão de leitura. Se HTTP 451 persistir, interromper e consultar a Binance; sem proxy, VPN ou bypass.
+
+### Ponte local / PR #212
+- PR #212 permanece Draft, aberta e não integrada. O HEAD `739d1490d7ead46d03ae333982fa5fceb253c5cd` tem workflow `52957876680` concluído com sucesso. O escopo atual continua limitado ao comando `ping`; não consulta Binance, saldo, posições nem envia ordens.
+- Nenhum pairing code/token foi gerado. Pareamento real e teste ponta a ponta dependem do PC/Chrome do CEO.
+
+### Ações específicas do CEO (não bloquear outras frentes)
+1. Conferir em Render Environment e em Environment Groups se `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` existe; se não existir, gerar localmente e cadastrar pelo painel, sem enviar o valor no chat.
+2. Após conferência da chave e revisão do commit, autorizar/publicar manualmente o deploy da PR #211; em seguida, testar somente leitura privada Binance. Manter a API key sem permissões de trading/saque/transferência.
+3. Atualizar a extensão no Chrome real, parear o dispositivo e autorizar uma aba de teste para validar comando remoto e histórico.
+4. No PC Windows, ativar a ponte MT5 somente após instruções/validação do token local; não compartilhar token no chat.
+5. Exportar um CSV real da IQ Option e outro da Quotex e importar na Central para validar compatibilidade com arquivos reais.
+6. Fazer aceite visual no Android/PC e validar fluxo autenticado completo.
+7. Confirmar no painel Render qual Environment Group e qual projeto Neon estão associados à variável `CENTRAL_DATABASE_URL`; não copiar nem compartilhar o valor.
+
+### Próxima engenharia autônoma
+- Continuar a implementação read-only da Kraken Spot (prioridade já aprovada), com testes direcionados, proveniência por venue, limites/backoff e sem chaves privadas. Não misturar volume entre corretoras.
+- Continuar auditoria do relatório CEO autenticado e avaliação estatística; manter avaliação somente leitura.
+- Preservar execução financeira real desabilitada. Nenhuma ordem real foi enviada.
