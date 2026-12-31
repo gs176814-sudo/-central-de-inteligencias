@@ -280,6 +280,7 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("const fmtOptions=", self.html)
         self.assertIn("fmtOptions(x.best_bid)", self.html)
         self.assertIn("fmtOptions(x.best_ask)", self.html)
+        self.assertIn("fmtOptions(data.underlying_index_price)", self.html)
         self.assertIn("x.reason||", self.html)
         self.assertIn("marginContextPanel", self.html)
         self.assertIn("/api/market/margin?symbol=", self.html)
