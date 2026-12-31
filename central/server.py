@@ -1945,18 +1945,6 @@ def market_analysis(
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
-        snapshot["platform_mode"] = platform_mode or (
-            "binary_options" if str(data_source).startswith("Manual CSV:") and venue in {"IQ Option", "Quotex"}
-            else "forex_chart" if data_source == "MetaTrader5" and re.fullmatch(r"(?:EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(?:USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)", symbol)
-            else "spot"
-        )
-        snapshot["asset_class"] = "forex" if snapshot["platform_mode"] in {"forex_chart", "binary_options"} else "crypto"
-        snapshot["multi_timeframe_context"] = multi_timeframe_context or []
-        if snapshot["platform_mode"] == "binary_options":
-            snapshot["volume_semantics"] = "platform candle tick/activity volume only; not centralized traded volume"
-            snapshot.setdefault("limitations", []).append(
-                "Opções binárias: feed manual da plataforma é necessário; volume de ticks não equivale a volume negociado centralizado."
-            )
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
         elif data_source == "Kraken Spot":
@@ -2663,6 +2651,18 @@ def _build_market_agent_review(
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
+        snapshot["platform_mode"] = platform_mode or (
+            "binary_options" if str(data_source).startswith("Manual CSV:") and venue in {"IQ Option", "Quotex"}
+            else "forex_chart" if data_source == "MetaTrader5" and re.fullmatch(r"(?:EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(?:USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)", symbol)
+            else "spot"
+        )
+        snapshot["asset_class"] = "forex" if snapshot["platform_mode"] in {"forex_chart", "binary_options"} else "crypto"
+        snapshot["multi_timeframe_context"] = multi_timeframe_context or []
+        if snapshot["platform_mode"] == "binary_options":
+            snapshot["volume_semantics"] = "platform candle tick/activity volume only; not centralized traded volume"
+            snapshot.setdefault("limitations", []).append(
+                "Opções binárias: feed manual da plataforma é necessário; volume de ticks não equivale a volume negociado centralizado."
+            )
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
         elif data_source == "Kraken Spot":
