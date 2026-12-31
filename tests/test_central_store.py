@@ -319,9 +319,19 @@ class CentralApiTests(unittest.TestCase):
         self.temp.cleanup()
 
 
-    def test_manager_chat_routes_live_market_requests_to_guided_workflow(self):
+    def test_manager_chat_routes_live_market_requests_to_market_engine(self):
         headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
-        with patch("central.server.call_compatible") as provider_call:
+        snapshot = {
+            "symbol": "BTCUSDT", "market_data_source": "Binance Spot",
+            "interval": "1h", "price": 90000.0, "bias": "neutro",
+            "indicators": {}, "technical_evidence": {"sample_size": 100},
+            "volume_evidence": {"status": "available"}, "liquidity": {},
+            "chart_candles": [], "limitations": [],
+        }
+        review = {"manager_report": "Sem vantagem estatística demonstrada.",
+                  "trade_plan": {"status": "sem_entrada", "reason": "Aguardar confirmação."}}
+        with patch("central.server._build_market_agent_review", return_value=(snapshot, review)) as market_call, \\
+             patch("central.server.call_compatible") as provider_call:
             response = self.client.post(
                 "/api/chat",
                 json={
@@ -332,8 +342,9 @@ class CentralApiTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(payload["route"], "guided_market_workflow")
-        self.assertIn("assistente de análise guiada", payload["message"]["content"].lower())
+        self.assertEqual(payload["route"], "market_analysis")
+        self.assertIn("ANÁLISE AUTOMÁTICA — BTC/USDT", payload["message"]["content"])
+        market_call.assert_called_once()
         provider_call.assert_not_called()
 
     def test_manager_chat_does_not_route_general_education_as_live_market_request(self):
