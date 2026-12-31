@@ -210,14 +210,14 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 <div class="notice small">Persistência de tarefas, agentes, projetos, aprovações e memória depende da conexão com o banco. Os sete papéis podem usar provedores de IA independentes (Groq, Gemini, SambaNova, Cloudflare e OpenRouter), conforme as credenciais gratuitas configuradas no servidor. A disponibilidade de provedores e fontes externas pode variar. Nenhuma informação desta tela autoriza execução financeira real.</div>
 </section>
 <section id="brokers" class="page">
-<div class="heading"><div><h2>Central de Corretoras</h2><p>Catálogo de plataformas, mercados e capacidades efetivamente disponíveis.</p></div></div>
-<div class="notice">A presença de uma plataforma neste catálogo não significa que a conta esteja conectada. Cada cartão separa dados de mercado, leitura de conta, análise guiada e simulação. Nenhuma plataforma envia ordens reais.</div><nav class="market-subnav" aria-label="Plataformas disponíveis"><a href="#platform-binance-spot">Binance Spot</a><a href="#platform-binance-futures">Futures</a><a href="#platform-binance-options">Options</a><a href="#platform-binance-margin">Cross Margin</a><a href="#platform-mt5">MetaTrader 5</a><a href="#platform-iqoption">IQ Option</a><a href="#platform-quotex">Quotex</a><a href="#platform-other">Outras</a></nav><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
+<div class="heading"><div><h2>Minhas Corretoras e fontes</h2><p>Conexões pessoais, mercados e capacidades efetivamente disponíveis nesta fase de uso exclusivo do CEO.</p></div></div>
+<div class="notice">Conecte apenas contas suas. Cada cartão separa dados públicos, leitura privada, análise e execução. A conexão Binance pessoal está em implantação controlada; nenhuma ordem real é enviada. IQ Option e Quotex não recebem login/senha pela Central sem API oficial autorizada.</div><nav class="market-subnav" aria-label="Plataformas disponíveis"><a href="#platform-binance-spot">Binance Spot</a><a href="#platform-binance-futures">Futures</a><a href="#platform-binance-options">Options</a><a href="#platform-binance-margin">Cross Margin</a><a href="#platform-mt5">MetaTrader 5</a><a href="#platform-iqoption">IQ Option</a><a href="#platform-quotex">Quotex</a><a href="#platform-other">Outras</a></nav><div class="panel" style="margin:12px 0"><div class="row" style="align-items:center"><button type="button" class="primary" id="refreshConnectorStatus">Verificar feeds e último uso</button><span class="small muted">Consulta pontual • somente leitura</span></div><div id="connectorStatusSummary" class="notice" style="margin-top:10px">Estado ainda não consultado. A verificação não conecta contas nem ativa execução.</div></div>
 <div class="broker-grid">
 <article class="broker-card" id="platform-binance-spot">
 <div class="broker-head"><h3>Binance Spot</h3><span class="tag green">Dados públicos</span></div>
 <p>Fonte principal atual para candles, cotações, indicadores, livro de ofertas e análise multiagente. Paper trading disponível em Spot long-only.</p>
-<ul><li>Dados de mercado: disponíveis publicamente.</li><li>Conta privada: indisponível/condicional; HTTP 451 foi observado anteriormente.</li><li>Execução real: desativada.</li></ul>
-<button type="button" class="primary" data-broker-target="spotMarketPanel">Abrir mercado Spot</button>
+<ul><li>Dados de mercado: disponíveis publicamente.</li><li>Conta privada: conexão pessoal com cofre criptografado em PR #211; depende de chave mestra e validação HTTP 451.</li><li>Execução real: desativada; nesta fase a conexão é somente leitura.</li></ul>
+<div class="row"><button type="button" class="primary" data-broker-target="binanceAccountPanel">Conectar minha conta</button><button type="button" data-broker-target="spotMarketPanel">Abrir mercado Spot</button></div>
 </article>
 <article class="broker-card" id="platform-binance-futures">
 <div class="broker-head"><h3>Binance USD-M Futures</h3><span class="tag yellow">Contexto read-only</span></div>
@@ -245,14 +245,14 @@ button.primary{background:var(--accent-strong);border-color:var(--accent);color:
 </article>
 <article class="broker-card" id="platform-iqoption">
 <div class="broker-head"><h3>IQ Option</h3><span class="tag yellow">CSV manual</span></div>
-<p>Importação de candles exportados pelo próprio usuário. Nenhuma API oficial varejista foi confirmada para integração direta.</p>
-<ul><li>Feed: depende do CSV enviado.</li><li>Preço de liquidação, payout e expiração: precisam ser validados na origem.</li><li>Automação de sessão/ordens: não permitida.</li></ul>
+<p>Importação de candles exportados pelo próprio usuário. Não foi localizada documentação pública oficial de API retail para conexão de conta/ordens; solicitar confirmação escrita ao suporte antes de qualquer integração.</p>
+<ul><li>Feed: depende do CSV enviado.</li><li>Preço de liquidação, payout e expiração: precisam ser validados na origem.</li><li>Login Google na corretora não equivale a autorização OAuth para a Central.</li></ul>
 <button type="button" data-broker-target="manualCsvPanel" data-broker-venue="IQ Option">Abrir importação CSV</button>
 </article>
 <article class="broker-card" id="platform-quotex">
 <div class="broker-head"><h3>Quotex</h3><span class="tag yellow">CSV manual</span></div>
-<p>Importação manual de candles. Dados OTC e liquidação precisam corresponder à própria plataforma; candles de outra fonte não substituem esses dados.</p>
-<ul><li>Feed: depende do CSV enviado.</li><li>Payout e expiração: validação necessária.</li><li>Automação de sessão/ordens: não permitida.</li></ul>
+<p>Importação manual de candles apenas. As regras oficiais da Quotex vedam mecanismos automatizados que realizem operações sem participação direta do cliente; execução automática fica bloqueada.</p>
+<ul><li>Feed: depende do CSV enviado.</li><li>Payout e expiração: validação necessária.</li><li>Não inserir senha, cookies ou sessão da Quotex na Central.</li></ul>
 <button type="button" data-broker-target="manualCsvPanel" data-broker-venue="Quotex">Abrir importação CSV</button>
 </article>
 <article class="broker-card broker-card-planned">
