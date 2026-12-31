@@ -1800,3 +1800,19 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 - Taker-buy volume não é fornecido pelo OHLC público e não é inferido. Volume-base é source-reported; VWAP/contagem do último candle ficam como metadados.
 - **Publicação:** não houve deploy Render. AutoDeploy desligado; o commit de produção permanece anterior às PRs #211, #214, #215 e #216. Deploy manual e validação live ainda dependem de revisão/autorização do CEO.
 - **Limites:** Kraken OHLC fornece até 720 candles fechados mais o atual; backtest histórico com Kraken e inclusão no radar multiactivo ainda não implementados; conectividade live no Render não comprovada.
+
+
+## Pós-merge PR #216 — verificação main — 31/12/2026
+
+- Main E2E run `52966187523` concluído `success`; 7 testes Chromium aprovados, incluindo cartão Kraken Spot e formulário de análise com sessão ausente.
+- GitHub Pages deploy workflow run `52966187512` concluiu `success` para o commit `b4df8452dd48e0692140d8e462bbe76ffee2345d`. Isso é publicação do frontend estático no GitHub Pages, não deploy do serviço backend Render.
+- O job unit-tests do push pós-merge foi skipped pela configuração do workflow; a validação completa foi executada no CI da PR #216 (588 testes unitários + 7 E2E, success).
+- Render continua no deploy live commit `2f17f011443fd155fd1eafdddcbb49d9fd3a11dc` (PR #210). Nenhum deploy Render foi disparado; PRs #211, #214, #215 e #216 ainda não estão publicadas no backend.
+
+### Reclassificação Kraken no checklist
+- [x] Implementar adaptador Kraken Spot read-only — PR #214.
+- [x] Expor feed no painel de corretoras — PR #215.
+- [x] Integrar candles OHLC fechados à análise técnica e multiagente — PR #216.
+- [ ] Publicar backend no Render após autorização/revisão do CEO.
+- [ ] Validar ticker, livro e OHLC live pelo Render em região elegível.
+- [ ] Integrar Kraken ao backtest/walk-forward histórico e radar multiactivo (limite público OHLC: até 720 candles fechados por resposta; não equivale ao histórico de 3.000 candles da Binance).
