@@ -252,7 +252,9 @@ def _claim_command_atomically(store, command_id: str, device_id: str) -> dict | 
             ("browser_command_leased", RESOURCE, command_id, now,
              json.dumps({"device_id": device_id})),
         )
-    return {**updated, "id": command_id, "lease_token": lease_token}
+    claimed = {**updated, "id": command_id, "lease_token": lease_token}
+    claimed.pop("lease_token_hash", None)
+    return claimed
 
 
 class PairingStart(BaseModel):
@@ -338,6 +340,14 @@ def build_router(configured_store, require_ceo) -> APIRouter:
             raise HTTPException(404, "Dispositivo não encontrado.")
         store.update_record(RESOURCE, device_id, {**device, "status": "revoked",
                                                    "revoked_at": iso(now_utc()), "token_hash": ""})
+        for command in store.list_records(RESOURCE, limit=500):
+            if (command.get("kind") == "browser_command"
+                    and command.get("device_id") == device_id
+                    and command.get("status") in {"queued", "leased"}):
+                store.update_record(RESOURCE, command["id"], {
+                    **command, "status": "cancelled", "lease_token_hash": "",
+                    "lease_expires_at": None, "cancelled_at": iso(now_utc()),
+                })
         return {"status": "revoked", "device_id": device_id}
 
     @router.post("/api/browser/commands")
@@ -390,7 +400,8 @@ def build_router(configured_store, require_ceo) -> APIRouter:
         items = [x for x in store.list_records(RESOURCE, limit=500)
                  if x.get("kind") == "browser_command" and x.get("device_id") == device_id]
         items.sort(key=lambda x: x.get("created_at_utc", ""), reverse=True)
-        return {"items": items[:limit]}
+        return {"items": [{k: v for k, v in item.items() if k != "lease_token_hash"}
+                         for item in items[:limit]]}
 
     @router.get("/api/browser/device/next")
     def next_command(authorization: str | None = Header(default=None)):
