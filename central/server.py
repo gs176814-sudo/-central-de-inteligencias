@@ -4083,6 +4083,18 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
     previous = store.list_chat_messages(payload.conversation_id, limit=12)
     store.create_chat_message(payload.conversation_id, "user", payload.message)
     market_request = _parse_manager_market_request(payload.message)
+    if market_request and market_request.get("needs_platform"):
+        content = (
+            "Você solicitou análise de opções binárias, mas não identificou a plataforma. "
+            "Informe IQ Option ou Quotex para que a Central exija candles importados da origem correspondente. "
+            "Não vou substituir o feed da plataforma por Binance ou por outro mercado."
+        )
+        message = store.create_chat_message(
+            payload.conversation_id, "assistant", content,
+            "Central", "manager-market-analysis-router", "completed",
+        )
+        return {"status": "completed", "message": message, "provider": "Central",
+                "model": "manager-market-analysis-router", "route": "binary_platform_required"}
     if market_request and market_request.get("needs_symbol"):
         if market_request.get("market_type") == "futures":
             content = (
@@ -4142,6 +4154,61 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
         return {"status": "completed", "message": message, "provider": "Central",
                 "model": "manager-futures-context-router", "route": "futures_context",
                 "market_data_source": "Binance USD-M Futures", "symbol": symbol}
+
+    if market_request and market_request.get("market_type") == "forex":
+        source, market_symbol = market_request["candidates"][0]
+        venue = market_request.get("venue")
+        intervals = market_request.get("scan_intervals") or [market_request["interval"]]
+        timeframe_context, timeframe_failures = _collect_multi_timeframe_context(
+            market_symbol, intervals, market_request["limit"], source, venue=venue
+        )
+        if not timeframe_context:
+            content = (
+                f"Não há candles fechados recentes de {market_request['requested_symbol']} "
+                f"na origem selecionada ({venue or source}). Nenhum mercado substituto foi usado. "
+                + " | ".join(timeframe_failures[:4])
+            )
+            message = store.create_chat_message(
+                payload.conversation_id, "assistant", content,
+                "Central", "manager-forex-market-scan", "unavailable",
+            )
+            return {"status": "unavailable", "message": message,
+                    "route": "forex_multi_timeframe_scan", "attempted_intervals": intervals}
+        primary_interval = (
+            market_request.get("interval")
+            or ("15m" if "15m" in [item["interval"] for item in timeframe_context] else timeframe_context[0]["interval"])
+        )
+        try:
+            snapshot, review = _build_market_agent_review(
+                market_symbol, primary_interval, market_request["limit"],
+                source=source, venue=venue,
+                multi_timeframe_context=timeframe_context,
+                platform_mode=market_request.get("platform_mode"),
+            )
+            content = _format_manager_market_review(market_request["requested_symbol"], snapshot, review)
+            if timeframe_failures:
+                content += "\\n\\nTIMEFRAMES NÃO DISPONÍVEIS: " + " | ".join(timeframe_failures[:4])
+            message = store.create_chat_message(
+                payload.conversation_id, "assistant", content,
+                "Central", "manager-forex-market-scan", "completed",
+            )
+            return {
+                "status": "completed", "message": message,
+                "provider": "Central", "model": "manager-forex-market-scan",
+                "route": "forex_multi_timeframe_scan",
+                "market_data_source": snapshot.get("market_data_source"),
+                "symbol": snapshot.get("symbol"), "interval": primary_interval,
+                "scanned_intervals": [item["interval"] for item in timeframe_context],
+                "platform_mode": snapshot.get("platform_mode"),
+            }
+        except HTTPException as exc:
+            content = "A varredura Forex não pôde ser concluída: " + str(exc.detail)[:350]
+            message = store.create_chat_message(
+                payload.conversation_id, "assistant", content,
+                "Central", "manager-forex-market-scan", "unavailable",
+            )
+            return {"status": "unavailable", "message": message,
+                    "route": "forex_multi_timeframe_scan"}
 
     if market_request:
         failures: list[str] = []
