@@ -358,6 +358,6 @@ def run_walk_forward_backtest(
             "Cada janela OOS é simulada com capital inicial próprio; retorno agregado é composto entre folds, não uma carteira contínua com posições carregadas.",
             "OHLC é proxy mid/indicativo; spread é premissa do usuário, não histórico bid-ask.",
             "Não inclui profundidade, impacto de mercado, latência, funding, margem ou execução parcial.",
-            "Amostra máxima de 999 candles ainda é limitada; resultados não demonstram robustez estatística nem desempenho futuro.",
+            "Amostra máxima de 3000 candles ainda é limitada; resultados não demonstram robustez estatística nem desempenho futuro.",
         ],
     }
