@@ -2194,6 +2194,8 @@ def binance_spot_connection_status(_: str = Depends(require_ceo)) -> dict[str, A
 
 @app.post("/api/exchange/binance/spot/credentials")
 def save_binance_spot_credentials(payload: dict[str, Any], _: str = Depends(require_ceo)) -> dict[str, Any]:
+    if set(payload) != {"api_key", "api_secret"}:
+        raise HTTPException(status_code=422, detail="Envie somente os campos api_key e api_secret.")
     if not encryption_key_ready():
         raise HTTPException(status_code=503, detail="Cofre bloqueado: configure CENTRAL_CREDENTIAL_ENCRYPTION_KEY no Render antes de inserir credenciais.")
     try:
