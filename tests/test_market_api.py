@@ -668,7 +668,7 @@ class MarketApiRouteTests(unittest.TestCase):
         "trades": 0,
         "limitations": ["Simulação de teste."],
     })
-    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]] * 3000)
     def test_backtest_route_validates_and_runs_without_order_execution(self, fetch, backtest):
         response = self.client.post(
             "/api/market/backtest",
@@ -695,7 +695,7 @@ class MarketApiRouteTests(unittest.TestCase):
         "folds_count": 1, "folds": [],
         "out_of_sample_compounded_return_pct": 0.0,
     })
-    @patch("central.server.fetch_klines", return_value=[["closed-candle"]])
+    @patch("central.server.fetch_klines", return_value=[["closed-candle"]] * 3000)
     def test_walk_forward_route_passes_explicit_costs_and_windows(self, fetch, walk_forward):
         response = self.client.post(
             "/api/market/backtest/walk-forward",
