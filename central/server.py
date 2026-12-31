@@ -3808,11 +3808,18 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     """Route explicit trading requests to market data, never to stale snapshot chat."""
     raw = str(message or "")
     normalized = re.sub(r"\s+", " ", raw).strip().casefold()
-    trade_intent = any(phrase in normalized for phrase in (
-        "entrada", "stop", "stop loss", "stop-loss", "stop gain", "stop-gain",
-        "stop gem", "alvo", "trade", "operar", "operação", "operacao",
-        "compra", "venda", "comprar", "vender", "oportunidade",
+    explanatory_intent = any(phrase in normalized for phrase in (
+        "explique", "explica", "o que é", "o que significa", "como funciona",
+        "qual a diferença", "conceito de", "definição de",
     ))
+    stop_level_intent = any(phrase in normalized for phrase in (
+        "stop loss", "stop-loss", "stop gain", "stop-gain", "stop gem",
+        "traga stop", "defina stop", "calcule stop", "ajuste stop",
+    )) and not explanatory_intent
+    trade_intent = any(phrase in normalized for phrase in (
+        "entrada", "alvo", "trade", "operar", "operação", "operacao",
+        "compra", "venda", "comprar", "vender", "oportunidade",
+    )) or stop_level_intent
     scan_intent = any(phrase in normalized for phrase in (
         "procurar oportunidades", "buscar oportunidades", "varrer o mercado",
         "varrer mercado", "radar de oportunidades", "scan do mercado",
