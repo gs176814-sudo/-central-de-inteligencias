@@ -1,3 +1,16 @@
+> **Continuidade — 31/12/2026, após PR #224.**
+> - PR #224 integrada por squash: merge commit `9e5a9e80feba01f3973c43a372877838acc066f4`. O Gerente-Geral agora executa análise de mercado diretamente pelo chat quando recebe um par explícito, sem obrigar o CEO a navegar pelo assistente guiado.
+> - O parser aceita pares como `BNB/BRL`, `BNB BRL`, `BNB-BRL` e símbolos compactos como `BNBUSDT`; usa 1h como padrão e respeita timeframe/corretora explicitamente informados.
+> - Roteamento automático tenta Binance Spot, OKX Spot e Kraken Spot em sequência, mantendo cada consulta isolada por venue e mostrando a fonte efetivamente utilizada. Não substitui o ativo nem combina candles/livros de corretoras diferentes.
+> - A resposta no chat inclui preço de referência, SMA20/SMA50, RSI, volume relativo, taker-buy quando a fonte fornece, spread, profundidade, validação OHLC, estrutura de pivôs, rompimento, leitura do último candle, suporte/resistência e síntese dos sete papéis. O fluxo manual do Radar e da análise guiada permanece disponível.
+> - Segurança: somente leitura pública e análise; nenhuma ordem real, paper trade ou ação financeira é iniciada pelo chat. Sem fonte utilizável, o Gerente informa indisponibilidade e não inventa dados.
+> - CI final PR #224: run #984 / `52980007576` — 624 testes unitários aprovados e E2E Chromium aprovado. A primeira execução encontrou um falso parse da preposição “do” como símbolo; parser corrigido e regressões adicionadas antes da CI final.
+> - Render: deploy manual `dep-dcr683mc6qcc738ka2jg` acionado para o merge commit; status inicial `build_in_progress`. Aguardar LIVE e health check antes de considerar publicado.
+> - Pendência do CEO: validar visualmente o chat, testar o envio de uma solicitação real (por exemplo, BNB/BRL), conferir resultado/histórico e reportar qualquer falha. A validação autenticada do relatório e do vínculo Render→Neon continua pendente.
+> - Nenhuma ordem real enviada; execução financeira real permanece desabilitada.
+>
+> ---
+>
 > **Continuidade — 31/12/2026, atualização após PRs #219, #221 e #222.**
 > - PR #219 integrada: OKX Spot agora possui backtest histórico e walk-forward, com até 3.000 candles fechados, paginação, mapeamento nativo do símbolo e isolamento por venue. CI final run #968 / `52975108981`: 606 testes unitários e E2E Chromium aprovados. Render deploy `dep-dcr5orss728c73f5kmb0` ficou LIVE para esse commit.
 > - PR #221 integrada: ponte local Windows segura portada para a main atual, com pareamento one-time, tokens armazenados como hash, fila persistente limitada, expiração/revogação, rotas autenticadas, cliente stdlib e painel Minhas Corretoras. Somente ping; sem credenciais/saldo Binance e sem ordens. CI run #971 / `52975843025`: 619 testes unitários e E2E Chromium aprovados. PRs antigas #212 e #220 fechadas como supersedidas.
