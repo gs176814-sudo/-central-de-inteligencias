@@ -3958,7 +3958,7 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         venue = binary_venue if binary_mode else None
         intervals = (
             [interval] if interval else
-            (["1m", "5m", "15m", "30m"] if binary_mode else ["5m", "15m", "1h", "4h", "1d"])
+            (["1m", "5m", "15m", "30m"] if binary_mode else ["15m", "1h", "4h", "1d"])
         )
         return {
             "market_type": "forex", "asset_class": "forex",
