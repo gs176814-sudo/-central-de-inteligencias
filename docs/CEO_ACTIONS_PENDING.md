@@ -1,34 +1,41 @@
 # Pendências e estado operacional — Central de Inteligências
 
-**Atualização vigente:** 31/12/2026, após PRs #219, #221 e #222. Esta seção prevalece sobre notas históricas abaixo.
+**Atualização vigente:** 31/12/2026, após PR #224. Esta seção prevalece sobre notas históricas abaixo.
 
 ## Entregas recentes confirmadas
 
-- PR #219: OKX Spot backtest/walk-forward integrado; 606 unitários + E2E aprovados; Render deploy `dep-dcr5orss728c73f5kmb0` LIVE.
-- PR #221: ponte local segura portada para main; 619 unitários + E2E aprovados. Apenas pareamento e ping; sem acesso a conta ou ordens.
-- PR #222: avaliação histórica isolada por fonte para Binance/Kraken/OKX; CI run #974 success nos unit-tests; E2E skipped por não haver alterações web; Render deploy `dep-dcr5svui0phs73cj3lm0` LIVE.
-- `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` consta na lista de variáveis do Render. O valor é secreto e não deve ser exibido.
+- PR #224 integrada: análise de mercado diretamente pelo chat do Gerente-Geral; parsing de pares BASE/QUOTE e símbolos compactos; seleção automática e explícita de fonte; candles, estrutura gráfica, volume, liquidez e revisão dos sete papéis apresentados no chat.
+- CI PR #224: run #984 `52980007576`, 624 testes unitários e E2E Chromium aprovados.
+- Render deploy `dep-dcr683mc6qcc738ka2jg` acionado para merge commit `9e5a9e80feba01f3973c43a372877838acc066f4`; status inicial build_in_progress, aguardando LIVE/health.
+- O chat mantém o Radar e a análise guiada manuais; nenhuma ordem real é enviada nem execução financeira é ativada.
+- PRs #219, #221 e #222 permanecem integradas conforme histórico vigente abaixo.
+- `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` e `CENTRAL_DATABASE_URL` constam na lista de variáveis diretas do serviço Render; valores secretos não foram lidos. O conector não expõe os Environment Groups nem o destino da connection string.
 - Render permanece Free, branch main, autoDeploy off; deploy manual após merge.
-- Neon production: 11 previsões na amostra consultada; 3 avaliadas (todas SEM ENTRADA) e 8 pendentes. Sem amostra para validar acurácia direcional.
+- Neon production: 11 previsões na amostra anteriormente consultada; 3 avaliadas (todas SEM ENTRADA) e 8 pendentes. Sem amostra para validar acurácia direcional.
 
 ## Pendências que exigem ação do CEO
 
-1. Validar relatório e `/api/system/diagnostics` com sessão CEO autenticada; confirmar conexão Render→Neon no ambiente efetivo.
-2. Instalar/atualizar o cliente local/ extensão no PC Windows, parear dispositivo e executar ping ponta a ponta.
-3. Validar MT5 local read-only com terminal instalado e autorizado.
-4. Importar CSVs reais IQ Option/Quotex para validar parser e proveniência; avaliação futura multi-horizonte requer caminho próprio.
-5. Testar leitura privada Binance apenas se acesso regional oficial permitir; HTTP 451 não deve ser contornado.
-6. Obter amostra futura suficiente de previsões com direção LONG/SHORT para avaliação estatística OOS; não inferir desempenho a partir de decisões SEM ENTRADA.
+1. Testar visualmente o chat do Gerente-Geral e enviar solicitação real como `BNB/BRL, procure oportunidades`; conferir resposta, fonte, histórico e reportar falhas.
+2. Validar relatório e `/api/system/diagnostics` com sessão CEO autenticada; confirmar conexão Render→Neon no ambiente efetivo.
+3. Atualizar/parear a extensão/cliente local no PC Windows e testar comando remoto ponta a ponta.
+4. Validar MT5 local read-only com terminal instalado e autorizado.
+5. Importar CSVs reais IQ Option/Quotex para validar parser e proveniência; avaliação futura multi-horizonte requer caminho próprio.
+6. Testar leitura privada Binance apenas se acesso regional oficial permitir; HTTP 451 não deve ser contornado.
+7. Obter amostra futura suficiente de previsões com direção LONG/SHORT para avaliação estatística OOS; não inferir desempenho a partir de decisões SEM ENTRADA.
+8. Revisar interface visual completa, testar botões e confirmar sincronização entre dispositivos.
+9. Confirmar ausência de cartão/método de pagamento cadastrado manualmente; essa informação não é acessível pelo conector.
 
 ## Limites de segurança e escopo
 
 - Nenhuma ordem real foi enviada. Execução financeira real permanece desabilitada.
+- O chat automático consulta dados públicos e executa análise somente leitura; fallback entre venues é explícito na resposta e nunca mistura dados.
 - A ponte local integrada suporta somente ping. Não lê saldo, posições ou envia ordens.
 - Não usar candles de uma corretora como proxy de outra.
 - Não compartilhar token CEO, API keys, secrets ou connection strings no chat.
 - Manter serviços gratuitos; não criar recurso pago ou adicionar cartão.
 
 ---
+
 
 **Revisão:** 31/12/2026, após PRs #206–#213; a PR #212 continua Draft; PR #213 integrada. A atualização vigente abaixo prevalece sobre os registros históricos de 30/12.  
 **Fonte de referência:** mapa mental privado do Obsidian e espelho público `docs/MAPA_MENTAL_DA_CENTRAL.md`.  
