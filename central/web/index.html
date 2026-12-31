@@ -945,7 +945,7 @@ refreshForecasts();
 const panel=document.getElementById('backtestPanel');if(!panel)return;
 const $=s=>panel.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('#btSource').addEventListener('change',()=>{const symbol=document.getElementById('marketSymbol');const value=symbol.value.trim().toUpperCase();if($('#btSource').value==='kraken_spot'&&value==='BTCUSDT')symbol.value='XBTUSD';else if($('#btSource').value==='binance_spot'&&value==='XBTUSD')symbol.value='BTCUSDT';});
+$('#btSource').addEventListener('change',()=>{const symbol=document.getElementById('marketSymbol');const value=symbol.value.trim().toUpperCase();const source=$('#btSource').value;if(source==='kraken_spot'&&(value==='BTCUSDT'||value==='BTC-USDT'))symbol.value='XBTUSD';else if(source==='okx_spot'&&(value==='BTCUSDT'||value==='XBTUSD'))symbol.value='BTC-USDT';else if(source==='binance_spot'&&(value==='XBTUSD'||value==='BTC-USDT'))symbol.value='BTCUSDT';});
 $('#runBacktest').addEventListener('click',async()=>{
  const token=window.centralGetApiToken?.();
  if(!token){$('#backtestResult').textContent='Conecte o banco/token no topo antes de executar.';return;}
