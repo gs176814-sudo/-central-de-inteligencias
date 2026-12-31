@@ -245,7 +245,12 @@ def _compact_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {
         "symbol": _short(snapshot.get("symbol"), 24),
         "market": _short(snapshot.get("market"), 40),
+        "asset_class": _short(snapshot.get("asset_class"), 24),
+        "platform_mode": _short(snapshot.get("platform_mode"), 32),
+        "volume_semantics": _short(snapshot.get("volume_semantics"), 160),
+        "volume_source": _short(snapshot.get("volume_source"), 120),
         "interval": _short(snapshot.get("interval"), 12),
+        "multi_timeframe_context": (snapshot.get("multi_timeframe_context") or [])[:5],
         "source": _short(snapshot.get("source"), 100),
         "observed_at": _short(snapshot.get("observed_at"), 50),
         "last_candle_close_time": _short(snapshot.get("last_candle_close_time"), 50),
@@ -669,7 +674,21 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
         data = json.loads(raw[start:end + 1])
         status = data.get("status")
         if status == "sem_entrada":
-            return {**empty, "reason": _short(data.get("reason"), 500) or "Condições insuficientes."}
+            if independent_validation is not None and independent_validation.get("status") not in {"passed", "passed_with_gaps"}:
+                return {**empty, "reason": "Classificação bloqueada: validação independente não liberou os dados."}
+            if reviewer_gate is not None and reviewer_gate.get("status") != "clear":
+                return {**empty, "reason": "Classificação bloqueada: Revisor Cético identificou questão material."}
+            if synthesis_gate is not None and synthesis_gate.get("status") != "clear":
+                return {**empty, "reason": "Classificação bloqueada: gate da síntese não foi liberado."}
+            grade = data.get("opportunity_grade")
+            if grade not in {"forte", "moderada", "antecipada", "neutra", "nenhuma"}:
+                grade = "nenhuma"
+            return {
+                **empty, "opportunity_grade": grade,
+                "direction": data.get("direction") if data.get("direction") in {"long", "short"} else None,
+                "reason": _short(data.get("reason"), 500) or "Condições insuficientes.",
+                "invalidation": _short(data.get("invalidation"), 500),
+            }
         if status != "proposta":
             return empty
         if independent_validation is not None and independent_validation.get("status") not in {"passed", "passed_with_gaps"}:
@@ -714,7 +733,7 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
         if direction == "short" and stop <= price:
             return {**empty, "reason": "Stop Loss de venda não está acima do preço atual."}
         grade = data.get("opportunity_grade")
-        if grade not in {"forte", "moderada", "antecipada"}:
+        if grade not in {"forte", "moderada", "antecipada", "neutra"}:
             grade = "moderada"
         return {
             "status": "proposta", "opportunity_grade": grade, "direction": direction, "entry": entry,
@@ -751,7 +770,7 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "de prioridade média e só alteram a leitura com evento relevante e canal causal. Entregue cenários "
         "forte, moderado ou antecipado/em observação, com gatilho, entrada potencial, invalidação, alvos e risco. "
         "Use sem oportunidade somente quando não houver estrutura negociável ou risco-retorno razoável. "
-        "Inclua ativo, venue, timeframe, preço, timestamps, evidências e limitações. Não invente probabilidades."
+        "Inclua ativo, venue, timeframe, preço, timestamps, evidências e limitações. Compare todos os timeframes em multi_timeframe_context e examine os recent_candles OHLC de cada período quando houver. Não invente probabilidades."
     )
 
     reviewer_task = (
@@ -776,10 +795,42 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
         "entregue proposta hipotética/paper com direção, entrada, stop, alvo, risco-retorno, evidências, confiança "
         "qualitativa e invalidação. Proposta não executa nem abre posição; execução real permanece desabilitada. "
         "Só proponha plano paper com preço/candle atuais, stop coerente e RR >= 1.5. JSON válido sem markdown: "
-        "status (proposta|sem_entrada), opportunity_grade (forte|moderada|antecipada|nenhuma), "
+        "status (proposta|sem_entrada), opportunity_grade (forte|moderada|antecipada|neutra|nenhuma), "
         "direction (long|short|null), entry, stop_loss, take_profit, reason, invalidation, validation_status, "
         "reviewer_gate, synthesis_gate. Se não houver proposta, diferencie sem oportunidade de análise inconclusiva."
     )
+
+    if snapshot.get("platform_mode") == "binary_options":
+        analyst_task = (
+            "Você está analisando opções binárias (IQ Option/Quotex). Use abordagem distinta de Spot/Futures: "
+            "price action e leitura de candles são soberanos. Priorize sequência de candles fechados, corpo e pavios, "
+            "rejeição de níveis, consolidação/expansão, rompimento falso/verdadeiro, engolfo, pin bar, doji, "
+            "topos/fundos e contexto dos timeframes curtos. Leia os recent_candles OHLC de cada período e compare corpos/pavios. Avalie fluxo somente pelo que o feed realmente oferece; "
+            "volume de ticks não é volume negociado centralizado. Ignore notícias e macro como critérios de entrada "
+            "ou veto; só registre evento extraordinário como risco de volatilidade se isso estiver explicitamente "
+            "nos dados. Compare os timeframes recebidos e classifique oportunidade forte, moderada, neutra/em "
+            "observação ou nenhuma. Não invente expiração, payout, probabilidade ou CALL/PUT."
+        )
+        reviewer_task = (
+            "Audite a análise de opções binárias com foco em integridade OHLC, candles fechados, pavios, rejeições, "
+            "consolidação, rompimentos, níveis e coerência entre timeframes. Notícias e macro não são gates para "
+            "esta classe; ausência deles nunca bloqueia o cenário. Verifique se volume/fluxo foi descrito sem "
+            "confundir tick volume com volume negociado. Bloqueie somente por feed/timestamp inválido, candles "
+            "incompletos, contradição material ou estrutura sem leitura confiável. JSON válido: status (clear|review_required), "
+            "issues, verified_facts, risk_notes."
+        )
+        manager_task = (
+            "Você é o Gerente-Geral da Central e entrega uma única síntese ao CEO para opções binárias. "
+            "Analise primeiro candles e price action: corpos, pavios, rejeições, consolidação, engolfos, doji, "
+            "rompimentos e alinhamento multi-timeframe. Notícias/macro não são critérios de veto. Classifique "
+            "oportunidade forte, moderada ou neutra/em observação; omita cenários sem oportunidade. Para cenário "
+            "neutro use status sem_entrada e opportunity_grade neutra. Não recomende CALL/PUT, não defina expiração "
+            "nem prometa probabilidade sem payout, regra de liquidação e feed da plataforma verificados. Não envie ordens. "
+            "Sempre use status sem_entrada neste perfil, pois não há proposta operacional CALL/PUT. "
+            "JSON válido: status (sem_entrada), opportunity_grade (forte|moderada|neutra|nenhuma), "
+            "direction (long|short|null), entry=null, stop_loss=null, take_profit=null, reason, invalidation, validation_status, "
+            "reviewer_gate, synthesis_gate."
+        )
 
 
     analyst_started = time.monotonic()

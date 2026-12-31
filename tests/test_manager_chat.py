@@ -106,6 +106,60 @@ class ManagerChatApiTests(unittest.TestCase):
             ],
         )
 
+    def test_manager_market_parser_routes_eurusd_to_forex_and_scans_multiple_timeframes(self):
+        parsed = _parse_manager_market_request("EURUSD procura oportunidades")
+        self.assertEqual(parsed["market_type"], "forex")
+        self.assertEqual(parsed["asset_class"], "forex")
+        self.assertEqual(parsed["requested_symbol"], "EUR/USD")
+        self.assertEqual(parsed["candidates"], [("mt5", "EURUSD")])
+        self.assertEqual(parsed["scan_intervals"], ["15m", "1h", "4h", "1d"])
+        self.assertEqual(parsed["interval"], "15m")
+
+    def test_manager_market_parser_routes_iq_option_to_binary_chart_profile(self):
+        parsed = _parse_manager_market_request("EURUSD procura oportunidades na IQ Option")
+        self.assertEqual(parsed["market_type"], "forex")
+        self.assertEqual(parsed["platform_mode"], "binary_options")
+        self.assertEqual(parsed["venue"], "IQ Option")
+        self.assertEqual(parsed["candidates"], [("manual_csv", "EURUSD")])
+        self.assertEqual(parsed["scan_intervals"], ["1m", "5m", "15m", "30m"])
+
+    def test_binary_options_request_requires_explicit_platform(self):
+        parsed = _parse_manager_market_request("EURUSD oportunidades em opções binárias")
+        self.assertTrue(parsed["needs_platform"])
+        self.assertEqual(parsed["requested_symbol"], "EUR/USD")
+
+    def test_manager_chat_scans_forex_timeframes_with_one_agent_review(self):
+        timeframe_context = [
+            {"interval": interval, "bias": "altista", "price": 1.08,
+             "indicators": {"rsi14": 54}, "levels": {},
+             "price_action": {"structure": "higher_highs", "last_candle_read": "bullish"}}
+            for interval in ["5m", "15m", "1h", "4h", "1d"]
+        ]
+        snapshot = {
+            "symbol": "EURUSD", "market_data_source": "MetaTrader5",
+            "platform_mode": "forex_chart", "interval": "15m",
+            "price": 1.08, "bias": "altista", "multi_timeframe_context": timeframe_context,
+        }
+        review = {"trade_plan": {"status": "sem_entrada", "opportunity_grade": "neutra",
+                                 "reason": "Aguardar confirmação."},
+                  "manager_report": "Cenário neutro."}
+        with patch("central.server._collect_multi_timeframe_context",
+                   return_value=(timeframe_context, [])) as collect, \
+             patch("central.server._build_market_agent_review",
+                   return_value=(snapshot, review)) as build, \
+             patch("central.server._format_manager_market_review", return_value="Scan multi-timeframe concluído."):
+            response = self.client.post(
+                "/api/chat",
+                json={"conversation_id": self.conversation_id, "message": "EURUSD procura oportunidades"},
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["route"], "forex_multi_timeframe_scan")
+        self.assertEqual(response.json()["scanned_intervals"], ["5m", "15m", "1h", "4h", "1d"])
+        collect.assert_called_once()
+        self.assertEqual(build.call_args.kwargs["interval"] if "interval" in build.call_args.kwargs else build.call_args.args[1], "15m")
+        self.assertEqual(build.call_args.kwargs["platform_mode"], "forex_chart")
+
     def test_manager_market_parser_routes_simulated_entry_requests(self):
         parsed = _parse_manager_market_request(
             "BTC/USDT. Faça uma entrada no modo simulado com stop loss e stop gain."

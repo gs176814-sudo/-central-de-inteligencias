@@ -356,15 +356,18 @@ class MarketApiRouteTests(unittest.TestCase):
         with (
             patch("central.server.runtime_status", return_value={"configured": True}),
             patch("central.server.analyze_klines", return_value=market_snapshot()),
-            patch("central.server.fetch_brazil_macro_snapshot", return_value={"status": "ok"}),
-            patch("central.server.fetch_global_central_bank_news", return_value={"items": []}),
+            patch("central.server.fetch_brazil_macro_snapshot", return_value={"status": "ok"}) as macro_fetch,
+            patch("central.server.fetch_global_central_bank_news", return_value={"items": []}) as news_fetch,
             patch("central.server.generate_multi_agent_review", return_value=proposed_review),
         ):
             snapshot, review = _build_market_agent_review("EURUSD_otc", "1h", 100)
         self.assertEqual(snapshot["source"], "Manual CSV: Quotex")
-        self.assertEqual(review["trade_plan"]["status"], "sem_entrada")
+        self.assertEqual(review["trade_plan"]["status"], "analysis_only")
         self.assertFalse(review["binary_options_policy"]["trade_proposal_allowed"])
-        self.assertEqual(review["manager"]["trade_plan"]["status"], "sem_entrada")
+        self.assertFalse(review["binary_options_policy"]["news_macro_veto"])
+        macro_fetch.assert_not_called()
+        news_fetch.assert_not_called()
+        self.assertEqual(review["manager"]["trade_plan"]["status"], "analysis_only")
         self.assertIn("proposal", review["manager_report"])
         self.assertIn("POLÍTICA DE EXECUÇÃO", review["manager_report"])
 

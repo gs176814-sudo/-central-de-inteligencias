@@ -42,6 +42,7 @@ from central.global_news import fetch_global_central_bank_news
 from central.paper_trading import open_paper_trade, close_paper_trade, evaluate_stop_target, resolve_automatic_exit_spread, summarize_paper_trades
 from central.risk_engine import calculate_long_spot_size
 from central.agent_runtime import AgentRuntimeUnavailable, check_provider_connection, generate_multi_agent_review, runtime_status, _fallback_if_transient, _snapshot_freshness_reason
+from central.agent_validation import analyze_price_action
 from central.ai_providers import call_compatible, provider_model, resolve_provider
 from central.binance_account import BinanceAccountUnavailable, account_connection_status, fetch_spot_account
 from central.credential_vault import (CredentialVaultError, encryption_key_ready, save_binance_credentials, load_binance_credentials, get_binance_credential_status, record_binance_test, delete_binance_credentials)
@@ -2602,9 +2603,44 @@ def check_ai_agent_provider(_: str = Depends(require_ceo)) -> dict[str, Any]:
     return check_provider_connection()
 
 
+def _collect_multi_timeframe_context(
+    symbol: str, intervals: list[str], limit: int,
+    source: str, venue: str | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Collect independent closed-candle snapshots without multiplying LLM calls."""
+    contexts: list[dict[str, Any]] = []
+    failures: list[str] = []
+    for interval in intervals:
+        try:
+            _, _, _, candles, data_source, _ = _load_market_candles(
+                symbol, interval, limit, source=source, venue=venue
+            )
+            item = analyze_klines(symbol, interval, candles)
+            item["price_action"] = analyze_price_action(item.get("chart_candles"))
+            contexts.append({
+                "interval": interval,
+                "source": data_source,
+                "price": item.get("price"),
+                "bias": item.get("bias"),
+                "indicators": item.get("indicators", {}),
+                "levels": item.get("levels", {}),
+                "price_action": item.get("price_action", {}),
+                "recent_candles": (item.get("chart_candles") or [])[-5:],
+                "technical_evidence": item.get("technical_evidence", {}),
+                "last_candle_close_time": item.get("last_candle_close_time"),
+                "candle_count": len(item.get("chart_candles") or []),
+            })
+        except (ValueError, MarketDataError, HTTPException) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            failures.append(f"{interval}: {str(detail)[:140]}")
+    return contexts, failures
+
+
 def _build_market_agent_review(
     symbol: str, interval: str, limit: int,
     source: str = "auto", venue: str | None = None,
+    multi_timeframe_context: list[dict[str, Any]] | None = None,
+    platform_mode: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fetch public market context and run the hierarchical review once."""
     if not runtime_status()["configured"]:
@@ -2615,6 +2651,20 @@ def _build_market_agent_review(
         )
         snapshot = analyze_klines(symbol, interval, candles)
         snapshot["market_data_source"] = data_source
+        snapshot["platform_mode"] = platform_mode or (
+            "binary_options" if str(data_source) in {"Manual CSV: IQ Option", "Manual CSV: Quotex"} or (str(data_source).startswith("Manual CSV:") and venue in {"IQ Option", "Quotex"})
+            else "forex_chart" if data_source == "MetaTrader5" and re.fullmatch(r"(?:EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(?:USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)", symbol)
+            else "spot"
+        )
+        snapshot["asset_class"] = "forex" if snapshot["platform_mode"] in {"forex_chart", "binary_options"} else "crypto"
+        if snapshot["platform_mode"] == "forex_chart":
+            snapshot["volume_semantics"] = "MetaTrader5 tick_volume: proxy de atividade, não volume negociado centralizado."
+        snapshot["multi_timeframe_context"] = multi_timeframe_context or []
+        if snapshot["platform_mode"] == "binary_options":
+            snapshot["volume_semantics"] = "platform candle tick/activity volume only; not centralized traded volume"
+            snapshot.setdefault("limitations", []).append(
+                "Opções binárias: feed manual da plataforma é necessário; volume de ticks não equivale a volume negociado centralizado."
+            )
         if data_source == "MetaTrader5":
             _attach_mt5_context(snapshot, mt5_data)
         elif data_source == "Kraken Spot":
@@ -2658,15 +2708,20 @@ def _build_market_agent_review(
             except (MarketDataError, ValueError):
                 snapshot["liquidity"] = None
                 snapshot["liquidity_status"] = "unavailable"
-        try:
-            snapshot["macro"] = fetch_brazil_macro_snapshot()
-        except MacroDataError:
-            snapshot["macro"] = None
-        snapshot["official_news"] = fetch_global_central_bank_news()
-        try:
-            snapshot["economic_calendar"] = fetch_economic_calendar(days=45)
-        except (CalendarDataError, ValueError) as exc:
-            snapshot["economic_calendar"] = {"status": "unavailable", "events": [], "sources": [], "error": str(exc)[:200]}
+        if snapshot["platform_mode"] == "binary_options":
+            snapshot["macro"] = {"status": "not_applicable", "reason": "Opções binárias são avaliadas prioritariamente pelo gráfico e pela microestrutura de candles."}
+            snapshot["official_news"] = {"status": "not_applicable", "items": [], "available_sources": 0}
+            snapshot["economic_calendar"] = {"status": "not_applicable", "events": [], "sources": []}
+        else:
+            try:
+                snapshot["macro"] = fetch_brazil_macro_snapshot()
+            except MacroDataError:
+                snapshot["macro"] = None
+            snapshot["official_news"] = fetch_global_central_bank_news()
+            try:
+                snapshot["economic_calendar"] = fetch_economic_calendar(days=45)
+            except (CalendarDataError, ValueError) as exc:
+                snapshot["economic_calendar"] = {"status": "unavailable", "events": [], "sources": [], "error": str(exc)[:200]}
         try:
             if data_source == "Binance Spot":
                 snapshot["futures_context"] = fetch_futures_context(symbol)
@@ -2722,55 +2777,59 @@ def _build_market_agent_review(
             }
         review = generate_multi_agent_review(snapshot)
         if data_source != "Binance Spot":
-            is_binary_platform = (
-                data_source.startswith("Manual CSV:")
-                and mt5_data.get("venue") in {"IQ Option", "Quotex"}
-            )
+            is_binary_platform = snapshot["platform_mode"] == "binary_options"
             original_plan = review.get("trade_plan")
             if not isinstance(original_plan, dict):
                 original_manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
                 original_plan = original_manager.get("trade_plan")
+            original_plan = original_plan if isinstance(original_plan, dict) else {}
             if (
                 not is_binary_platform
-                and isinstance(original_plan, dict)
                 and original_plan.get("status") == "proposta"
                 and data_source in {"MetaTrader5", "Manual CSV: Other"}
             ):
                 review["manual_signal"] = {
-                    **original_plan,
-                    "status": "manual_only",
-                    "source": data_source,
+                    **original_plan, "status": "manual_only", "source": data_source,
                     "execution": "manual_by_CEO_only",
-                    "note": "Sinal informativo para avaliação manual do CEO. A Central não envia ordem nem abre paper trade nesta fonte.",
+                    "note": "Sinal informativo para avaliação manual. A Central não envia ordem nem abre posição simulada nesta fonte.",
                 }
+            opportunity_grade = original_plan.get("opportunity_grade", "nenhuma")
+            direction = original_plan.get("direction")
             if is_binary_platform:
                 policy_reason = (
-                    "Análise direcional apenas. Não emitir proposta CALL/PUT ou entrada para opções binárias/OTC "
-                    "sem payout, expiração, regra de liquidação e feed/timestamp compatíveis com a plataforma."
+                    "Perfil de opções binárias: análise direcional e classificação de oportunidade apenas. "
+                    "Não emitir CALL/PUT, expiração ou entrada operacional sem payout, expiração, regra de liquidação "
+                    "e feed/timestamp verificados da própria plataforma."
                 )
                 review["binary_options_policy"] = {
-                    "mode": "directional_context_only", "trade_proposal_allowed": False,
-                    "reason": policy_reason,
+                    "mode": "chart_first_directional_only", "trade_proposal_allowed": False,
+                    "news_macro_veto": False, "reason": policy_reason,
+                }
+                blocked_plan = {
+                    "status": "analysis_only", "opportunity_grade": opportunity_grade,
+                    "direction": direction, "entry": None, "stop_loss": None,
+                    "take_profit": None, "risk_reward": None,
+                    "reason": original_plan.get("reason") or policy_reason,
+                    "invalidation": original_plan.get("invalidation"),
                 }
             else:
                 policy_reason = (
-                    "Análise informativa da fonte selecionada. Propostas e paper trading estão restritos "
-                    "nesta fase à Binance Spot long, cuja revalidação e custos foram implementados e testados."
+                    "Análise informativa da fonte selecionada. Propostas e paper trading permanecem restritos "
+                    "à Binance Spot nesta fase; nenhuma ordem foi enviada."
                 )
-            blocked_plan = {
-                "status": "sem_entrada", "direction": None, "entry": None,
-                "stop_loss": None, "take_profit": None, "risk_reward": None,
-                "reason": policy_reason,
-                "invalidation": "Habilitar propostas somente após modelo de risco, preço de referência, custos e monitoramento específicos da plataforma.",
-            }
+                blocked_plan = {
+                    "status": "sem_entrada", "opportunity_grade": opportunity_grade,
+                    "direction": direction, "entry": None, "stop_loss": None,
+                    "take_profit": None, "risk_reward": None,
+                    "reason": policy_reason,
+                    "invalidation": "A proposta operacional exige modelo de risco, custos e monitoramento específicos da plataforma.",
+                }
             manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
             manager["trade_plan"] = blocked_plan
             manager["policy_note"] = policy_reason
             review["manager"] = manager
             original_report = str(review.get("manager_report") or manager.get("finding") or "")
-            review["manager_report"] = (
-                original_report + "\n\nPOLÍTICA DE EXECUÇÃO: " + policy_reason
-            ).strip()
+            review["manager_report"] = (original_report + "\n\nPOLÍTICA DE EXECUÇÃO / PLATAFORMA: " + policy_reason).strip()
             review["trade_plan"] = blocked_plan
             decision = review.get("decision") if isinstance(review.get("decision"), dict) else {}
             decision["stance"] = "analysis_only"
@@ -3805,7 +3864,7 @@ def manager_chat_history(
 
 
 def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
-    """Route explicit trading requests to market data, never to stale snapshot chat."""
+    """Route crypto, FX and binary-options requests to an explicitly compatible feed."""
     raw = str(message or "")
     normalized = re.sub(r"\s+", " ", raw).strip().casefold()
     explanatory_intent = any(phrase in normalized for phrase in (
@@ -3818,10 +3877,11 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     )) and not explanatory_intent
     trade_intent = any(phrase in normalized for phrase in (
         "entrada", "alvo", "trade", "operar", "operação", "operacao",
-        "compra", "venda", "comprar", "vender", "oportunidade",
+        "compra", "venda", "comprar", "vender", "oportunidade", "oportunidades",
     )) or stop_level_intent
     scan_intent = any(phrase in normalized for phrase in (
-        "procurar oportunidades", "buscar oportunidades", "varrer o mercado",
+        "procurar oportunidades", "procura oportunidades", "procure oportunidades",
+        "buscar oportunidades", "busque oportunidades", "varrer o mercado",
         "varrer mercado", "radar de oportunidades", "scan do mercado",
         "alguma oportunidade", "oportunidades no mercado",
     ))
@@ -3834,12 +3894,18 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         return None
 
     upper = raw.upper()
+    binary_venue = (
+        "IQ Option" if "IQ OPTION" in upper or "IQOPTION" in upper
+        else "Quotex" if "QUOTEX" in upper
+        else None
+    )
+    binary_mode = bool(binary_venue or "opções binárias" in normalized or "opcoes binarias" in normalized)
     pair = re.search(
         r"\b([A-Z0-9]{2,12})\s*[/\-]\s*(USDT|USDC|BRL|USD|BTC|ETH)\b",
         upper,
     )
     if not pair:
-        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
+        stopwords = {"DO", "DE", "DA", "NO", "NA", "AO", "EM", "DOS", "DAS", "NOS", "NAS", "PAR", "PARA", "COM", "SOBRE", "ANALISE", "ANALISAR", "PROCURE", "PROCURAR", "PROCURA", "BUSQUE", "BUSCAR", "PESQUISE", "PESQUISAR", "CONSULTE", "CONSULTAR", "VER", "OLHE", "OLHAR", "QUERO", "FACA", "FAZER", "UMA", "UM", "O", "A", "E", "OPORTUNIDADE", "OPORTUNIDADES", "GRAFICO", "CANDLE", "CANDLES", "MERCADO", "BINANCE", "FUTURES", "FUTUROS"}
         for candidate in re.finditer(
             r"\b([A-Z0-9]{2,12})\s+(USDT|USDC|BRL|USD|BTC|ETH)\b",
             upper,
@@ -3847,6 +3913,12 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
             if candidate.group(1) not in stopwords:
                 pair = candidate
                 break
+    if not pair:
+        # Major FX pairs are recognized before compact crypto symbols (e.g. EURUSD).
+        pair = re.search(
+            r"\b(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY)(USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)\b",
+            upper,
+        )
     if not pair:
         pair = re.search(
             r"\b([A-Z0-9]{2,12})(USDT|USDC|BRL|USD|BTC|ETH)\b",
@@ -3856,28 +3928,50 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         if scan_intent or trade_intent or is_futures:
             return {
                 "market_type": "futures" if is_futures else "spot",
-                "needs_symbol": True,
+                "needs_symbol": True, "needs_platform": bool(binary_mode and not binary_venue),
                 "requested_symbol": None,
-                "interval": "1h",
-                "limit": 100,
-                "candidates": [],
+                "interval": "1h", "limit": 100, "candidates": [],
             }
         return None
 
     base, quote = pair.group(1), pair.group(2)
     compact_symbol = base + quote
-    interval_match = re.search(r"\b(15m|1h|4h|1d)\b", normalized)
-    interval = interval_match.group(1) if interval_match else "1h"
+    interval_match = re.search(r"\b(1m|5m|15m|30m|1h|4h|1d)\b", normalized)
+    interval = interval_match.group(1) if interval_match else None
+    is_fx = base in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and quote in {"EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"} and base != quote
+    if is_fx and binary_mode and not binary_venue:
+        return {
+            "market_type": "forex", "platform_mode": "binary_options",
+            "needs_symbol": False, "needs_platform": True,
+            "requested_symbol": base + "/" + quote, "symbol": compact_symbol,
+            "interval": interval or "5m",
+            "scan_intervals": [interval] if interval else ["1m", "5m", "15m", "30m"],
+            "limit": 100, "candidates": [],
+        }
     if is_futures:
         return {
-            "market_type": "futures",
-            "needs_symbol": False,
-            "requested_symbol": base + "/" + quote,
-            "futures_symbol": compact_symbol,
-            "interval": interval,
-            "limit": 100,
-            "candidates": [],
+            "market_type": "futures", "needs_symbol": False,
+            "requested_symbol": base + "/" + quote, "futures_symbol": compact_symbol,
+            "interval": interval or "1h", "limit": 100, "candidates": [],
         }
+
+    if is_fx:
+        platform_mode = "binary_options" if binary_mode else "forex_chart"
+        source = "manual_csv" if binary_mode else "mt5"
+        venue = binary_venue if binary_mode else None
+        intervals = (
+            [interval] if interval else
+            (["1m", "5m", "15m", "30m"] if binary_mode else ["15m", "1h", "4h", "1d"])
+        )
+        return {
+            "market_type": "forex", "asset_class": "forex",
+            "platform_mode": platform_mode, "venue": venue,
+            "needs_symbol": False, "requested_symbol": base + "/" + quote,
+            "symbol": compact_symbol, "interval": interval or ("5m" if binary_mode else "15m"),
+            "scan_intervals": intervals, "limit": 100,
+            "candidates": [(source, compact_symbol)],
+        }
+
     source_hint = (
         "okx_spot" if "okx" in normalized
         else "kraken_spot" if "kraken" in normalized
@@ -3894,13 +3988,14 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
         "binance_spot", "okx_spot", "kraken_spot"
     ]
     return {
-        "market_type": "spot",
-        "needs_symbol": False,
+        "market_type": "spot", "asset_class": "crypto",
+        "platform_mode": "spot", "needs_symbol": False,
         "requested_symbol": base + "/" + quote,
-        "interval": interval,
+        "interval": interval or "1h", "scan_intervals": [interval] if interval else [],
         "limit": 100,
         "candidates": [(source, symbols[source]) for source in sources],
     }
+
 
 def _format_manager_market_review(
     requested_symbol: str, snapshot: dict[str, Any], review: dict[str, Any]
@@ -3935,6 +4030,29 @@ def _format_manager_market_review(
         f"Liquidez: spread {fmt(liquidity.get('spread_bps'), 2)} bps • profundidade bid/ask em 1% {fmt(liquidity.get('bid_depth_quote_1pct'), 2)} / {fmt(liquidity.get('ask_depth_quote_1pct'), 2)}.",
         f"Validação OHLC: {technical.get('ohlc_validation', 'não informada')} • ordem temporal: {technical.get('chronological_order', 'não informada')} • continuidade: {technical.get('continuity_status', 'não avaliada')}.",
     ]
+    platform_mode = snapshot.get("platform_mode")
+    if platform_mode == "binary_options":
+        lines.insert(1, "PERFIL: OPÇÕES BINÁRIAS — price action/candles em primeiro plano; notícias e macro não são gates.")
+        lines.insert(2, "Plataforma: " + str(snapshot.get("market_data_source") or "não identificada") + " • fluxo/volume somente conforme o feed fornecido.")
+    elif platform_mode == "forex_chart":
+        lines.insert(1, "PERFIL: FOREX — leitura de gráfico MT5; tick volume é proxy de atividade, não volume centralizado.")
+    timeframe_context = snapshot.get("multi_timeframe_context") if isinstance(snapshot.get("multi_timeframe_context"), list) else []
+    if timeframe_context:
+        lines.extend(["", "VARREDURA MULTI-TIMEFRAME"])
+        for item in timeframe_context[:5]:
+            if not isinstance(item, dict):
+                continue
+            item_indicators = item.get("indicators") if isinstance(item.get("indicators"), dict) else {}
+            item_levels = item.get("levels") if isinstance(item.get("levels"), dict) else {}
+            item_action = item.get("price_action") if isinstance(item.get("price_action"), dict) else {}
+            lines.append(
+                f"- {item.get('interval')}: viés {item.get('bias', 'indisponível')} • preço {fmt(item.get('price'), 8)} "
+                f"• RSI14 {fmt(item_indicators.get('rsi14'), 2)} • suporte {fmt(item_levels.get('support_20'), 8)} "
+                f"• resistência {fmt(item_levels.get('resistance_20'), 8)} • tendência {item_action.get('trend', 'indisponível')} "
+                f"• padrões {', '.join(item_action.get('last_candle_patterns', [])) or 'nenhum confirmado'} "
+                f"• rompimento {item_action.get('breakout', 'não avaliado')}."
+
+            )
     plan = review.get("trade_plan") if isinstance(review.get("trade_plan"), dict) else {}
     manager = review.get("manager") if isinstance(review.get("manager"), dict) else {}
     if not plan:
@@ -3946,8 +4064,32 @@ def _format_manager_market_review(
             + f" • entrada {fmt(plan.get('entry'), 8)} • stop {fmt(plan.get('stop_loss'), 8)}"
             + f" • alvo {fmt(plan.get('take_profit'), 8)} • R:R {fmt(plan.get('risk_reward'), 2)}."
         )
+    elif plan.get("status") == "analysis_only":
+        lines.append(
+            "CLASSIFICAÇÃO DIRECIONAL (SEM CALL/PUT OU EXPIRAÇÃO): "
+            + str(plan.get("opportunity_grade") or "não classificada").upper()
+            + " • direção observada: " + str(plan.get("direction") or "neutra").upper()
+            + " • " + str(plan.get("reason") or "aguardando confirmação.")
+        )
+    elif plan.get("opportunity_grade") in {"forte", "moderada", "antecipada"}:
+        lines.append(
+            "CENÁRIO DIRECIONAL EM OBSERVAÇÃO (SEM PLANO OPERACIONAL): "
+            + str(plan.get("opportunity_grade")).upper()
+            + " • direção observada: " + str(plan.get("direction") or "ainda indefinida").upper()
+            + " • " + str(plan.get("reason") or "aguardando gatilho/validação.")
+        )
+    elif plan.get("opportunity_grade") == "neutra":
+        lines.append("CENÁRIO NEUTRO / EM OBSERVAÇÃO — " + str(plan.get("reason") or "sem direção suficientemente clara."))
     else:
-        lines.append("Decisão analítica: SEM ENTRADA — " + str(plan.get("reason") or "os critérios não sustentaram uma proposta."))
+        lines.append("SEM ENTRADA — " + str(plan.get("reason") or "os critérios não sustentaram um cenário."))
+    manual_signal = review.get("manual_signal") if isinstance(review.get("manual_signal"), dict) else {}
+    if manual_signal:
+        lines.append(
+            "SINAL TÉCNICO PARA AVALIAÇÃO MANUAL (NÃO EXECUTADO): "
+            + str(manual_signal.get("direction") or "direção não informada").upper()
+            + " • grau " + str(manual_signal.get("opportunity_grade") or "não classificado")
+            + " • " + str(manual_signal.get("note") or "")
+        )
     report = str(review.get("manager_report") or manager.get("finding") or "").strip()
     if report:
         lines.extend(["", "SÍNTESE DO GERENTE-GERAL", report[:1800]])
@@ -3993,6 +4135,18 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
     previous = store.list_chat_messages(payload.conversation_id, limit=12)
     store.create_chat_message(payload.conversation_id, "user", payload.message)
     market_request = _parse_manager_market_request(payload.message)
+    if market_request and market_request.get("needs_platform"):
+        content = (
+            "Você solicitou análise de opções binárias, mas não identificou a plataforma. "
+            "Informe IQ Option ou Quotex para que a Central exija candles importados da origem correspondente. "
+            "Não vou substituir o feed da plataforma por Binance ou por outro mercado."
+        )
+        message = store.create_chat_message(
+            payload.conversation_id, "assistant", content,
+            "Central", "manager-market-analysis-router", "completed",
+        )
+        return {"status": "completed", "message": message, "provider": "Central",
+                "model": "manager-market-analysis-router", "route": "binary_platform_required"}
     if market_request and market_request.get("needs_symbol"):
         if market_request.get("market_type") == "futures":
             content = (
@@ -4052,6 +4206,61 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
         return {"status": "completed", "message": message, "provider": "Central",
                 "model": "manager-futures-context-router", "route": "futures_context",
                 "market_data_source": "Binance USD-M Futures", "symbol": symbol}
+
+    if market_request and market_request.get("market_type") == "forex":
+        source, market_symbol = market_request["candidates"][0]
+        venue = market_request.get("venue")
+        intervals = market_request.get("scan_intervals") or [market_request["interval"]]
+        timeframe_context, timeframe_failures = _collect_multi_timeframe_context(
+            market_symbol, intervals, market_request["limit"], source, venue=venue
+        )
+        if not timeframe_context:
+            content = (
+                f"Não há candles fechados recentes de {market_request['requested_symbol']} "
+                f"na origem selecionada ({venue or source}). Nenhum mercado substituto foi usado. "
+                + " | ".join(timeframe_failures[:4])
+            )
+            message = store.create_chat_message(
+                payload.conversation_id, "assistant", content,
+                "Central", "manager-forex-market-scan", "unavailable",
+            )
+            return {"status": "unavailable", "message": message,
+                    "route": "forex_multi_timeframe_scan", "attempted_intervals": intervals}
+        primary_interval = (
+            market_request.get("interval")
+            or ("15m" if "15m" in [item["interval"] for item in timeframe_context] else timeframe_context[0]["interval"])
+        )
+        try:
+            snapshot, review = _build_market_agent_review(
+                market_symbol, primary_interval, market_request["limit"],
+                source=source, venue=venue,
+                multi_timeframe_context=timeframe_context,
+                platform_mode=market_request.get("platform_mode"),
+            )
+            content = _format_manager_market_review(market_request["requested_symbol"], snapshot, review)
+            if timeframe_failures:
+                content += "\n\nTIMEFRAMES NÃO DISPONÍVEIS: " + " | ".join(timeframe_failures[:4])
+            message = store.create_chat_message(
+                payload.conversation_id, "assistant", content,
+                "Central", "manager-forex-market-scan", "completed",
+            )
+            return {
+                "status": "completed", "message": message,
+                "provider": "Central", "model": "manager-forex-market-scan",
+                "route": "forex_multi_timeframe_scan",
+                "market_data_source": snapshot.get("market_data_source"),
+                "symbol": snapshot.get("symbol"), "interval": primary_interval,
+                "scanned_intervals": [item["interval"] for item in timeframe_context],
+                "platform_mode": snapshot.get("platform_mode"),
+            }
+        except HTTPException as exc:
+            content = "A varredura Forex não pôde ser concluída: " + str(exc.detail)[:350]
+            message = store.create_chat_message(
+                payload.conversation_id, "assistant", content,
+                "Central", "manager-forex-market-scan", "unavailable",
+            )
+            return {"status": "unavailable", "message": message,
+                    "route": "forex_multi_timeframe_scan"}
 
     if market_request:
         failures: list[str] = []

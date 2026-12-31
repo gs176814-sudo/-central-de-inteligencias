@@ -2172,3 +2172,32 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] PR, integração e publicação manual Render (AutoDeploy off) somente após CI verde.
 - [ ] Teste funcional autenticado e avaliação prospectiva.
 - Execução real permanece desabilitada; nenhuma ordem ou posição simulada deve ser aberta automaticamente.
+
+
+## Correção de roteamento Forex e perfil de opções binárias — PR #232 — 31/12/2026
+
+### Implementação proposta
+- [x] Parser reconhece pares Forex compactos como `EURUSD` e encaminha para a ponte local MetaTrader 5 (somente leitura), em vez de tentar Binance/OKX/Kraken Spot.
+- [x] Pedido sem timeframe varre os períodos já configurados no bridge MT5: 15m, 1h, 4h e 1d. Os snapshots são comparados e enviados em um único contexto consolidado ao pipeline Analista → Revisor → Gerente, evitando multiplicar chamadas LLM por timeframe.
+- [x] Timeframe explicitamente solicitado mantém consulta focada nesse período.
+- [x] Perfil `binary_options` separado para IQ Option/Quotex, selecionado explicitamente na mensagem; exige CSV recente da plataforma indicada e nunca substitui o feed por Binance ou MT5.
+- [x] Prompts de opções binárias priorizam corpo/pavios, rejeições, consolidação, engolfo, doji, rompimento e alinhamento de timeframes curtos. Notícias/macro não são gates de entrada; tick volume não é descrito como volume centralizado.
+- [x] Oportunidade neutra/em observação é preservada como classificação analítica, sem converter automaticamente em entrada. Não inventar CALL/PUT, expiração, payout ou probabilidade sem dados específicos.
+- [x] Execução financeira permanece desabilitada; nenhuma ordem é enviada.
+- [x] Testes adicionados para parser EURUSD, roteamento IQ Option, exigência de plataforma e fluxo de varredura multi-timeframe; teste para preservar grau neutro.
+
+### Dependências e limites operacionais
+- Forex depende de snapshots EURUSD recentes enviados pela ponte MT5 local; o arquivo de configuração de exemplo já contempla EURUSD e 15m/1h/4h/1d.
+- A ponte deve permanecer aberta no PC, conectada ao terminal MT5, e o símbolo precisa estar disponível no Market Watch.
+- IQ Option/Quotex não possuem feed oficial de varejo integrado aqui; análise exige importação de candles CSV recentes da própria plataforma, em cada timeframe desejado.
+- Em Forex/CFDs, tick volume é proxy de atividade, não volume negociado consolidado; a ponte MT5 não fornece profundidade completa de livro.
+- Sem CSV da plataforma, a análise binária deve retornar indisponível, sem usar dados de outro mercado como substituto.
+
+### Estado de validação
+- [x] PR criada: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/232.
+- [x] Branch: `feat/forex-multitimeframe-binary-options-profiles`.
+- [ ] CI do SHA da PR e revisão do diff.
+- [ ] Integrar somente após CI verde.
+- [ ] Publicar manualmente no Render (AutoDeploy desligado) após merge e verificar deploy/health.
+- [ ] CEO: teste autenticado hoje enviando exatamente `EURUSD procura oportunidades` sem timeframe; confirmar períodos retornados, fonte MT5, timestamps e coordenação das três etapas.
+- [ ] CEO: teste separado de IQ Option ou Quotex após importar CSV próprio; confirmar que notícias/macro não bloqueiam a leitura gráfica.
