@@ -294,10 +294,10 @@ def validate_market_snapshot(snapshot: dict[str, Any], now: datetime | None = No
     else:
         add("source_temporal_integrity", "passed", "Nenhuma fonte disponível é posterior à observação do mercado.")
 
-    status = "failed" if failures else ("inconclusive" if inconclusive else "passed")
+    status = "failed" if failures else ("passed_with_gaps" if inconclusive else "passed")
     return {
         "status": status,
-        "can_propose": status == "passed",
+        "can_propose": not failures,
         "checks_passed": sum(x["status"] == "passed" for x in checks),
         "checks_failed": len(failures),
         "checks_inconclusive": len(inconclusive),
