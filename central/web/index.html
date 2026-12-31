@@ -1232,6 +1232,7 @@ const $=id=>document.getElementById(id);
 const status=$('guidedStatus'),results=$('guidedResults');
 const token=()=>window.centralGetApiToken?.();
 const symbols=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','ADAUSDT','DOGEUSDT','LINKUSDT'];
+const krakenSymbols=['XBTUSD','ETHUSD','SOLUSD','XRPUSD','ADAUSD','DOGEUSD','LINKUSD','LTCUSD'];
 let guidedStep=0;
 let guidedCandidateSelected=false;
 const guidedSteps=Array.from(root.querySelectorAll('[data-guided-step]'));
@@ -1280,16 +1281,19 @@ function renderCandidates(items){
  });
 }
 async function scan(){
- if($('guidedPlatform').value!=='binance'){status.textContent='O radar multiactivo está disponível nesta etapa somente para Binance Spot.';return;}
- status.textContent='Buscando candles da fonte selecionada e consultando '+symbols.length+' pares. Apenas dados frescos e livros consistentes podem virar candidatos; nenhum agente será chamado nesta triagem.';
+ const platform=$('guidedPlatform').value;
+ if(!['binance','kraken'].includes(platform)){status.textContent='O radar multiactivo está disponível somente para Binance Spot e Kraken Spot.';return;}
+ const source=platform==='kraken'?'kraken_spot':'binance_spot';
+ const selectedSymbols=platform==='kraken'?krakenSymbols:symbols;
+ status.textContent='Buscando candles e livro da '+(platform==='kraken'?'Kraken Spot':'Binance Spot')+' para '+selectedSymbols.length+' pares. Apenas dados frescos e livros consistentes podem virar candidatos; nenhum agente será chamado nesta triagem.';
  results.replaceChildren();$('guidedScan').disabled=true;
  try{
   const interval=$('guidedInterval').value==='best'?'1h':$('guidedInterval').value;
   const settled=[];
   // Duas consultas por lote: candles e livro público no mesmo endpoint, sem rajadas.
-  for(let offset=0;offset<symbols.length;offset+=2){
-   const batch=await Promise.allSettled(symbols.slice(offset,offset+2).map(async symbol=>{
-    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source:'binance_spot',include_liquidity:'true'}) /* API query contract: include_liquidity='true' */);
+  for(let offset=0;offset<selectedSymbols.length;offset+=2){
+   const batch=await Promise.allSettled(selectedSymbols.slice(offset,offset+2).map(async symbol=>{
+    const d=await get('/api/market/analysis?'+new URLSearchParams({symbol,interval,limit:'100',source,include_liquidity:'true'}) /* API query contract: include_liquidity='true' */);
     const gate=d.radar_gate||{};
     if(gate.status!=='approved'){
      return {rejected:true,symbol,reason:Array.isArray(gate.reasons)&&gate.reasons.length?gate.reasons.join(' • '):'Gates de frescor/liquidez não aprovados.'};
@@ -1313,7 +1317,7 @@ async function scan(){
   }
   const found=settled.filter(x=>x.status==='fulfilled'&&!x.value.rejected).map(x=>x.value);
   const rejected=settled.filter(x=>x.status==='fulfilled'&&x.value.rejected).map(x=>x.value);
-  const failed=settled.map((x,i)=>x.status==='rejected'?{symbol:symbols[i],reason:String(x.reason?.message||x.reason||'Falha desconhecida')}:null).filter(Boolean);
+  const failed=settled.map((x,i)=>x.status==='rejected'?{symbol:selectedSymbols[i],reason:String(x.reason?.message||x.reason||'Falha desconhecida')}:null).filter(Boolean);
   found.sort((a,b)=>(b.volume??-1)-(a.volume??-1));
   renderCandidates(found);
   if(rejected.length){
@@ -1326,7 +1330,7 @@ async function scan(){
   if(failed.length){
    results.append(card('Ativos não consultados',failed.map(x=>x.symbol+': '+x.reason).join(' • ')));
   }
-  status.textContent='Triagem concluída: '+found.length+'/'+symbols.length+' candidatos aprovados; '+rejected.length+' excluídos pelos gates; '+failed.length+' consultas indisponíveis. Ordenação por volume relativo; não é sinal nem recomendação.';
+  status.textContent='Triagem '+(platform==='kraken'?'Kraken Spot':'Binance Spot')+' concluída: '+found.length+'/'+selectedSymbols.length+' candidatos aprovados; '+rejected.length+' excluídos pelos gates; '+failed.length+' consultas indisponíveis. Ordenação por volume relativo; não é sinal nem recomendação.';
  }catch(e){
   results.append(card('Falha no radar',String(e.message||e)));
   status.textContent='A triagem foi interrompida por uma falha. Nenhum candidato será presumido.';
@@ -1408,20 +1412,21 @@ async function review(){
 $('guidedPlatform').addEventListener('change',()=>{
  const platform=$('guidedPlatform').value;
  const isBinance=platform==='binance';
+ const supportsRadar=isBinance||platform==='kraken';
  $('guidedCsvVenueWrap').classList.toggle('hidden',platform!=='csv');
  $('guidedMt5HelpWrap').classList.toggle('hidden',platform!=='mt5');
  $('guidedAssetMode').value='single';
- $('guidedAssetMode').querySelector('option[value="scan"]').disabled=!isBinance;
- $('guidedScan').disabled=!isBinance;
+ $('guidedAssetMode').querySelector('option[value="scan"]').disabled=!supportsRadar;
+ $('guidedScan').disabled=!supportsRadar;
  $('guidedSymbolLabel').textContent=isBinance?'Símbolo Binance Spot':platform==='kraken'?'Par Kraken Spot':'Símbolo da plataforma';
  $('guidedSymbol').placeholder=isBinance?'Ex.: BTCUSDT':platform==='kraken'?'Ex.: XBTUSD':platform==='mt5'?'Ex.: EURUSD ou XAUUSD':'Ex.: EURUSD-OTC ou EURUSD';
- $('guidedSymbol').value=isBinance?'BTCUSDT':'';
+ $('guidedSymbol').value=isBinance?'BTCUSDT':platform==='kraken'?'XBTUSD':'';
  $('guidedInterval').querySelector('option[value="best"]').disabled=!isBinance;
  if(!isBinance&&$('guidedInterval').value==='best')$('guidedInterval').value='1h';
  if(!isBinance&&$('guidedObjective').value==='simulation')$('guidedObjective').value='analysis';
  $('guidedObjective').querySelector('option[value="simulation"]').disabled=!isBinance;
  if(platform==='csv')$('manualCsvVenue').value=$('guidedCsvVenue').value;
- status.textContent=isBinance?'Binance Spot: análise multiagente e paper trading Spot conforme os gates.':platform==='kraken'?'Kraken Spot: análise técnica de candles fechados, volume-base e livro público; taker-buy indisponível e execução desabilitada.':platform==='mt5'?'MT5: análise informativa com snapshot local recente; propostas e paper trading ficam bloqueados nesta fase.':'CSV: análise informativa dos candles importados da origem selecionada; sem proposta de operação.';
+ status.textContent=isBinance?'Binance Spot: radar, análise multiagente e paper trading Spot conforme os gates.':platform==='kraken'?'Kraken Spot: radar e análise multiagente com OHLC e livro da própria venue; taker-buy indisponível e execução desabilitada.':platform==='mt5'?'MT5: análise informativa com snapshot local recente; propostas e paper trading ficam bloqueados nesta fase.':'CSV: análise informativa dos candles importados da origem selecionada; sem proposta de operação.';
  guidedCandidateSelected=false;
 });
 $('guidedCsvVenue').addEventListener('change',()=>{$('manualCsvVenue').value=$('guidedCsvVenue').value;});
