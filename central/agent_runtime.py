@@ -675,7 +675,7 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
         status = data.get("status")
         if status == "sem_entrada":
             grade = data.get("opportunity_grade")
-            if grade not in {"neutra", "nenhuma"}:
+            if grade not in {"forte", "moderada", "antecipada", "neutra", "nenhuma"}:
                 grade = "nenhuma"
             return {
                 **empty, "opportunity_grade": grade,
@@ -820,8 +820,9 @@ def generate_multi_agent_review(snapshot: dict[str, Any]) -> dict[str, Any]:
             "oportunidade forte, moderada ou neutra/em observação; omita cenários sem oportunidade. Para cenário "
             "neutro use status sem_entrada e opportunity_grade neutra. Não recomende CALL/PUT, não defina expiração "
             "nem prometa probabilidade sem payout, regra de liquidação e feed da plataforma verificados. Não envie ordens. "
-            "JSON válido: status (proposta|sem_entrada), opportunity_grade (forte|moderada|neutra|nenhuma), "
-            "direction (long|short|null), entry, stop_loss, take_profit, reason, invalidation, validation_status, "
+            "Sempre use status sem_entrada neste perfil, pois não há proposta operacional CALL/PUT. "
+            "JSON válido: status (sem_entrada), opportunity_grade (forte|moderada|neutra|nenhuma), "
+            "direction (long|short|null), entry=null, stop_loss=null, take_profit=null, reason, invalidation, validation_status, "
             "reviewer_gate, synthesis_gate."
         )
 
