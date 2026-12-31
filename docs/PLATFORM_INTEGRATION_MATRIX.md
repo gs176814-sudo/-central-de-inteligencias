@@ -1,3 +1,5 @@
+> **Atualização PR #206 — validação de derivativos:** adiciona ao contexto Futures livro público com spread, profundidade em 1% do mid e desequilíbrio bid/ask, além de estatísticas móveis de 24h. Em Options, consulta livro somente para CALL/PUT próximos do dinheiro na expiração mais próxima. A cobertura de livro é amostral e não representa toda a cadeia. Testes/CI serão registrados após execução.
+>
 > ## Estado confirmado — 30/12/2026 (após PR #149)
 > 
 > - PR #145 integrada e publicada: fechamento manual de paper trade consulta spread atual do livro Spot; registra fonte/horário e identifica fallback para spread de entrada.
@@ -35,8 +37,8 @@ Nenhuma dessas mudanças habilita execução financeira real. Nenhuma credencial
 | Plataforma | Estado atual | Caminho permitido nesta fase |
 |---|---|---|
 | Binance Spot — dados públicos | Implementado | Cotações e candles públicos; validar frescor e consistência |
-| Binance USD-M Futures — mark price, funding e open interest | Implementado em modo somente leitura | Snapshot público de mark/index basis, funding e open interest; não equivale a liquidez Spot nem revela exposição de conta |
-| Binance Options — cadeia, mark price, IV e Greeks | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; não calcula payoff nem envia ordens |
+| Binance USD-M Futures — mark price, funding, open interest, livro e ticker 24h | Implementado em modo somente leitura | Snapshot público de mark/index basis, funding, open interest, spread/profundidade em 1% do mid e estatísticas móveis de 24h; livro Futures é separado da liquidez Spot e não garante execução |
+| Binance Options — cadeia, mark price, IV, Greeks e livro amostral | Implementado em modo somente leitura | Amostra dos contratos próximos do dinheiro nas três expirações mais próximas; livro bid/ask consultado somente para CALL/PUT próximos do dinheiro na expiração mais próxima; não calcula payoff nem envia ordens |
 | Binance Cross Margin — elegibilidade do par e price index | Implementado em modo somente leitura, dependente de API key | Consulta MARKET_DATA com API key no header; não lê dívida, saldo, juros personalizados nem executa empréstimos ou ordens |
 | Binance Spot — conta privada | Não operacional; tentativa anterior retornou HTTP 451 | UI não orienta mais criar chave; confirmar elegibilidade com suporte oficial antes de qualquer credencial |
 | MetaTrader 5 | Ponte local somente leitura implementada no código; depende de token e terminal do CEO | Envia candles fechados e bid/ask via terminal local. A seleção explícita MT5 no fluxo de análise está implementada; quando selecionada, não consulta Binance como fallback. A análise é informativa e a avaliação histórica automática não está habilitada para MT5 |
