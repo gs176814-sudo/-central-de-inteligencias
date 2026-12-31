@@ -20,6 +20,7 @@ BASE_URL = "https://eapi.binance.com"
 EXCHANGE_INFO_URL = BASE_URL + "/eapi/v1/exchangeInfo"
 INDEX_URL = BASE_URL + "/eapi/v1/index"
 MARK_URL = BASE_URL + "/eapi/v1/mark"
+DEPTH_URL = BASE_URL + "/eapi/v1/depth"
 
 
 class OptionsDataError(RuntimeError):
@@ -59,6 +60,54 @@ def _optional_number(value: Any, *, positive: bool = False, nonnegative: bool = 
         return number if math.isfinite(number) and (not positive or number > 0) and (not nonnegative or number >= 0) else None
     except (TypeError, ValueError):
         return None
+
+
+def _parse_option_order_book(payload: Any, symbol: str) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise OptionsDataError("Resposta inválida do livro de opções.")
+    raw_bids, raw_asks = payload.get("bids"), payload.get("asks")
+    if not isinstance(raw_bids, list) or not isinstance(raw_asks, list) or not raw_bids or not raw_asks:
+        raise OptionsDataError("Livro de opções sem níveis bid/ask.")
+    bids: list[tuple[float, float]] = []
+    asks: list[tuple[float, float]] = []
+    for rows, target, label in ((raw_bids, bids, "bid"), (raw_asks, asks, "ask")):
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) < 2:
+                raise OptionsDataError("Nível " + label + " inválido no livro de opções.")
+            price = _optional_number(row[0], positive=True)
+            quantity = _optional_number(row[1], nonnegative=True)
+            if price is None or quantity is None:
+                raise OptionsDataError("Preço ou quantidade inválidos no livro de opções.")
+            target.append((price, quantity))
+    if not bids or not asks or bids[0][0] >= asks[0][0]:
+        raise OptionsDataError("Livro de opções cruzado ou sem spread positivo.")
+    mid = (bids[0][0] + asks[0][0]) / 2.0
+    bid_quantity = sum(quantity for _, quantity in bids[:10])
+    ask_quantity = sum(quantity for _, quantity in asks[:10])
+    bid_notional = sum(price * quantity for price, quantity in bids[:10])
+    ask_notional = sum(price * quantity for price, quantity in asks[:10])
+    total = bid_quantity + ask_quantity
+    raw_time = payload.get("T")
+    exchange_time = None
+    if raw_time is not None:
+        try:
+            timestamp = int(raw_time)
+            if timestamp <= 0:
+                raise ValueError("timestamp")
+            exchange_time = datetime.fromtimestamp(timestamp / 1000, timezone.utc).isoformat()
+        except (TypeError, ValueError, OverflowError, OSError) as exc:
+            raise OptionsDataError("Timestamp inválido no livro de opções.") from exc
+    return {
+        "status": "available", "symbol": symbol,
+        "best_bid": bids[0][0], "best_bid_quantity": bids[0][1],
+        "best_ask": asks[0][0], "best_ask_quantity": asks[0][1],
+        "mid_price": mid, "spread_pct": (asks[0][0] - bids[0][0]) / mid * 100.0,
+        "bid_depth_contracts_top10": bid_quantity, "ask_depth_contracts_top10": ask_quantity,
+        "bid_depth_quote_top10": bid_notional, "ask_depth_quote_top10": ask_notional,
+        "depth_imbalance_contracts": (bid_quantity - ask_quantity) / total if total > 0 else None,
+        "levels_received": min(len(bids), len(asks)),
+        "exchange_time": exchange_time, "observed_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str, Any]:
@@ -151,6 +200,49 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             selected.extend(same_side[:max(1, max_contracts // 6)])
     selected = selected[:max_contracts]
 
+    # Sample the nearest-expiry CALL and PUT order books only; do not query the full chain.
+    liquidity_targets: list[dict[str, Any]] = []
+    if expiry_dates:
+        nearest_expiry = expiry_dates[0]
+        for side in ("CALL", "PUT"):
+            candidates = [item for item in selected if item["expiry_ms"] == nearest_expiry and item["side"] == side]
+            if candidates:
+                reference_price = index_price if index_price is not None else candidates[0]["strike_price"]
+                liquidity_targets.append(min(candidates, key=lambda item: abs(item["strike_price"] - reference_price)))
+    liquidity_results: dict[str, Any] = {}
+    if liquidity_targets:
+        with ThreadPoolExecutor(max_workers=min(2, len(liquidity_targets))) as executor:
+            depth_futures = {
+                item["symbol"]: executor.submit(
+                    _fetch_json, DEPTH_URL + "?" + urlencode({"symbol": item["symbol"], "limit": 10})
+                )
+                for item in liquidity_targets
+            }
+            for contract_symbol, future in depth_futures.items():
+                try:
+                    liquidity_results[contract_symbol] = _parse_option_order_book(future.result(timeout=9), contract_symbol)
+                except Exception as exc:
+                    errors.append("depth " + contract_symbol + ": " + str(exc)[:140])
+                    liquidity_results[contract_symbol] = {
+                        "status": "unavailable", "symbol": contract_symbol, "reason": str(exc)[:160],
+                    }
+    liquidity_sample = [
+        {
+            "symbol": item["symbol"], "side": item["side"],
+            "strike_price": item["strike_price"], "expiry_at": item["expiry_at"],
+            **liquidity_results.get(item["symbol"], {
+                "status": "unavailable", "symbol": item["symbol"],
+                "reason": "Livro não consultado para este contrato.",
+            }),
+        }
+        for item in liquidity_targets
+    ]
+    available_books = sum(item.get("status") == "available" for item in liquidity_sample)
+    liquidity_sample_status = (
+        "available" if liquidity_sample and available_books == len(liquidity_sample)
+        else "partial" if available_books else "unavailable"
+    )
+
     marks_payload = payloads.get("marks")
     if isinstance(marks_payload, dict):
         marks = [marks_payload]
@@ -206,6 +298,7 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
     limitations = [
         "A amostra contém até 18 contratos próximos do dinheiro nas três expirações mais próximas; não representa toda a cadeia.",
         "IV e Greeks são estimativas da fonte e dependem de modelo, liquidez e qualidade das cotações.",
+        "A amostra de livro cobre apenas CALL e PUT mais próximos do dinheiro na expiração mais próxima; não representa toda a cadeia.",
         "Não há cálculo de payoff, margem, risco máximo ou recomendação de compra/venda nesta consulta.",
         "O preço de índice do subjacente e os contratos de opções pertencem a mercados distintos do Spot e dos USD-M Futures.",
         "Não foram consultados posições, saldo, ordens, margem ou dados privados da conta.",
@@ -230,6 +323,8 @@ def fetch_options_context(underlying: str, max_contracts: int = 18) -> dict[str,
             for value in expiry_dates
         ],
         "contracts": output,
+        "liquidity_sample_status": liquidity_sample_status,
+        "liquidity_sample": liquidity_sample,
         "limitations": limitations,
         "execution": "disabled",
     }
