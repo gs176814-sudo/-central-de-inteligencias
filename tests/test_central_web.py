@@ -197,6 +197,26 @@ class WebMvpTests(unittest.TestCase):
         self.assertIn("test_end_time_ms", self.html)
         self.assertIn("SMA10/20/30 × SMA40/50/60", self.html)
 
+    def test_walk_forward_ui_displays_evidence_gate_and_robust_selection(self):
+        for fragment in (
+            "EVIDÊNCIA INSUFICIENTE",
+            "EVIDÊNCIA PROVISÓRIA — NÃO VALIDADA",
+            "data.evidence_status",
+            "data.evidence_reasons",
+            "training_validation_mad_net_return_pct",
+            "training_validation_robust_score_pct",
+            "statistical_validation",
+            "spreadEvidence.note",
+            "Retorno composto OOS (descritivo)",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.html)
+
+    def test_forecast_performance_displays_structured_source_separately(self):
+        self.assertIn("g.market_data_source||'unknown'", self.html)
+        self.assertIn("Tipo de fonte", self.html)
+        self.assertIn("Rótulo da fonte", self.html)
+
     def test_backtest_requires_and_passes_explicit_spread(self):
         self.assertIn('id="btSpread"', self.html)
         self.assertIn("spread_bps:Number($('#btSpread').value)", self.html)
