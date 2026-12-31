@@ -97,8 +97,8 @@ Armazenar hashes, IDs, timestamps, campos operacionais e códigos de resposta. N
 
 | Fase | Escopo | Critério de saída |
 |---|---|---|
-| 0 | Arquitetura, threat model, contratos e testes negativos sem adaptador de envio | Revisão técnica aprovada |
-| 1 | Simulador de gateway e máquina de estados, sem conexão de ordens | Testes de idempotência e falhas aprovados |
+| 0 | Arquitetura, threat model, contratos e testes negativos sem adaptador de envio | Documentação e controles fail-closed definidos |
+| 1 | Simulador de gateway e máquina de estados, sem conexão de ordens; ledger durável opcional para recuperação | CI aprovado para transições, gates, idempotência, concorrência e recuperação; execução real continua impossível |
 | 2 | Sandbox/testnet oficial, quando disponível, sem capital real | Reconciliação e testes independentes aprovados |
 | 3 | Revisão de segurança independente, limites definidos pelo CEO e checklist operacional | Aprovação explícita do CEO |
 | 4 | Piloto real restrito, somente após autorização específica e credenciais mínimas | Monitoramento, kill switch e reconciliação comprovados |
