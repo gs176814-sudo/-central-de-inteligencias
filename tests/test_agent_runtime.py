@@ -15,6 +15,18 @@ from central.agent_runtime import (
 
 
 class AgentRuntimeTests(unittest.TestCase):
+    def test_high_opportunity_grade_is_preserved_without_operational_plan(self):
+        result = _validated_trade_plan(
+            json.dumps({
+                "status": "sem_entrada", "opportunity_grade": "forte",
+                "direction": "long", "reason": "Estrutura forte, aguardando gatilho específico da plataforma.",
+            }),
+            {"symbol": "EURUSD", "interval": "15m"},
+        )
+        self.assertEqual(result["status"], "sem_entrada")
+        self.assertEqual(result["opportunity_grade"], "forte")
+        self.assertEqual(result["direction"], "long")
+
     def test_neutral_opportunity_grade_is_preserved_without_trade_plan(self):
         result = _validated_trade_plan(
             json.dumps({
