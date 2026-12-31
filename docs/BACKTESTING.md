@@ -26,7 +26,7 @@ A documentação oficial da Binance Spot informa máximo de 1.000 linhas para `G
 - Parâmetros candidatos: SMA rápida 10/20/30 e lenta 40/50/60.
 - Em cada fold externo, o bloco OOS vem depois do treino e não participa da seleção.
 - Dentro do treino, cada candidato SMA é avaliado em blocos internos sequenciais de 50 candles, com 100 candles iniciais de histórico antes da primeira validação.
-- A seleção prioriza a mediana do retorno líquido dos blocos internos; desempata por proporção de blocos positivos, mediana do drawdown e número de trades.
+- A seleção prioriza um score conservador: mediana do retorno líquido menos 1,4826 × MAD (desvio absoluto mediano) dos blocos internos. Assim, um candidato com retorno mediano alto, mas muito instável, pode perder para outro mais consistente. Desempata por proporção de blocos positivos, mediana do drawdown e número de trades. O score é uma heurística de seleção, não um intervalo de confiança.
 - O retorno do período completo de treino continua exibido apenas como métrica descritiva; não é mais o objetivo principal de seleção.
 - As janelas internas usam somente dados anteriores ao teste OOS externo. Isso reduz a dependência de um único retorno agregado in-sample, mas não elimina sobreajuste, múltiplos testes nem a necessidade de amostras maiores.
 - Cada fold começa com capital inicial próprio; o retorno agregado é composto entre folds. Não representa uma única carteira contínua com posições carregadas.
