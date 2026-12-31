@@ -285,7 +285,8 @@ class AgentRuntimeTests(unittest.TestCase):
             return {"agent": role, "status": "concluído", "model": "test", "finding": manager_json}
         mocked.side_effect = answer
         with patch("central.agent_runtime.runtime_status", return_value={"configured": True, "model": "test"}):
-            result = generate_multi_agent_review(snapshot)
+            with patch("central.agent_runtime.validate_market_snapshot", return_value={"status": "passed", "checks": []}):
+                result = generate_multi_agent_review(snapshot)
         self.assertEqual(result["total"], 3)
         self.assertEqual(result["completed"], 3)
         self.assertEqual([item["agent"] for item in result["roles"]], [
