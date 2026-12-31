@@ -382,7 +382,8 @@ class MarketApiRouteTests(unittest.TestCase):
         ).isoformat()
         forecast = {
             "kind": "market_forecast", "symbol": "EURUSD_OTC",
-            "market": "Manual feed (Quotex)", "source": "Manual CSV: Quotex",
+            "market": "Manual feed (Quotex)", "source": "Binance Spot public candles",
+            "market_data_source": "Manual CSV: Quotex",
             "interval": "1h", "observed_at": anchor_close,
             "last_candle_close_time": anchor_close, "reference_price": 1.1,
             "decision_status": "proposta", "decision": {"direction": "long"},
@@ -399,6 +400,8 @@ class MarketApiRouteTests(unittest.TestCase):
         evaluation = listed.json()["items"][0]["evaluation"]["1h"]
         self.assertEqual(evaluation["status"], "evaluated")
         self.assertEqual(evaluation["source"], "Manual CSV closed candle (Quotex)")
+        self.assertEqual(evaluation["market_data_source"], "Manual CSV: Quotex")
+        self.assertEqual(evaluation["evaluation_interval"], "1h")
         self.assertIn("performance_summary", listed.json())
         self.assertEqual(listed.json()["performance_summary"]["groups_count"], 1)
         self.assertEqual(listed.json()["performance_summary"]["groups"][0]["sample_status"], "insufficient_sample")
@@ -502,8 +505,8 @@ class MarketApiRouteTests(unittest.TestCase):
         ).isoformat()
         forecast = {
             "kind": "market_forecast", "symbol": "EURUSD", "market": "MetaTrader 5",
-            "source": "MetaTrader5 local bridge", "interval": "1h",
-            "observed_at": anchor_close, "last_candle_close_time": anchor_close,
+            "source": "Binance Spot public candles", "market_data_source": "MetaTrader5",
+            "interval": "1h", "observed_at": anchor_close, "last_candle_close_time": anchor_close,
             "reference_price": 100.0, "decision_status": "proposta",
             "decision": {"direction": "long"},
             "evaluation_status": "pending",
@@ -519,6 +522,8 @@ class MarketApiRouteTests(unittest.TestCase):
         evaluated = listed.json()["items"][0]["evaluation"]["1h"]
         self.assertEqual(evaluated["status"], "evaluated")
         self.assertEqual(evaluated["source"], "MetaTrader 5 closed candle")
+        self.assertEqual(evaluated["market_data_source"], "MetaTrader5")
+        self.assertEqual(evaluated["evaluation_interval"], "1h")
         self.assertAlmostEqual(evaluated["return_pct"], 3.0)
 
     def test_mt5_technical_analysis_accepts_broker_suffix_symbols(self):

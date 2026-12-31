@@ -1,10 +1,10 @@
 # Avaliação de resultados das previsões
 
-**Escopo atual:** previsões podem vir de Binance Spot público, MetaTrader 5 por ponte local read-only ou importação CSV manual (IQ Option, Quotex ou Other). A avaliação usa candles da mesma origem; não substitui MT5/CSV por candles Binance. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
+**Escopo atual:** avaliação histórica automática por candles fechados da própria origem: Binance Spot público, snapshots locais read-only do MetaTrader 5 e snapshots importados por CSV manual (IQ Option/Quotex/Other). A Central nunca usa candles Binance como substituto de MT5/CSV ou de origem desconhecida. Se o snapshot da mesma origem não estiver disponível, o horizonte permanece pendente para nova tentativa. Não há execução de ordens. PR #142 adicionou agregação descritiva por amostra.
 
 ## Como a avaliação funciona
 
-Cada registro de previsão é comparado com o primeiro candle de 5 minutos cujo fechamento ocorre no mesmo instante ou depois de cada horizonte:
+Cada registro é comparado com o primeiro candle fechado da mesma origem cujo fechamento ocorre no mesmo instante ou depois de cada horizonte. Binance Spot usa candles de 5 minutos; MT5 e CSV usam os candles fechados persistidos no snapshot da própria plataforma:
 
 - 1 hora;
 - 4 horas;
@@ -13,7 +13,7 @@ Cada registro de previsão é comparado com o primeiro candle de 5 minutos cujo 
 
 O relógio da avaliação começa em `last_candle_close_time`, que é o horário correspondente ao preço de referência gravado na previsão. Se esse campo estiver ausente, usa-se `observed_at`.
 
-A avaliação aguarda até 6 minutos e 30 segundos depois do horizonte para permitir o fechamento do candle de 5 minutos e uma pequena margem de disponibilidade da fonte. A janela consultada é limitada a 300 candles por previsão.
+A avaliação aguarda até 6 minutos e 30 segundos depois do horizonte para permitir o fechamento do candle e uma pequena margem de disponibilidade da fonte. A consulta Binance é limitada a 300 candles por previsão; MT5/CSV usam o snapshot local disponível para o símbolo e timeframe.
 
 ## Métricas registradas
 
@@ -52,9 +52,9 @@ Um candle ausente nunca é transformado em acerto ou erro. O resultado permanece
 - O campo `pending` retornado pelo endpoint representa apenas registros pendentes na janela consultada; `pending_scope=current_scan_window` deixa esse escopo explícito. Não deve ser apresentado como contagem global.
 - O agendamento é executado por GitHub Actions gratuito, sem contratar Render Cron ou worker. Cada execução processa até três previsões maduras; o cursor persistente retoma a varredura em chamadas futuras. A execução agendada só é ativada quando o secret Actions `CENTRAL_CEO_TOKEN` existe e corresponde ao `CEO_TOKEN` do Render. Sem o secret, o workflow emite aviso e não chama a API.
 - Binance Spot é avaliada com candles públicos da própria Binance Spot.
-- MetaTrader 5 é avaliado somente com snapshots históricos recebidos pela ponte local read-only.
-- CSV manual é avaliado somente com snapshots históricos da origem selecionada.
-- Se a origem histórica não estiver disponível, o registro continua pendente com erro explícito e pode ser tentado novamente em uma volta posterior; não se usa outra plataforma como proxy.
+- MetaTrader 5 usa somente `get_mt5_snapshot` para o mesmo símbolo/timeframe; CSV manual usa somente `get_manual_market_snapshot` da venue identificada. A origem estruturada `market_data_source` prevalece sobre o rótulo humano `source`.
+- Se o snapshot local da mesma origem estiver ausente ou não contiver o candle do horizonte, a previsão não é marcada como acerto/erro nem como indisponível definitivo: continua `pending`, o endpoint registra erro e uma execução futura pode tentar novamente.
+- Origens desconhecidas não são presumidas como Binance. Registros legados sem `market_data_source` só usam fallback quando `source` identifica explicitamente Binance, MT5 ou CSV.
 - Não são consultadas contas, chaves privadas ou ordens.
 - O registro original da decisão é preservado; somente os metadados de avaliação são atualizados e auditados.
 
@@ -70,6 +70,7 @@ O endpoint do histórico agrega os últimos 500 registros disponíveis e separa 
 - símbolo/ativo;
 - timeframe;
 - fonte original dos dados;
+- tipo estruturado da fonte (`market_data_source`);
 - provedor de IA que gerou a previsão;
 - regime registrado no contexto de mercado;
 - direção (LONG/SHORT);

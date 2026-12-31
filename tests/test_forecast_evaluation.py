@@ -12,6 +12,7 @@ def forecast(direction="long", reference=100.0):
     observed = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
     return {
         "kind": "market_forecast", "symbol": "BTCUSDT", "interval": "1h",
+        "source": "Binance Spot public candles", "market_data_source": "Binance Spot",
         "observed_at": observed.isoformat(), "last_candle_close_time": observed.isoformat(), "reference_price": reference,
         "decision": {"direction": direction},
         "evaluation_status": "pending",
@@ -112,6 +113,46 @@ class ForecastEvaluationTests(unittest.TestCase):
         fetch.assert_not_called()
         self.assertEqual(result, record)
 
+
+    def test_unsupported_source_stays_pending_until_each_horizon_matures(self):
+        record = forecast()
+        record["market_data_source"] = "Manual CSV: Quotex"
+        record["source"] = "Binance Spot public candles"
+        now = datetime.fromisoformat(record["observed_at"]) + timedelta(minutes=30)
+        with patch("central.forecast_evaluation.fetch_evaluation_candles") as fetch:
+            result = evaluate_market_forecast(record, now)
+        fetch.assert_not_called()
+        self.assertEqual(result, record)
+
+        now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=1, minutes=6, seconds=30)
+        with patch("central.forecast_evaluation.fetch_evaluation_candles") as fetch:
+            result = evaluate_market_forecast(record, now)
+        fetch.assert_not_called()
+        self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
+        self.assertEqual(result["evaluation"]["4h"]["status"], "pending")
+        self.assertEqual(result["evaluation_status"], "pending")
+        self.assertEqual(result["evaluation"]["1h"]["market_data_source"], "Manual CSV: Quotex")
+
+    def test_unknown_source_is_not_assumed_to_be_binance(self):
+        record = forecast()
+        record["source"] = "unknown"
+        record["market_data_source"] = "unknown"
+        now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=1, minutes=6, seconds=30)
+        with patch("central.forecast_evaluation.fetch_evaluation_candles") as fetch:
+            result = evaluate_market_forecast(record, now)
+        fetch.assert_not_called()
+        self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
+        self.assertEqual(result["evaluation"]["4h"]["status"], "pending")
+
+    def test_legacy_binance_source_fallback_remains_supported(self):
+        record = forecast()
+        record.pop("market_data_source")
+        record["source"] = "Binance Spot public candles"
+        now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=1, minutes=6, seconds=30)
+        with patch("central.forecast_evaluation.fetch_evaluation_candles", return_value=[]) as fetch:
+            result = evaluate_market_forecast(record, now)
+        fetch.assert_called_once()
+        self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
 
     def test_performance_summary_hides_accuracy_below_minimum_sample(self):
         records = []
@@ -232,13 +273,16 @@ class ForecastEvaluationTests(unittest.TestCase):
             with self.subTest(source=source):
                 record = forecast()
                 record["source"] = source
+                record["market_data_source"] = (
+                    "MetaTrader5" if source.startswith("MetaTrader5") else source
+                )
                 now = datetime.fromisoformat(record["observed_at"]) + timedelta(hours=25)
                 with patch("central.forecast_evaluation.fetch_evaluation_candles") as fetch:
                     result = evaluate_market_forecast(record, now)
                 fetch.assert_not_called()
                 self.assertEqual(result["evaluation_status"], "unavailable")
                 self.assertEqual(result["evaluation"]["1h"]["status"], "unavailable")
-                self.assertIn("somente Binance Spot", result["evaluation"]["1h"]["reason"])
+                self.assertIn("não usa candles Binance como proxy", result["evaluation"]["1h"]["reason"])
 
 
 if __name__ == "__main__":

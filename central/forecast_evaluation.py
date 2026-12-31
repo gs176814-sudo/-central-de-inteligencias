@@ -185,6 +185,12 @@ def apply_forecast_evaluation(
                 else directional_return > 0
             ),
             "source": source_label,
+            "market_data_source": _forecast_market_data_source(updated),
+            "evaluation_interval": (
+                EVALUATION_INTERVAL
+                if _forecast_market_data_source(updated).startswith("Binance Spot")
+                else str(updated.get("interval") or "unknown")
+            ),
             "return_basis": "Gross price change; excludes fees, spread, funding and slippage.",
             "evaluated_at": current.isoformat(),
         }
@@ -206,12 +212,46 @@ def apply_forecast_evaluation(
     return updated
 
 
+def _forecast_market_data_source(record: dict[str, Any]) -> str:
+    """Prefer the structured source; use the human label only for legacy records."""
+    structured = str(record.get("market_data_source") or "").strip()
+    if structured and structured.lower() not in {"unknown", "none"}:
+        return structured
+    legacy = str(record.get("source") or "").strip()
+    if legacy.startswith("Binance Spot"):
+        return "Binance Spot"
+    if legacy.startswith("MetaTrader5"):
+        return "MetaTrader5"
+    if legacy.startswith("Manual CSV:"):
+        return legacy
+    return legacy or "unknown"
+
+
+def _evaluation_status(evaluation: dict[str, Any]) -> str:
+    statuses = [
+        evaluation.get(horizon, {}).get("status", "pending")
+        if isinstance(evaluation.get(horizon), dict) else "pending"
+        for horizon in HORIZONS
+    ]
+    if any(value == "pending" for value in statuses):
+        return "pending"
+    if all(value == "evaluated" for value in statuses):
+        return "completed"
+    if any(value == "evaluated" for value in statuses):
+        return "partial"
+    return "unavailable"
+
+
 def evaluate_market_forecast(
     record: dict[str, Any], now: datetime | None = None
 ) -> dict[str, Any]:
-    """Evaluate only against the same supported source; never proxy MT5/CSV with Binance."""
-    source = str(record.get("source") or "").strip()
-    if source and not source.startswith("Binance Spot"):
+    """Evaluate only matured horizons and never substitute Binance for another source."""
+    matured = matured_pending_horizons(record, now)
+    if not matured:
+        return record
+
+    source_type = _forecast_market_data_source(record)
+    if source_type != "Binance Spot" and not source_type.startswith("Binance Spot "):
         updated = json.loads(json.dumps(record, ensure_ascii=False))
         current = _now_utc(now)
         observed = _parse_aware(_forecast_anchor(updated))
@@ -219,33 +259,25 @@ def evaluate_market_forecast(
         if not isinstance(evaluation, dict):
             evaluation = {}
         reason = (
-            "Avaliação histórica automática ainda suporta somente Binance Spot. "
-            "Nenhum feed de outra corretora será usado como proxy."
+            "Fonte histórica não disponível para avaliação automática. "
+            "A Central não usa candles Binance como proxy de MT5, CSV ou origem desconhecida."
         )
-        for horizon, seconds in HORIZONS.items():
+        for horizon in matured:
             state = evaluation.get(horizon)
             if not isinstance(state, dict) or state.get("status", "pending") == "pending":
+                seconds = HORIZONS[horizon]
                 evaluation[horizon] = {
-                    "status": "unavailable", "reason": reason,
+                    "status": "unavailable",
+                    "reason": reason,
                     "target_at": (observed + timedelta(seconds=seconds)).isoformat(),
                     "evaluated_at": current.isoformat(),
+                    "market_data_source": source_type,
                 }
         updated["evaluation"] = evaluation
-        statuses = [
-            evaluation.get(horizon, {}).get("status", "pending")
-            for horizon in HORIZONS
-        ]
-        if all(value == "evaluated" for value in statuses):
-            updated["evaluation_status"] = "completed"
-        elif any(value == "evaluated" for value in statuses):
-            updated["evaluation_status"] = "partial"
-        else:
-            updated["evaluation_status"] = "unavailable"
+        updated["evaluation_status"] = _evaluation_status(evaluation)
         updated["evaluation_last_checked_at"] = current.isoformat()
         return updated
-    matured = matured_pending_horizons(record, now)
-    if not matured:
-        return record
+
     candles = fetch_evaluation_candles(record.get("symbol", ""), _forecast_anchor(record), now)
     return apply_forecast_evaluation(record, candles, now)
 
@@ -294,6 +326,7 @@ def summarize_forecast_performance(
         symbol = str(record.get("symbol") or "unknown")[:30]
         interval = str(record.get("interval") or "unknown")[:20]
         source = str(record.get("source") or "unknown")[:160]
+        market_data_source = _forecast_market_data_source(record)[:160]
         provider = str(record.get("provider") or "unknown")[:80]
         evaluation = record.get("evaluation") if isinstance(record.get("evaluation"), dict) else {}
 
@@ -326,12 +359,12 @@ def summarize_forecast_performance(
             if correct is None:
                 neutral_outcomes += 1
                 continue
-            key = (symbol, interval, source, provider, regime, direction, horizon)
+            key = (symbol, interval, source, market_data_source, provider, regime, direction, horizon)
             grouped.setdefault(key, []).append((correct, directional_return))
 
     summaries = []
     for key, outcomes in grouped.items():
-        symbol, interval, source, provider, regime, direction, horizon = key
+        symbol, interval, source, market_data_source, provider, regime, direction, horizon = key
         total = len(outcomes)
         correct_count = sum(item[0] for item in outcomes)
         sample_status = (
@@ -355,6 +388,7 @@ def summarize_forecast_performance(
             "symbol": symbol,
             "interval": interval,
             "source": source,
+            "market_data_source": market_data_source,
             "provider": provider,
             "regime": regime,
             "direction": direction,
