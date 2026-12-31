@@ -99,10 +99,10 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(validate_request(" btcusdt ", "1h", 100),
                          ("BTCUSDT", "1h", 100))
 
-    def test_accepts_maximum_closed_candle_limit_and_rejects_above_binance_api_limit(self):
-        self.assertEqual(validate_request("BTCUSDT", "1h", 999), ("BTCUSDT", "1h", 999))
+    def test_accepts_3000_closed_candles_and_rejects_above_project_limit(self):
+        self.assertEqual(validate_request("BTCUSDT", "1h", 3000), ("BTCUSDT", "1h", 3000))
         with self.assertRaises(ValueError):
-            validate_request("BTCUSDT", "1h", 1000)
+            validate_request("BTCUSDT", "1h", 3001)
 
     def test_rejects_invalid_interval_and_limit(self):
         with self.assertRaises(ValueError):
@@ -265,6 +265,60 @@ class MarketIntelligenceTests(unittest.TestCase):
         self.assertEqual(len(result), 999)
         request = mocked_urlopen.call_args.args[0]
         self.assertEqual(parse_qs(urlparse(request.full_url).query)["limit"], ["1000"])
+
+    @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
+    @patch("central.market_intelligence.urlopen")
+    def test_fetch_paginates_1500_closed_candles_without_gaps_or_duplicates(self, mocked_urlopen, _):
+        now_ms = 1_700_000_000_000
+        base = 1_500_000_000_000
+        page1 = [
+            [base + index * 3_600_000, "100", "101", "99", "100", "10",
+             base + (index + 1) * 3_600_000 - 1]
+            for index in range(1000)
+        ]
+        page1[-1][6] = now_ms + 1  # still-forming candle must be discarded
+        page2 = [
+            [base - (502 - index) * 3_600_000, "100", "101", "99", "100", "10",
+             now_ms - 1]
+            for index in range(502)
+        ]
+
+        class Response:
+            def __init__(self, rows): self.rows = rows
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(self.rows).encode("utf-8")
+
+        mocked_urlopen.side_effect = [Response(page1), Response(page2)]
+        result = fetch_klines("BTCUSDT", "1h", 1500)
+        self.assertEqual(len(result), 1500)
+        open_times = [int(row[0]) for row in result]
+        self.assertEqual(open_times, sorted(set(open_times)))
+        self.assertTrue(all(int(row[6]) < now_ms for row in result))
+        self.assertEqual(open_times[0], page2[1][0])
+        self.assertEqual(mocked_urlopen.call_count, 2)
+        first_request = mocked_urlopen.call_args_list[0].args[0]
+        second_request = mocked_urlopen.call_args_list[1].args[0]
+        self.assertEqual(parse_qs(urlparse(first_request.full_url).query)["limit"], ["1000"])
+        second_query = parse_qs(urlparse(second_request.full_url).query)
+        self.assertEqual(second_query["limit"], ["502"])
+        self.assertEqual(second_query["endTime"], [str(base - 1)])
+
+    @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
+    @patch("central.market_intelligence.urlopen")
+    def test_fetch_rejects_incomplete_paginated_history(self, mocked_urlopen, _):
+        now_ms = 1_700_000_000_000
+        rows = [
+            [index * 3_600_000 + 1, "100", "101", "99", "100", "10", now_ms - 1]
+            for index in range(999)
+        ]
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(rows).encode("utf-8")
+        mocked_urlopen.return_value = Response()
+        with self.assertRaises(MarketDataError):
+            fetch_klines("BTCUSDT", "1h", 1500)
 
     @patch("central.market_intelligence.time.time", return_value=1_700_000_000)
     @patch("central.market_intelligence.urlopen")
