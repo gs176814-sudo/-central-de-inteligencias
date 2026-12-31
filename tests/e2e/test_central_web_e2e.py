@@ -130,5 +130,14 @@ class CentralWebE2ETests(unittest.TestCase):
         self.page.screenshot(path=str(artifact_dir / "kraken-spot-mobile.png"), full_page=True)
 
 
+    def test_kraken_spot_market_analysis_requires_ceo_session_before_request(self):
+        self.page.locator('nav.nav button[data-page="market"]').click()
+        self.page.locator("#marketSource").select_option("kraken_spot")
+        self.page.locator("#marketSymbol").fill("XBTUSD")
+        self.page.locator("#marketSubmit").click()
+        self.assertIn("Conecte o backend", self.page.locator("#marketStatus").inner_text())
+        self.assertIn("Sessão CEO não conectada", self.page.locator("#marketResult").inner_text())
+
+
 if __name__ == "__main__":
     unittest.main()
