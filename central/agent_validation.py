@@ -12,6 +12,85 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 
+
+def analyze_price_action(candles: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """Derive transparent, conservative price-action observations from OHLCV candles."""
+    rows = [row for row in (candles or []) if isinstance(row, dict)]
+    valid = []
+    for row in rows:
+        values = {key: _finite(row.get(key)) for key in ("open", "high", "low", "close")}
+        if all(value is not None and value > 0 for value in values.values()):
+            if values["high"] >= max(values["open"], values["close"], values["low"]) and values["low"] <= min(values["open"], values["close"]):
+                valid.append({**values, "volume": _finite(row.get("volume"))})
+    if len(valid) < 3:
+        return {"status": "insufficient_ohlc", "reason": "Menos de três candles OHLC válidos; padrões gráficos não podem ser confirmados."}
+
+    recent = valid[-20:]
+    closes = [row["close"] for row in recent]
+    highs = [row["high"] for row in recent]
+    lows = [row["low"] for row in recent]
+    midpoint = sum(closes) / len(closes)
+    range_pct = (max(highs) - min(lows)) / midpoint * 100 if midpoint else None
+    first_half = sum(closes[:max(1, len(closes)//2)]) / max(1, len(closes)//2)
+    second = closes[len(closes)//2:]
+    second_half = sum(second) / len(second)
+    change_pct = (second_half - first_half) / first_half * 100 if first_half else 0.0
+    if change_pct > 0.25:
+        trend = "altista"
+    elif change_pct < -0.25:
+        trend = "baixista"
+    else:
+        trend = "lateral"
+
+    previous, current = valid[-2], valid[-1]
+    prev_bear = previous["close"] < previous["open"]
+    prev_bull = previous["close"] > previous["open"]
+    curr_bull = current["close"] > current["open"]
+    curr_bear = current["close"] < current["open"]
+    prev_body_low, prev_body_high = sorted((previous["open"], previous["close"]))
+    curr_body_low, curr_body_high = sorted((current["open"], current["close"]))
+    patterns = []
+    if prev_bear and curr_bull and curr_body_low <= prev_body_low and curr_body_high >= prev_body_high:
+        patterns.append("engolfo_de_alta")
+    if prev_bull and curr_bear and curr_body_low <= prev_body_low and curr_body_high >= prev_body_high:
+        patterns.append("engolfo_de_baixa")
+    body = abs(current["close"] - current["open"])
+    candle_range = current["high"] - current["low"]
+    upper_wick = current["high"] - max(current["open"], current["close"])
+    lower_wick = min(current["open"], current["close"]) - current["low"]
+    if candle_range > 0 and body / candle_range <= 0.10:
+        patterns.append("doji")
+    elif body > 0 and lower_wick >= body * 2 and upper_wick <= body:
+        patterns.append("martelo_potencial")
+    elif body > 0 and upper_wick >= body * 2 and lower_wick <= body:
+        patterns.append("estrela_cadente_potencial")
+
+    prior = valid[-21:-1] if len(valid) >= 21 else valid[:-1]
+    breakout = "sem_rompimento_confirmado"
+    if prior:
+        prior_high = max(row["high"] for row in prior)
+        prior_low = min(row["low"] for row in prior)
+        if current["close"] > prior_high:
+            breakout = "rompimento_altista_no_fechamento"
+        elif current["close"] < prior_low:
+            breakout = "rompimento_baixista_no_fechamento"
+
+    return {
+        "status": "computed",
+        "trend": trend,
+        "trend_change_pct_half_window": round(change_pct, 4),
+        "consolidation": bool(range_pct is not None and range_pct <= 2.5),
+        "range_pct_20": round(range_pct, 4) if range_pct is not None else None,
+        "support_zone": round(min(lows), 10),
+        "resistance_zone": round(max(highs), 10),
+        "breakout": breakout,
+        "last_candle_patterns": patterns,
+        "pattern_confirmation": "last_closed_ohlc_candle",
+        "candles_used": len(recent),
+        "note": "Detecção heurística; zonas e padrões precisam de contexto/timeframe e não são sinais de entrada isolados.",
+    }
+
+
 def _finite(value: Any) -> float | None:
     try:
         number = float(value)
