@@ -1732,3 +1732,11 @@ A pesquisa encontrou opções técnicas não oficiais, mas nenhuma rota de execu
 - [ ] Render: confirmar Environment Group e projeto Neon associados à variável `CENTRAL_DATABASE_URL`, sem copiar o valor.
 - [ ] Validar escrita integrada Render→Neon em teste não destrutivo, com backup/registro e sem alterar dados de produção existentes.
 - [ ] Aceite visual no Android/PC e teste autenticado do relatório CEO.
+
+
+## Verificação adicional de persistência Neon — 31/12/2026
+
+- Consulta read-only confirmou conexão ao projeto `summer-feather-93843327`, branch `br-falling-smoke-b6h6a632`, banco `neondb`, role `neondb_owner`.
+- Teste de escrita isolado executado em transação: criação de tabela TEMP, INSERT de uma linha, SELECT confirmando a linha e ROLLBACK. Resultado: 1 linha inserida e lida; transação revertida, sem tabela ou registro permanente.
+- Isso comprova leitura e escrita transacional do endpoint Neon. **Não comprova que o Render esteja ligado a esse mesmo projeto**, porque o valor de `CENTRAL_DATABASE_URL` não foi lido nem compartilhado. Falta confirmar no painel o Environment Group e o projeto associado, e fazer teste integrado pela aplicação.
+- O Render não apresentou registros de chamada `/api/market/report` na janela consultada de 31/12; portanto, a validação do clique/geração com sessão CEO continua pendente.
