@@ -659,7 +659,7 @@ def _snapshot_freshness_reason(snapshot: dict[str, Any], now: datetime | None = 
 def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_validation: dict[str, Any] | None = None, reviewer_gate: dict[str, Any] | None = None, synthesis_gate: dict[str, Any] | None = None) -> dict[str, Any]:
     """Parse and deterministically validate the manager's single trade proposal."""
     import math
-    empty = {"status": "sem_entrada", "direction": None, "entry": None,
+    empty = {"status": "sem_entrada", "opportunity_grade": "nenhuma", "direction": None, "entry": None,
              "stop_loss": None, "take_profit": None, "risk_reward": None,
              "reason": "O gerente não forneceu uma proposta estruturada e validável."}
     try:
@@ -678,7 +678,7 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
             return {**empty, "reason": "Proposta bloqueada: Revisor Cético não liberou a revisão estruturada."}
         if synthesis_gate is not None and synthesis_gate.get("status") != "clear":
             return {**empty, "reason": "Proposta bloqueada: a pré-síntese contém divergência ou não foi validada."}
-        if independent_validation is not None and data.get("validation_status") != "passed":
+        if independent_validation is not None and data.get("validation_status") not in {"passed", "passed_with_gaps"}:
             return {**empty, "reason": "Proposta bloqueada: Gerente-Geral não confirmou a validação independente."}
         if reviewer_gate is not None and data.get("reviewer_gate") != "clear":
             return {**empty, "reason": "Proposta bloqueada: Gerente-Geral não confirmou o gate do Revisor."}
@@ -713,8 +713,11 @@ def _validated_trade_plan(raw: str, snapshot: dict[str, Any], independent_valida
             return {**empty, "reason": "Stop Loss de compra não está abaixo do preço atual."}
         if direction == "short" and stop <= price:
             return {**empty, "reason": "Stop Loss de venda não está acima do preço atual."}
+        grade = data.get("opportunity_grade")
+        if grade not in {"forte", "moderada", "antecipada"}:
+            grade = "moderada"
         return {
-            "status": "proposta", "direction": direction, "entry": entry,
+            "status": "proposta", "opportunity_grade": grade, "direction": direction, "entry": entry,
             "stop_loss": stop, "take_profit": target,
             "risk_reward": round(rr, 2),
             "reason": _short(data.get("reason"), 500),
