@@ -1,3 +1,9 @@
+> **Atualização 31/12/2026 — PRs #219, #221 e #222**
+> - OKX Spot: PR #219 adicionou backtest histórico e walk-forward, até 3.000 candles fechados, paginação e isolamento de fonte; CI 606 unitários + E2E; deploy Render LIVE.
+> - Ponte local: PR #221 integrada na main; 619 unitários + E2E aprovados. Pareamento, fila e ping apenas; sem integração de saldo/ordens Binance ainda.
+> - Avaliação de previsões: PR #222 adicionou avaliação por candles 5m da própria fonte para Binance Spot, Kraken Spot e OKX Spot. MT5/CSV continuam sem avaliador multi-horizonte; sem fallback cruzado. CI run #974 success nos unit-tests; E2E skipped por não haver mudança web; deploy Render LIVE.
+> - Chave mestra `CENTRAL_CREDENTIAL_ENCRYPTION_KEY` está configurada no Render (presença confirmada, valor não exposto).
+>
 > **Atualização de integrações publicada em 31/12/2026:** PR #206 adicionou livro e ticker 24h a Futures e livro amostral a Options; PR #208 corrigiu formatação de valores indisponíveis; PR #209 adicionou volume/amount/trades 24h aos contratos Options amostrados; PR #210 adicionou ticker Spot 24h com validação de frescor ao relatório integrado. CI: #206 = 98 unitários + 4 E2E; #207 = 4 unitários; #208 = 36 unitários + 4 E2E; #209 = 91 unitários + 4 E2E; #210 = 542 unitários (suíte completa). Merge #210: 2f17f011443fd155fd1eafdddcbb49d9fd3a11dc. Deploy combinado dep-dcqqv7n40ujc73br7k20 está live; Application startup complete e /health HTTP 200 após a troca de instância. Livro Options é amostral, não representa toda a cadeia.
 >
 > ## Estado confirmado — 30/12/2026 (após PR #149)
