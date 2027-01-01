@@ -33,6 +33,7 @@ from central.learning_engine import create_observation, resolve_observation, sum
 from central.forecast_journal import build_market_forecast
 from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons, summarize_forecast_performance
 from central.binance_futures import FuturesDataError, fetch_futures_context, fetch_futures_technical_context
+from central.coinboss_futures import CoinBossDataError, fetch_coinboss_technical_context
 from central.binance_options import OptionsDataError, fetch_options_context
 from central.kraken_spot import KrakenDataError, fetch_spot_context as fetch_kraken_spot_context, fetch_spot_ohlc as fetch_kraken_spot_ohlc
 from central.okx_spot import OkxDataError, fetch_spot_context as fetch_okx_spot_context, fetch_spot_ohlc as fetch_okx_spot_ohlc
@@ -3249,6 +3250,19 @@ def binance_futures_context(
         except (FuturesDataError, ValueError) as technical_exc:
             context["technical"] = {"status": "unavailable", "timeframes": {},
                                     "errors": [str(technical_exc)[:180]]}
+        if context["technical"].get("status") == "unavailable":
+            try:
+                context["alternative_technical"] = fetch_coinboss_technical_context(symbol)
+            except (CoinBossDataError, ValueError) as alternative_exc:
+                context["alternative_technical"] = {
+                    "status": "unavailable", "provider": "CoinBoss", "timeframes": {},
+                    "errors": [str(alternative_exc)[:180]], "execution": "disabled",
+                }
+        else:
+            context["alternative_technical"] = {
+                "status": "not_needed", "provider": "CoinBoss",
+                "reason": "Candles diretos da Binance USD-M estão disponíveis.",
+            }
         return context
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -4186,6 +4200,15 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
             except (FuturesDataError, ValueError) as technical_exc:
                 technical = {"status": "unavailable", "timeframes": {},
                              "errors": [str(technical_exc)[:180]]}
+            alternative_technical = None
+            if technical.get("status") == "unavailable":
+                try:
+                    alternative_technical = fetch_coinboss_technical_context(symbol)
+                except (CoinBossDataError, ValueError) as alternative_exc:
+                    alternative_technical = {
+                        "status": "unavailable", "provider": "CoinBoss", "timeframes": {},
+                        "errors": [str(alternative_exc)[:180]],
+                    }
             book = context.get("order_book") or {}
             ticker = context.get("ticker_24h") or {}
             def _futures_fmt(value: Any, digits: int = 8) -> str:
@@ -4203,10 +4226,19 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
                 f"Livro: spread {_futures_fmt(book.get('spread_bps'), 2)} bps • profundidade bid/ask em 1%: {_futures_fmt(book.get('bid_depth_quote_1pct'), 2)} / {_futures_fmt(book.get('ask_depth_quote_1pct'), 2)} USDT • imbalance {_futures_fmt(book.get('depth_imbalance'), 4)}.",
                 f"Ticker 24h: variação {_futures_fmt(ticker.get('price_change_pct'), 2)}% • volume cotado {_futures_fmt(ticker.get('quote_volume_usdt'), 2)} USDT • negócios {_futures_fmt(ticker.get('trade_count'), 0)}.",
                 "",
-                f"ANÁLISE TÉCNICA MULTITIMEFRAME — status {technical.get('status', 'indisponível')}:",
+                f"ANÁLISE TÉCNICA MULTITIMEFRAME BINANCE — status {technical.get('status', 'indisponível')}:",
                 *[f"{tf}: preço {_futures_fmt(data.get('last_price'), 2)} USDT • viés {data.get('bias')} • SMA20 {_futures_fmt(data.get('sma20'), 2)} • SMA50 {_futures_fmt(data.get('sma50'), 2)} • RSI14 {_futures_fmt(data.get('rsi14'), 2)} • ATR14 {_futures_fmt(data.get('atr14'), 2)} • volume {_futures_fmt(data.get('volume_vs_avg20'), 2)}x média20 • taker buy {_futures_fmt(data.get('taker_buy_ratio'), 3)} • suporte20 {_futures_fmt(data.get('support_20'), 2)} • resistência20 {_futures_fmt(data.get('resistance_20'), 2)}"
                   for tf, data in technical.get("timeframes", {}).items()],
-                ("Falhas técnicas: " + " | ".join(technical.get("errors", [])) if technical.get("errors") else ""),
+                ("Falhas técnicas Binance: " + " | ".join(technical.get("errors", [])) if technical.get("errors") else ""),
+                *(
+                    [
+                        f"FONTE ALTERNATIVA — COINBOSS (dados agregados; não atribuir à Binance): status {alternative_technical.get('status')}.",
+                        *[f"{tf}: preço {_futures_fmt(data.get('last_price'), 2)} USD • viés {data.get('bias')} • SMA20 {_futures_fmt(data.get('sma20'), 2)} • SMA50 {_futures_fmt(data.get('sma50'), 2)} • RSI14 {_futures_fmt(data.get('rsi14'), 2)} • ATR14 {_futures_fmt(data.get('atr14'), 2)} • volume {_futures_fmt(data.get('volume_vs_avg20'), 2)}x média20 • taker buy não fornecido • suporte20 {_futures_fmt(data.get('support_20'), 2)} • resistência20 {_futures_fmt(data.get('resistance_20'), 2)} • idade {_futures_fmt(data.get('age_seconds'), 0)}s"
+                          for tf, data in alternative_technical.get("timeframes", {}).items()],
+                        *[f"Limitação CoinBoss: {item}" for item in alternative_technical.get("limitations", [])[:3]],
+                        *[f"Falha CoinBoss: {item}" for item in alternative_technical.get("errors", [])[:2]],
+                    ] if alternative_technical else []
+                ),
                 "",
                 "A Central deve classificar o cenário por evidências convergentes; funding/OI não definem direção isoladamente. Esta coleta fornece contexto e estrutura técnica, mas não valida uma entrada sem confirmação de preço/risco.",
                 "Execução financeira real: DESABILITADA. Nenhuma ordem foi enviada.",
