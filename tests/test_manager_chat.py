@@ -185,6 +185,14 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(parsed["futures_symbol"], "BTCUSDT")
         self.assertEqual(parsed["candidates"], [])
 
+    def test_manager_market_parser_maps_btcbrl_to_btcusdt_futures_contract(self):
+        parsed = _parse_manager_market_request(
+            "Analise BTC/BRL no mercado Futures da Binance"
+        )
+        self.assertEqual(parsed["market_type"], "futures")
+        self.assertEqual(parsed["futures_symbol"], "BTCUSDT")
+        self.assertIn("não oferece BTCBRL", parsed["contract_mapping_note"])
+
     def test_generic_opportunity_request_does_not_fall_back_to_stale_snapshot(self):
         response = self.client.post(
             "/api/chat",
@@ -207,7 +215,15 @@ class ManagerChatApiTests(unittest.TestCase):
                            "trade_count": 100000},
             "limitations": ["Snapshot público."],
         }
-        with patch("central.server.fetch_futures_context", return_value=context) as fetch:
+        with patch("central.server.fetch_futures_context", return_value=context) as fetch, \
+             patch("central.server.fetch_futures_technical_context", return_value={
+                 "status": "available", "timeframes": {
+                     "1h": {"last_price": 90000, "bias": "altista", "sma20": 89900,
+                            "sma50": 89500, "rsi14": 58, "atr14": 250,
+                            "volume_vs_avg20": 1.4, "taker_buy_ratio": 0.62,
+                            "support_20": 89000, "resistance_20": 90500}
+                 }, "errors": []
+             }):
             response = self.client.post(
                 "/api/chat",
                 json={"conversation_id": self.conversation_id,
@@ -218,7 +234,7 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(response.json()["route"], "futures_context")
         self.assertEqual(response.json()["market_data_source"], "Binance USD-M Futures")
         self.assertEqual(fetch.call_args.args, ("BTCUSDT",))
-        self.assertIn("não análise técnica completa", response.json()["message"]["content"])
+        self.assertIn("ANÁLISE TÉCNICA MULTITIMEFRAME", response.json()["message"]["content"])
         self.assertNotIn("Binance Spot", response.json()["message"]["content"])
 
     def test_manager_chat_runs_market_engine_without_manual_guided_steps(self):

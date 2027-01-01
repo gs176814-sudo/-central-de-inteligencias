@@ -32,7 +32,7 @@ from central.macro_intelligence import MacroDataError, fetch_brazil_macro_snapsh
 from central.learning_engine import create_observation, resolve_observation, summarize_observations, summarize_trade_feedback, summarize_forecast_feedback
 from central.forecast_journal import build_market_forecast
 from central.forecast_evaluation import apply_forecast_evaluation, evaluate_market_forecast, matured_pending_horizons, summarize_forecast_performance
-from central.binance_futures import FuturesDataError, fetch_futures_context
+from central.binance_futures import FuturesDataError, fetch_futures_context, fetch_futures_technical_context
 from central.binance_options import OptionsDataError, fetch_options_context
 from central.kraken_spot import KrakenDataError, fetch_spot_context as fetch_kraken_spot_context, fetch_spot_ohlc as fetch_kraken_spot_ohlc
 from central.okx_spot import OkxDataError, fetch_spot_context as fetch_okx_spot_context, fetch_spot_ohlc as fetch_okx_spot_ohlc
@@ -3241,9 +3241,15 @@ def binance_futures_context(
     symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Return public USD-M Futures mark price, funding rate and open interest."""
+    """Return public USD-M Futures derivatives context and technical candles."""
     try:
-        return fetch_futures_context(symbol)
+        context = fetch_futures_context(symbol)
+        try:
+            context["technical"] = fetch_futures_technical_context(symbol)
+        except (FuturesDataError, ValueError) as technical_exc:
+            context["technical"] = {"status": "unavailable", "timeframes": {},
+                                    "errors": [str(technical_exc)[:180]]}
+        return context
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FuturesDataError as exc:
@@ -3951,7 +3957,9 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     if is_futures:
         return {
             "market_type": "futures", "needs_symbol": False,
-            "requested_symbol": base + "/" + quote, "futures_symbol": compact_symbol,
+            "requested_symbol": base + "/" + quote,
+            "futures_symbol": ("BTCUSDT" if base == "BTC" and quote == "BRL" else compact_symbol),
+            "contract_mapping_note": ("Binance USD-M não oferece BTCBRL; análise será feita no contrato BTCUSDT, com preços e volumes em USDT." if base == "BTC" and quote == "BRL" else None),
             "interval": interval or "1h", "limit": 100, "candidates": [],
         }
 
@@ -4173,6 +4181,11 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
         symbol = market_request["futures_symbol"]
         try:
             context = fetch_futures_context(symbol)
+            try:
+                technical = fetch_futures_technical_context(symbol)
+            except (FuturesDataError, ValueError) as technical_exc:
+                technical = {"status": "unavailable", "timeframes": {},
+                             "errors": [str(technical_exc)[:180]]}
             book = context.get("order_book") or {}
             ticker = context.get("ticker_24h") or {}
             def _futures_fmt(value: Any, digits: int = 8) -> str:
@@ -4181,15 +4194,21 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
                 except (TypeError, ValueError, OverflowError):
                     return "indisponível"
             content = "\n".join([
-                f"CONTEXTO PÚBLICO — BINANCE USD-M FUTURES — {market_request['requested_symbol']}",
+                f"ANÁLISE PÚBLICA — BINANCE USD-M FUTURES — pedido {market_request['requested_symbol']} • contrato real {context.get('symbol', symbol)}",
                 f"Status da coleta: {context.get('status', 'indisponível')} • observado em {context.get('observed_at', 'horário não informado')}.",
-                f"Mark price: {_futures_fmt(context.get('mark_price'))} {market_request['requested_symbol'].split('/')[-1]} • Index price: {_futures_fmt(context.get('index_price'))}.",
+                (market_request.get("contract_mapping_note") or "Contrato solicitado corresponde ao símbolo Futures consultado."),
+                f"Mark price: {_futures_fmt(context.get('mark_price'))} USDT • Index price: {_futures_fmt(context.get('index_price'))} USDT.",
                 f"Basis mark/index: {_futures_fmt(context.get('mark_index_basis_pct'), 4)}% • Funding: {_futures_fmt(context.get('last_funding_rate_pct'), 6)}% • viés de funding: {context.get('funding_bias', 'indisponível')}.",
                 f"Open interest: {_futures_fmt(context.get('open_interest_contracts'), 4)} contratos • notional estimado: {_futures_fmt(context.get('open_interest_notional_usdt_estimate'), 2)} USDT.",
                 f"Livro: spread {_futures_fmt(book.get('spread_bps'), 2)} bps • profundidade bid/ask em 1%: {_futures_fmt(book.get('bid_depth_quote_1pct'), 2)} / {_futures_fmt(book.get('ask_depth_quote_1pct'), 2)} USDT • imbalance {_futures_fmt(book.get('depth_imbalance'), 4)}.",
                 f"Ticker 24h: variação {_futures_fmt(ticker.get('price_change_pct'), 2)}% • volume cotado {_futures_fmt(ticker.get('quote_volume_usdt'), 2)} USDT • negócios {_futures_fmt(ticker.get('trade_count'), 0)}.",
                 "",
-                "Limite desta consulta: contexto de derivativos, não análise técnica completa de candles Futures. Não há base aqui para indicar entrada, stop-loss ou alvo. Open interest e funding não determinam direção isoladamente.",
+                f"ANÁLISE TÉCNICA MULTITIMEFRAME — status {technical.get('status', 'indisponível')}:",
+                *[f"{tf}: preço {_futures_fmt(data.get('last_price'), 2)} USDT • viés {data.get('bias')} • SMA20 {_futures_fmt(data.get('sma20'), 2)} • SMA50 {_futures_fmt(data.get('sma50'), 2)} • RSI14 {_futures_fmt(data.get('rsi14'), 2)} • ATR14 {_futures_fmt(data.get('atr14'), 2)} • volume {_futures_fmt(data.get('volume_vs_avg20'), 2)}x média20 • taker buy {_futures_fmt(data.get('taker_buy_ratio'), 3)} • suporte20 {_futures_fmt(data.get('support_20'), 2)} • resistência20 {_futures_fmt(data.get('resistance_20'), 2)}"
+                  for tf, data in technical.get("timeframes", {}).items()],
+                ("Falhas técnicas: " + " | ".join(technical.get("errors", [])) if technical.get("errors") else ""),
+                "",
+                "A Central deve classificar o cenário por evidências convergentes; funding/OI não definem direção isoladamente. Esta coleta fornece contexto e estrutura técnica, mas não valida uma entrada sem confirmação de preço/risco.",
                 "Execução financeira real: DESABILITADA. Nenhuma ordem foi enviada.",
                 "Limitações: " + " ".join(str(item) for item in context.get("limitations", [])[:4]),
             ])[:4000]
