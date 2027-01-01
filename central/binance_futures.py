@@ -210,9 +210,16 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
     basis_pct = (mark_price / index_price - 1.0) * 100.0 if mark_price is not None and index_price is not None else None
     if open_interest is not None and mark_price is not None:
         notional = open_interest * mark_price
-    if mark_data is None and oi_data is None:
-        raise FuturesDataError("Não foi possível obter mark price/funding nem open interest na API pública de futuros.")
-    status = "available" if mark_data is not None and oi_data is not None else "partial"
+    # Keep the Futures response inspectable even when both core derivatives
+    # endpoints fail. The manager can still evaluate independent Futures
+    # candles/order-book/ticker sources and must expose the exact endpoint errors.
+    core_available = mark_data is not None or oi_data is not None
+    auxiliary_available = order_book is not None or ticker_24h is not None
+    status = (
+        "available" if mark_data is not None and oi_data is not None
+        else "partial" if core_available or auxiliary_available
+        else "unavailable"
+    )
     limitations = [
         "Open interest é um retrato agregado, não revela posição líquida nem direção por si só.",
         "Funding rate é a última taxa informada pela Binance; não é anualizada nem previsão de preço.",
