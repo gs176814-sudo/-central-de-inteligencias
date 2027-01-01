@@ -2406,3 +2406,14 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Mapa externo atualizado com merge e evidências.
 - [ ] Deploy Render `dep-dcrqp19k9phs73c2a5cg` em fila; deploy anterior `dep-dcrqnc6i0phs73c94ha0` ainda aparece `update_in_progress`.
 - [ ] Confirmar nova instância, startup, health 200 e estado LIVE. Não declarar publicado antes dessa evidência.
+
+## Bloqueios que exigem ação do CEO — 01/01/2027
+
+- [x] PR #240 integrada; 656 testes unitários aprovados e web-e2e success.
+- [x] PR #241 integrada; 656 testes unitários aprovados e web-e2e success.
+- [x] Runtime `requests>=2.31.0` incluído em `requirements-central.txt`.
+- [ ] Deploy `dep-dcrqnc6i0phs73c94ha0` permanece preso em `update_in_progress`; o deploy corretivo `dep-dcrqp19k9phs73c2a5cg` está em fila.
+- [ ] Ação manual necessária no Render: abrir https://dashboard.render.com/web/srv-dco4dr4ipgvc73e945r0, entrar em Deploys e cancelar o deploy preso `dep-dcrqnc6i0phs73c94ha0`. Conforme a política documentada do Render, o deploy em fila inicia após o cancelamento.
+- [ ] Após o deploy corretivo LIVE, configurar `CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN` no Environment do Render. Usar fine-grained token restrito a `gs176814-sudo/central-obsidian`, permissão Contents: Read and write. Criar e inserir a credencial diretamente no Render; não enviar token pelo chat.
+- [ ] Depois da variável configurada e novo deploy LIVE, realizar uma análise gráfica na Central e confirmar Neon → outbox → arquivo GitHub, incluindo atualização de avaliação.
+- Evidência Render: documentação de cancelamento e fila de deploys em https://render.com/docs/deploys.
