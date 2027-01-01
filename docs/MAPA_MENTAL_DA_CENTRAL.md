@@ -2367,6 +2367,9 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] O espelho inclui data/hora São Paulo, ativo, timeframe, fonte, decisão, preço, último candle, indicadores presentes, níveis, liquidez e evidências dos agentes; campos ausentes não são inventados.
 - [x] Falha/indisponibilidade GitHub não interrompe a análise: registro fica pendente no outbox. Neon permanece fonte operacional da verdade.
 - [x] Endpoints autenticados de status e reenvio: `GET /api/market/forecasts/exports` e `POST /api/market/forecasts/exports/sync`.
+- [x] Cada atualização de avaliação gera evento append-only separado, ligado ao ID da previsão original; o snapshot inicial não é sobrescrito no mapa externo.
+- [x] O outbox aceita eventos de análise e de avaliação; reenvio idempotente usa marcador exclusivo por evento.
+- [x] Acesso ao histórico de previsões também tenta reenviar até cinco eventos pendentes, além de cada nova análise e do endpoint explícito de sync.
 - [x] Testes adicionados para renderização, ausência de token, idempotência, escrita GitHub simulada, outbox e persistência via GET.
 - [ ] Aguardar CI completo da PR #240; corrigir todas as falhas antes de integrar.
 - [ ] Configurar no Render `CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN` com fine-grained token restrito ao repositório `gs176814-sudo/central-obsidian` e permissão Contents: Read and write. Não guardar token no código, no mapa ou no chat.
