@@ -493,3 +493,33 @@ Limite: consulta Futures nesta correção apresenta contexto público de derivat
 - [ ] Registrar resultados reais e limitações; nenhuma ordem real ou posição simulada deve ser aberta automaticamente.
 
 Estado da PR #232: integrada (merge `f80b19d78e1fa26e886f3a328f582cc01ddbd477`); CI aprovado (640 testes); Render deploy `dep-dcrb3s0n74is739hhtk0` LIVE; GET `/` e `/health` HTTP 200; sem logs error/fatal no intervalo pós-deploy.
+
+
+## Pendências atuais e separação por dispositivo — 01/01/2027
+
+### Executado sem depender do PC
+- [x] PR #233 integrada (merge `3f25e0d70fe2f16068ac882ce8dad2119a8a016e`).
+- [x] CI #53078808498 aprovado: unit-tests e web-e2e; verificações responsivas desktop/mobile concluídas.
+- [x] Render deploy `dep-dcrp2bqvcj2c7381r370` LIVE no commit acima; serviço ativo, AutoDeploy OFF e health check `/health` configurado.
+- [x] Mapa canônico e espelho do repositório atualizados com os estados e limites comprovados.
+
+### CEO pode fazer pelo Android, sem computador
+- [ ] Abrir https://central-de-inteligencias-2vea.onrender.com e autenticar.
+- [ ] Executar análise de BTC/USDT e verificar se o gráfico mostra candles e linhas de suporte/resistência; se a janela for classificada como consolidação, verificar o destaque amarelo.
+- [ ] Executar uma análise em outro ativo/timeframe e confirmar fonte, corretora, timeframe, preço e horário dos candles.
+- [ ] Testar o chat do Gerente-Geral: pedir análise e depois uma proposta simulada com stop e alvo; confirmar que nenhuma operação é aberta sem confirmação.
+- [ ] Conferir o painel de paper trading e registrar qualquer erro visual ou dado divergente.
+- [ ] Se já possuir CSV exportado da IQ Option ou Quotex no celular, poderá enviá-lo pelo fluxo de importação da Central; caso não tenha, essa exportação/importação pode ficar para depois.
+
+### Depende do computador Windows ou de acesso específico
+- [ ] MT5: abrir terminal e ponte local no Windows e resolver o IPC timeout; o celular não consegue substituir essa ponte local.
+- [ ] Teste de integração da ponte MT5 com snapshots recentes.
+- [ ] Testes completos de corretora/plataforma que dependam de exportação CSV ainda não disponível no celular.
+
+### Engenharia ainda executável remotamente pela equipe
+- [ ] Evoluir suportes/resistências de extremos da janela para zonas por pivôs, agrupamento, toques e rejeições; acrescentar testes e novo CI.
+- [ ] Validar endpoint `/health` por chamada HTTP externa após deploy; estado `live` não é, isoladamente, evidência de HTTP 200.
+- [ ] Executar testes funcionais autenticados no Render e verificar persistência integrada Render → Neon.
+- [ ] Consolidar backlog histórico duplicado sem apagar evidências de testes, merges ou bloqueios anteriores.
+
+Limites: execução real continua desabilitada. Não enviar API keys, secrets ou credenciais no chat. A validação visual pelo Android é a única ação do CEO necessária agora; as demais tarefas remotas continuam sob execução técnica.
