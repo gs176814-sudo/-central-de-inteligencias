@@ -129,9 +129,23 @@ class BinanceFuturesContextTests(unittest.TestCase):
         self.assertIsNone(result["ticker_24h"])
         self.assertEqual(result["data_quality"]["ticker_24h"],"unavailable")
 
+    @patch("central.binance_futures.urlopen")
+    def test_btcbrl_request_routes_to_real_btcusdt_contract(self, mocked):
+        mocked.side_effect=lambda request,timeout=6: response_for(request)
+        result=fetch_futures_context("BTCBRL")
+        self.assertEqual(result["requested_symbol"],"BTCBRL")
+        self.assertEqual(result["symbol"],"BTCUSDT")
+        self.assertEqual(result["contract_mapping"]["contract"],"BTCUSDT")
+        self.assertIn("USDT",result["contract_mapping"]["reason"])
+
     @patch("central.binance_futures.urlopen",side_effect=URLError("offline"))
-    def test_both_core_endpoints_unavailable_raise_safe_error(self,mocked):
-        with self.assertRaises(FuturesDataError): fetch_futures_context("BTCUSDT")
+    def test_all_derivatives_endpoints_unavailable_return_diagnostic_status(self,mocked):
+        result = fetch_futures_context("BTCUSDT")
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["data_quality"]["mark_funding"], "unavailable")
+        self.assertEqual(result["data_quality"]["open_interest"], "unavailable")
+        self.assertTrue(any("Falha de rede" in item for item in result["limitations"]))
+        self.assertEqual(result["execution"], "disabled")
 
     @patch("central.binance_futures.urlopen")
     def test_rejects_invalid_symbol_before_network(self,mocked):
