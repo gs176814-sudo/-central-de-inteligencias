@@ -2389,3 +2389,11 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Após deploy, verificar migração aditiva da tabela outbox no Neon e rotas autenticadas de status/sync.
 - [ ] Configurar no Render a variável secreta `CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN` (fine-grained, somente repositório `gs176814-sudo/central-obsidian`, Contents read/write).
 - [ ] Executar uma análise gráfica autenticada e confirmar registro Neon → outbox → GitHub; depois confirmar também evento de avaliação.
+
+## Correção de dependência da imagem de produção — PR #241 — 01/01/2027
+
+- [x] Revisão do `Dockerfile.central` confirmou que o runtime instala `requirements-central.txt`, separado das dependências completas de teste.
+- [x] Identificado que `requests` era importado pelo novo módulo `central.analysis_export`, mas não constava em `requirements-central.txt`; por isso o CI unitário isolado não garantia a inicialização da imagem Docker.
+- [x] PR #241 criada: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/241; adiciona `requests>=2.31.0` ao conjunto de dependências de produção.
+- [ ] CI da PR #241 ainda em execução; não integrar até o resultado final.
+- [ ] O deploy #240 permanece em `update_in_progress`; não marcar LIVE. Após merge da PR #241, publicar novamente a main e verificar startup/health 200.
