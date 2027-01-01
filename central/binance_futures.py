@@ -135,21 +135,91 @@ def _parse_ticker_24h(payload: Any, symbol: str) -> dict[str, Any]:
     }
 
 
+
+def _parse_futures_klines(payload: Any, interval: str) -> dict[str, Any]:
+    """Summarize closed USD-M candles with price structure and taker-volume evidence."""
+    if not isinstance(payload, list):
+        raise FuturesDataError(f"Resposta de candles Futures inválida ({interval}).")
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    rows = []
+    for row in payload:
+        if not isinstance(row, (list, tuple)) or len(row) < 11:
+            continue
+        try:
+            close_time = int(row[6])
+            if close_time >= now_ms:
+                continue
+            rows.append({
+                "open_time": int(row[0]), "close_time": close_time,
+                "open": _finite_number(row[1], "kline open", positive=True),
+                "high": _finite_number(row[2], "kline high", positive=True),
+                "low": _finite_number(row[3], "kline low", positive=True),
+                "close": _finite_number(row[4], "kline close", positive=True),
+                "volume_contracts": _finite_number(row[5], "kline volume", nonnegative=True),
+                "taker_buy_base": _finite_number(row[9], "taker buy base", nonnegative=True),
+            })
+        except (TypeError, ValueError, FuturesDataError):
+            continue
+    if len(rows) < 20:
+        raise FuturesDataError(f"Candles Futures fechados insuficientes ({interval}): {len(rows)}.")
+    closes = [r["close"] for r in rows]
+    gains, losses = [], []
+    for prev, cur in zip(closes[-15:-1], closes[-14:]):
+        delta = cur - prev
+        gains.append(max(delta, 0.0)); losses.append(max(-delta, 0.0))
+    avg_gain, avg_loss = sum(gains) / 14, sum(losses) / 14
+    rsi = 100.0 if avg_loss == 0 and avg_gain > 0 else 50.0 if avg_loss == 0 else 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+    last, previous = rows[-1], rows[-2]
+    avg_volume = sum(r["volume_contracts"] for r in rows[-20:]) / 20
+    sma20 = sum(closes[-20:]) / 20
+    sma50 = sum(closes[-50:]) / 50 if len(closes) >= 50 else None
+    structure = "bullish" if sma50 and last["close"] > sma20 > sma50 else "bearish" if sma50 and last["close"] < sma20 < sma50 else "mixed"
+    return {
+        "status": "available", "interval": interval, "closed_candles": len(rows),
+        "last_close": last["close"], "last_candle_close_at": _iso_ms(last["close_time"], "klineCloseTime"),
+        "change_pct": (last["close"] / previous["close"] - 1.0) * 100.0,
+        "sma20": sma20, "sma50": sma50, "rsi14_simple": rsi, "structure": structure,
+        "support_lookback": min(r["low"] for r in rows[-50:]),
+        "resistance_lookback": max(r["high"] for r in rows[-50:]),
+        "last_volume_contracts": last["volume_contracts"],
+        "volume_vs_20_average": last["volume_contracts"] / avg_volume if avg_volume > 0 else None,
+        "taker_buy_ratio": last["taker_buy_base"] / last["volume_contracts"] if last["volume_contracts"] > 0 else None,
+        "limitations": ["RSI14 usa média simples de ganhos/perdas, não Wilder RSI.",
+                        "Suporte/resistência são extremos do lookback, não zonas institucionais.",
+                        "Volume de contratos e taker buy não identificam posições líquidas nem garantem direção."],
+    }
+
+
+def _resolve_futures_symbol(requested: str) -> tuple[str, str | None]:
+    """Resolve a user-facing BTC/BRL request to an actually listed USD-M contract."""
+    raw = str(requested or "").strip().upper()
+    if raw in {"BTC/BRL", "BTC-BRL", "BTCBRL"}:
+        return "BTCUSDT", "Binance USD-M não lista contrato BTCBRL. A análise usa BTCUSDT perpetual; valores em USDT não equivalem a BTC/BRL. Conversão para BRL exige câmbio USDT/BRL independente."
+    # Do not silently normalize malformed pairs such as BTC/USDT; callers must
+    # pass a listed contract symbol or the one explicitly supported BRL alias.
+    return raw, None
+
+
 def fetch_futures_context(symbol: str) -> dict[str, Any]:
     """Fetch public USD-M mark/funding, open interest, order-book depth and 24h ticker."""
-    symbol = str(symbol or "").strip().upper()
+    requested_symbol = str(symbol or "").strip().upper()
+    symbol, quote_mapping_note = _resolve_futures_symbol(requested_symbol)
     if not SYMBOL_PATTERN.fullmatch(symbol):
-        raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
+        raise ValueError("Símbolo inválido. Use BTC/BRL para a referência BTCUSDT perpetual ou um contrato USD-M listado.")
     query = urlencode({"symbol": symbol})
     endpoints = {
         "mark": MARK_PRICE_URL + "?" + query,
         "open_interest": OPEN_INTEREST_URL + "?" + query,
         "order_book": BASE_URL + "/fapi/v1/depth?" + urlencode({"symbol": symbol, "limit": 20}),
         "ticker_24h": BASE_URL + "/fapi/v1/ticker/24hr?" + query,
+        "klines_15m": BASE_URL + "/fapi/v1/klines?" + urlencode({"symbol": symbol, "interval": "15m", "limit": 100}),
+        "klines_1h": BASE_URL + "/fapi/v1/klines?" + urlencode({"symbol": symbol, "interval": "1h", "limit": 100}),
+        "klines_4h": BASE_URL + "/fapi/v1/klines?" + urlencode({"symbol": symbol, "interval": "4h", "limit": 100}),
+        "klines_1d": BASE_URL + "/fapi/v1/klines?" + urlencode({"symbol": symbol, "interval": "1d", "limit": 100}),
     }
     results: dict[str, Any] = {}
     errors: list[str] = []
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=8) as executor:
         futures = {name: executor.submit(_fetch_json, url) for name, url in endpoints.items()}
         for name, future in futures.items():
             try:
@@ -207,8 +277,16 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
     basis_pct = (mark_price / index_price - 1.0) * 100.0 if mark_price is not None and index_price is not None else None
     if open_interest is not None and mark_price is not None:
         notional = open_interest * mark_price
-    if mark_data is None and oi_data is None:
-        raise FuturesDataError("Não foi possível obter mark price/funding nem open interest na API pública de futuros.")
+    technical = {}
+    for interval in ("15m", "1h", "4h", "1d"):
+        key = "klines_" + interval
+        if key in results:
+            try:
+                technical[interval] = _parse_futures_klines(results[key], interval)
+            except FuturesDataError as exc:
+                errors.append(f"{key}: {str(exc)[:120]}")
+    if mark_data is None and oi_data is None and not technical:
+        raise FuturesDataError("Não foi possível obter mark price/funding, open interest nem candles na API pública de futuros.")
     status = "available" if mark_data is not None and oi_data is not None else "partial"
     limitations = [
         "Open interest é um retrato agregado, não revela posição líquida nem direção por si só.",
@@ -220,7 +298,9 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
     if errors:
         limitations.append("Uma ou mais fontes públicas de futuros falharam ou foram rejeitadas: " + " | ".join(errors))
     return {
-        "status": status, "symbol": symbol, "market": "Binance USD-M Futures",
+        "status": status, "symbol": symbol, "requested_symbol": requested_symbol,
+        "contract_symbol": symbol, "quote_mapping_note": quote_mapping_note,
+        "market": "Binance USD-M Futures",
         "source": "Binance USD-M Futures public market-data API",
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "mark_price": mark_price, "index_price": index_price,
@@ -231,6 +311,7 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
         "mark_data_at": mark_data_at, "open_interest_contracts": open_interest,
         "open_interest_notional_usdt_estimate": round(notional, 8) if notional is not None else None,
         "open_interest_data_at": oi_data_at, "order_book": order_book, "ticker_24h": ticker_24h,
+        "technical": technical,
         "data_quality": {
             "mark_funding": "available" if mark_data is not None else "unavailable",
             "open_interest": "available" if oi_data is not None else "unavailable",
