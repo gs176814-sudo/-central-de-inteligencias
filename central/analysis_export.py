@@ -168,7 +168,7 @@ def append_analysis_to_github(record: dict, token: str | None = None) -> dict:
             return {"status": "exported", "commit_sha": None, "already_present": True}
         updated = existing.rstrip() + "\n\n" + entry
         payload = {
-            "message": f"Registro gráfico automático: {record.get('symbol', 'ativo')} {record.get('interval', '')}".strip()[:120],
+            "message": f"Registro gráfico automático: {forecast.get('symbol', 'ativo')} {forecast.get('interval', '')}".strip()[:120],
             "content": base64.b64encode(updated.encode("utf-8")).decode("ascii"),
             "sha": sha,
             "branch": branch,
