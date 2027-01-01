@@ -3951,7 +3951,12 @@ def _parse_manager_market_request(message: str) -> dict[str, Any] | None:
     if is_futures:
         return {
             "market_type": "futures", "needs_symbol": False,
-            "requested_symbol": base + "/" + quote, "futures_symbol": compact_symbol,
+            "requested_symbol": base + "/" + quote,
+            "futures_symbol": "BTCUSDT" if compact_symbol == "BTCBRL" else compact_symbol,
+            "futures_quote_mapping_note": (
+                "BTC/BRL não possui contrato USD-M direto na Binance; usando BTCUSDT perpetual como referência, cotado em USDT."
+                if compact_symbol == "BTCBRL" else None
+            ),
             "interval": interval or "1h", "limit": 100, "candidates": [],
         }
 
@@ -4188,8 +4193,13 @@ def manager_chat(payload: ManagerChatInput, _: str = Depends(require_ceo)) -> di
                 f"Open interest: {_futures_fmt(context.get('open_interest_contracts'), 4)} contratos • notional estimado: {_futures_fmt(context.get('open_interest_notional_usdt_estimate'), 2)} USDT.",
                 f"Livro: spread {_futures_fmt(book.get('spread_bps'), 2)} bps • profundidade bid/ask em 1%: {_futures_fmt(book.get('bid_depth_quote_1pct'), 2)} / {_futures_fmt(book.get('ask_depth_quote_1pct'), 2)} USDT • imbalance {_futures_fmt(book.get('depth_imbalance'), 4)}.",
                 f"Ticker 24h: variação {_futures_fmt(ticker.get('price_change_pct'), 2)}% • volume cotado {_futures_fmt(ticker.get('quote_volume_usdt'), 2)} USDT • negócios {_futures_fmt(ticker.get('trade_count'), 0)}.",
+                f"Contrato e cotação: {context.get('contract_symbol', symbol)} • {context.get('quote_mapping_note') or market_request.get('futures_quote_mapping_note') or 'contrato solicitado diretamente'}.",
+                *[
+                    f"Análise técnica Futures {tf}: estrutura {item.get('structure')} • fechamento {_futures_fmt(item.get('last_close'), 2)} • variação da última vela {_futures_fmt(item.get('change_pct'), 3)}% • SMA20/50 {_futures_fmt(item.get('sma20'), 2)}/{_futures_fmt(item.get('sma50'), 2)} • RSI14 simples {_futures_fmt(item.get('rsi14_simple'), 1)} • suporte/resistência lookback {_futures_fmt(item.get('support_lookback'), 2)}/{_futures_fmt(item.get('resistance_lookback'), 2)} • volume/ média20 {_futures_fmt(item.get('volume_vs_20_average'), 2)}x • taker buy {_futures_fmt(item.get('taker_buy_ratio'), 3)}."
+                    for tf, item in (context.get("technical") or {}).items()
+                ],
                 "",
-                "Limite desta consulta: contexto de derivativos, não análise técnica completa de candles Futures. Não há base aqui para indicar entrada, stop-loss ou alvo. Open interest e funding não determinam direção isoladamente.",
+                "Limite: indicadores e extremos são evidências, não previsões. Oportunidade, entrada, stop e alvo exigem alinhamento contextual de estrutura, volume, liquidez, funding e risco; dados ausentes não devem ser inventados.",
                 "Execução financeira real: DESABILITADA. Nenhuma ordem foi enviada.",
                 "Limitações: " + " ".join(str(item) for item in context.get("limitations", [])[:4]),
             ])[:4000]
