@@ -2215,3 +2215,23 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Logs pós-deploy: startup completo, GET `/` HTTP 200, `/health` HTTP 200; consulta de níveis error/fatal no intervalo pós-deploy retornou zero eventos.
 - [ ] CEO: teste autenticado hoje enviando exatamente `EURUSD procura oportunidades` sem timeframe; confirmar períodos retornados, fonte MT5, timestamps e coordenação das três etapas.
 - [ ] CEO: teste separado de IQ Option ou Quotex após importar CSV próprio; confirmar que notícias/macro não bloqueiam a leitura gráfica.
+
+
+## Registro operacional — 31/12/2026 — MT5 IPC timeout e diagnóstico Binance
+
+### Ponte MT5 local
+- [x] Usuário executou `run.bat` em `C:\\mt5_bridge`; a ponte retornou `Não foi possível conectar ao terminal MT5: (-10005, 'IPC timeout')`.
+- [x] Confirmado Python 3.11.9 x64 no ambiente virtual e pacote MetaTrader5 5.0.6231 instalado.
+- [x] Confirmado terminal `C:\\Program Files\\MetaTrader 5\\terminal64.exe` em execução (processo observado anteriormente).
+- [x] Tentativas de inicialização automática e com caminho explícito, timeout de 15s e 30s, retornaram `(-10005, 'IPC timeout')`; não repetir essas mesmas tentativas sem alterar a condição do teste.
+- [ ] Diagnosticar incompatibilidade IPC/privilégios/instância do terminal e validar ping/snapshot ponta a ponta. Usuário pausou temporariamente o MT5 para priorizar consulta cripto; nenhuma conexão MT5 funcional foi comprovada.
+
+### Binance — restrição de acesso regional
+- [x] Histórico de testes registra respostas HTTP 451 em endpoints Binance a partir do ambiente/região de hospedagem, indicando restrição de elegibilidade/acesso regional para a rota testada.
+- [x] Testes anteriores de Cloudflare Worker registraram resposta 200 em uma rota pública alternativa e 403 em outras rotas Binance; isso não comprova disponibilidade geral nem autoriza contornar restrições.
+- [ ] Reproduzir diagnóstico controlado diretamente do backend Render, identificando endpoint, status HTTP, timestamp e corpo sanitizado, sem registrar chaves ou dados sensíveis.
+- [ ] Separar claramente: (a) API pública de dados de mercado; (b) API privada autenticada; (c) endpoints Spot; (d) USD-M Futures. Não presumir que falha de uma rota implica indisponibilidade de todas.
+- [ ] Verificar documentação e elegibilidade oficial da Binance para a região/conta. Não usar VPN, proxy, Worker ou roteamento para mascarar localização ou contornar bloqueio/regra regional.
+- [ ] Se o acesso Binance não for permitido ou continuar indisponível, manter fallback transparente e isolado para OKX/Kraken, exibindo a venue realmente consultada; não rotular dados de outra corretora como Binance.
+- [ ] Se acesso público permitido estiver disponível, corrigir a integração oficial no backend com timeout, retry/backoff, tratamento de 403/451, proveniência e testes por endpoint; nunca expor API keys.
+- Segurança: execução financeira real permanece desabilitada; nenhuma ordem real enviada.
