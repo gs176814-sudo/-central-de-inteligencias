@@ -2290,3 +2290,20 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] PR #234 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/234
 - [ ] CI run `53133758320` ainda sem conclusão observada; não integrar nem publicar até unit-tests e web-e2e verdes e revisão final.
 - [ ] A validação estatística dos parâmetros (tolerância de 0,35%, pivô 2+2 candles e força por número de toques) ainda não foi realizada; manter como heurística experimental.
+
+
+
+## PR #235 — análise técnica de Binance USD-M Futures e roteamento BTC/BRL — em validação — 01/01/2027
+
+- [x] Confirmado por Exchange Information público que a Binance USD-M lista BTCUSDT Perpetual, mas não lista contrato BTCBRL Perpetual.
+- [x] Criada PR #235: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/235 — branch `feat/futures-brl-routing-technical-analysis`, head `049da3ab924954df343cadf2b76870c87868e935`.
+- [x] O pedido BTC/BRL é roteado para BTCUSDT Perpetual, com aviso explícito de que a cotação permanece em USDT; não inventar conversão para BRL.
+- [x] Implementada coleta de candles USD-M Futures fechados em 15m, 1h, 4h e 1d e cálculo de SMA20/50, RSI14 simples, estrutura, extremos de suporte/resistência, volume relativo à média de 20 candles e taker-buy ratio.
+- [x] Resposta do Gerente-Geral e painel Futures foram ampliados para mostrar contrato real, incompatibilidade de cotação e evidências técnicas multi-timeframe.
+- [x] Execução real permanece desabilitada; a mudança é somente para dados públicos de mercado.
+- [ ] CI run `53135667726` ainda estava em execução na última verificação; aguardar `unit-tests` e `web-e2e` verdes e revisar falhas antes de integrar.
+- [ ] Após CI, fazer revisão crítica do cálculo de candles fechados, indicadores e apresentação; integrar somente com evidência.
+- [ ] Publicar manualmente no Render (AutoDeploy OFF) após merge e validar endpoints.
+- [ ] Adicionar fonte independente e verificável de USDT/BRL antes de apresentar qualquer preço convertido para reais.
+- [ ] Separar no produto elegibilidade de conta/execução da disponibilidade de dados públicos: a possibilidade de analisar dados públicos Futures não significa que uma conta brasileira esteja autorizada ou habilitada a operar Futuros na Binance.
+- Limitação: o mapeamento BTC/BRL → BTCUSDT é proxy analítico, não contrato BTCBRL, nem conversão cambial. Os indicadores são evidências técnicas heurísticas; não são estratégia validada nem garantia de rentabilidade.
