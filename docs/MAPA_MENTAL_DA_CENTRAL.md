@@ -2235,3 +2235,16 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Se o acesso Binance não for permitido ou continuar indisponível, manter fallback transparente e isolado para OKX/Kraken, exibindo a venue realmente consultada; não rotular dados de outra corretora como Binance.
 - [ ] Se acesso público permitido estiver disponível, corrigir a integração oficial no backend com timeout, retry/backoff, tratamento de 403/451, proveniência e testes por endpoint; nunca expor API keys.
 - Segurança: execução financeira real permanece desabilitada; nenhuma ordem real enviada.
+
+
+## Atualização regulatória Binance Brasil — fonte oficial verificada em 31/12/2026
+
+- [x] FAQ oficial Binance Brasil consultada: https://www.binance.com/pt-BR/support/faq/detail/d79576b30c8240118a043129e0c21398 (publicada em 08/10/2026; atualizada em 23/12/2026).
+- [x] A Binance declara que não oferece serviços de derivativos, incluindo Futuros, a residentes no Brasil pela conta brasileira.
+- [x] A FAQ descreve acesso a Futuros apenas por conta internacional separada da entidade ADGM, sujeita a termos e enquadramento regulatório próprios; isso não deve ser presumido para a conta do CEO.
+- [x] A conta brasileira migrou para a estrutura Binance Brasil; a FAQ descreve restrições para produtos como Margem e outros serviços.
+- [ ] CEO confirmar se possui somente a conta brasileira ou também uma conta internacional separada ADGM. Não pedir API Key/Secret nem dados sensíveis.
+- [ ] Separar na Central o estado de elegibilidade: Spot público/privado, Futuros, Margem e Opções, sem inferir disponibilidade de um produto a partir de outro.
+- [ ] Para Futuros/Margem/Opções, não habilitar chamadas nem sugerir uso por conta brasileira quando o produto não estiver disponível; não tentar contornar HTTP 451/403 com VPN, proxy ou troca de domínio para mascarar localização.
+- [ ] Diagnosticar Binance Spot separadamente, pois a restrição oficial de Futuros não prova que o acesso público Spot esteja indisponível. Validar no Render, por endpoint, com status HTTP e timestamp sanitizados.
+- [ ] Se Spot falhar por bloqueio regional ou de rede, preservar alternativa oficial OKX/Kraken com identificação explícita da corretora; nunca atribuir dados dessas fontes à Binance.
