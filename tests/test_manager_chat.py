@@ -227,7 +227,7 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(response.json()["route"], "futures_context")
         self.assertEqual(response.json()["market_data_source"], "Binance USD-M Futures")
         self.assertEqual(fetch.call_args.args, ("BTCUSDT",))
-        self.assertIn("não análise técnica completa", response.json()["message"]["content"])
+        self.assertIn("indicadores e extremos são evidências", response.json()["message"]["content"])
         self.assertNotIn("Binance Spot", response.json()["message"]["content"])
 
     def test_manager_chat_runs_market_engine_without_manual_guided_steps(self):
