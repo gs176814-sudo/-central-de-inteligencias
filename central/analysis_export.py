@@ -103,6 +103,34 @@ def render_analysis_entry(record: dict) -> str:
     return "\n".join(lines)
 
 
+def render_evaluation_entry(event: dict) -> str:
+    """Render an evaluation revision as a new entry linked to its immutable forecast."""
+    forecast = event.get("forecast") if isinstance(event.get("forecast"), dict) else {}
+    forecast_id = str(forecast.get("id") or "")
+    event_id = str(event.get("event_id") or "")
+    if not forecast_id or not event_id:
+        raise ValueError("Evento de avaliação sem identificadores.")
+    evaluation = forecast.get("evaluation") if isinstance(forecast.get("evaluation"), dict) else {}
+    lines = [
+        f"<!-- central-forecast-evaluation:{event_id} -->",
+        f"#### Atualização de desempenho — {forecast.get('symbol', 'ativo')} / {forecast.get('interval', 'timeframe')}",
+        "",
+        f"- **ID da análise original:** `{forecast_id}`",
+        f"- **Avaliado em:** {_local_date(forecast.get('updated_at'))}",
+        f"- **Status geral:** {forecast.get('evaluation_status', 'não informado')}",
+    ]
+    for horizon, result in evaluation.items():
+        if not isinstance(result, dict):
+            continue
+        lines.append(
+            f"- **{horizon}:** status={result.get('status', 'não informado')}; "
+            f"preço observado={result.get('observed_price')}; retorno={result.get('return_pct')}%; "
+            f"avaliado em={result.get('evaluated_at')}"
+        )
+    lines.extend(["", "_Atualização append-only: não altera o snapshot original da análise._", ""])
+    return "\n".join(lines)
+
+
 def append_analysis_to_github(record: dict, token: str | None = None) -> dict:
     """Append one idempotent entry to the configured GitHub Markdown file."""
     token = (token or os.getenv("CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN", "")).strip()
@@ -119,8 +147,13 @@ def append_analysis_to_github(record: dict, token: str | None = None) -> dict:
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    entry = render_analysis_entry(record)
-    marker = f"<!-- central-forecast:{record['id']} -->"
+    is_evaluation = record.get("event_type") == "evaluation_update"
+    forecast = record.get("forecast") if is_evaluation and isinstance(record.get("forecast"), dict) else record
+    entry = render_evaluation_entry(record) if is_evaluation else render_analysis_entry(forecast)
+    marker = (
+        f"<!-- central-forecast-evaluation:{record['event_id']} -->"
+        if is_evaluation else f"<!-- central-forecast:{record['id']} -->"
+    )
     for attempt in range(3):
         response = requests.get(url, headers=headers, params={"ref": branch}, timeout=12)
         if response.status_code != 200:
