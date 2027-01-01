@@ -2269,3 +2269,12 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Deploy Render `dep-dcrp2bqvcj2c7381r370` iniciado para o merge commit; aguardar estado `live` e validar `/health` antes de marcar publicação concluída.
 - [ ] Melhorar a análise estrutural além dos extremos da janela: pivôs, agrupamento de zonas, toques/rejeições e validação histórica; overlays atuais não representam zonas institucionais confirmadas.
 - [ ] Validação autenticada do gráfico no dispositivo do CEO ainda pendente.
+
+
+## Confirmação de publicação — PR #233 — 01/01/2027
+
+- [x] Deploy Render `dep-dcrp2bqvcj2c7381r370` finalizado com estado `live` no commit `3f25e0d70fe2f16068ac882ce8dad2119a8a016e` às `2027-01-01T11:43:03Z`.
+- [x] Serviço Render ativo, branch `main`, AutoDeploy `off`, health check configurado em `/health`.
+- [ ] Resposta HTTP do endpoint `/health` ainda não foi confirmada por uma chamada externa nesta sessão; não confundir estado `live` com health 200.
+- [ ] CEO pode validar pelo Android: abrir o app, autenticar, executar análise BTC/USDT e confirmar gráfico com candles, suporte, resistência e faixa de consolidação quando aplicável.
+- [ ] Próxima engenharia autônoma: evoluir extremos simples para zonas baseadas em pivôs, agrupamento, toques/rejeições e evidência estatística.
