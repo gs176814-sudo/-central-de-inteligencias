@@ -523,3 +523,13 @@ Estado da PR #232: integrada (merge `f80b19d78e1fa26e886f3a328f582cc01ddbd477`);
 - [ ] Consolidar backlog histórico duplicado sem apagar evidências de testes, merges ou bloqueios anteriores.
 
 Limites: execução real continua desabilitada. Não enviar API keys, secrets ou credenciais no chat. A validação visual pelo Android é a única ação do CEO necessária agora; as demais tarefas remotas continuam sob execução técnica.
+
+
+## CEO — validação da análise BTC/BRL Futures — 01/01/2027
+- [ ] Aguardar PR #235 (https://github.com/gs176814-sudo/-central-de-inteligencias/pull/235) passar CI, merge e deploy Render.
+- [ ] Após publicação, no Android abrir Inteligência de Mercado → Futuros, digitar BTCBRL e consultar; confirmar que a Central informa contrato BTCUSDT Perpetual, cotação USDT e não apresenta USDT como BRL.
+- [ ] No chat do Gerente-Geral pedir: `Analise BTC/BRL no mercado Futures da Binance`; conferir evidências 15m, 1h, 4h e 1d, funding, open interest, volume e liquidez.
+- [ ] Informar eventual divergência de timeframe, timestamp, preço ou erro visual. Nenhuma ordem deve ser enviada.
+- [ ] Não tentar operar Binance Futures com conta brasileira sem elegibilidade/regra oficial confirmada; análise pública e permissão de execução são estados distintos.
+- [ ] Conversão para BRL continua pendente até integração de fonte pública independente USDT/BRL.
+- Status atual: PR #235 aberta; CI #53135667726 em andamento; não publicada.
