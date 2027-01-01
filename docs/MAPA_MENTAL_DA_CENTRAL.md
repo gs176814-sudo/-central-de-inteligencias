@@ -2338,3 +2338,21 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Nenhum proxy, VPN, Worker ou troca de host para mascarar localização/contornar restrição Binance.
 - [x] Execução real permanece desabilitada; Futures são operados manualmente pelo usuário.
 - [ ] Não declarar análise CoinBoss operacionalmente validada até o teste autenticado retornar dados atuais no Render.
+
+
+## Validação funcional CoinBoss pelo CEO e melhoria de auditoria — 01/01/2027
+
+- [x] CEO repetiu a consulta `Análise de BTCUSDT em Futuros` após deploy #238.
+- [x] Binance USD-M continuou HTTP 451, sem fallback Spot e sem tentativa de contornar elegibilidade.
+- [x] CoinBoss retornou status `available` para 1h, 4h e 1d; os três timeframes trouxeram candles e indicadores. Isso comprova funcionamento funcional inicial do fallback no ambiente publicado para BTC.
+- [x] Evidência de frescor da consulta: 1h e 4h tinham idade de 2.641–2.642 segundos (~44 minutos); 1d tinha idade de 45.842 segundos (~12h44). São candles fechados, não preço em tempo real. A saída anterior não mostrava o timestamp exato do último candle.
+- [x] Leitura observada: RSI 47,71 / 52,02 / 48,47; volume relativo 0,62x / 0,39x / 1,17x; vieses classificados como misto/lateral nos três períodos. Preço intraday entre SMA20 e SMA50; diária acima SMA20 e abaixo SMA50.
+- [x] Resultado não oferece confirmação direcional. Não há taker-buy, livro, spread, funding ou OI utilizáveis da Binance; nenhum desses dados deve ser inferido a partir dos candles CoinBoss.
+- [x] PR #239 integrada: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/239; merge commit `462143cbd2240ceaafd09b6819c99eeed6dc6b51`.
+- [x] CI #239: `unit-tests` success; job `web-e2e` success, mas etapas reais de browser foram skipped porque não houve mudança de interface.
+- [x] Render deploy `dep-dcrq1jgm7kps73a8kc60`, commit `462143cbd2240ceaafd09b6819c99eeed6dc6b51`, status LIVE em `2027-01-01T12:49:45Z`.
+- [x] Saída do Gerente-Geral aprimorada para mostrar timestamp exato do último candle fechado, idade em minutos, status individual por timeframe, venue não identificada por candle, confiança limitada pela proveniência e unidade do volume (ativo-base).
+- [ ] CEO deve fazer uma última consulta após deploy #239 para confirmar que a nova saída exibe timestamp e idade em minutos. A consulta anterior confirma #238, não a nova formatação #239.
+- [ ] Ainda falta validar estatisticamente os indicadores e testar outros ativos. BTC é o único ativo confirmado por teste funcional do CEO.
+- [ ] Fonte CoinBoss não substitui o livro Futures: spread, profundidade, imbalance, fluxo agressor, funding e OI seguem indisponíveis quando Binance 451.
+- [ ] Não classificar a etapa completa de inteligência Futures enquanto não houver fontes auditáveis e atuais para microestrutura/derivativos e validação de precisão fora da amostra.
