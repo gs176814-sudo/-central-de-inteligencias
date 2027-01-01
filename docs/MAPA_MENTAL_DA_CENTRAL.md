@@ -2278,3 +2278,15 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Resposta HTTP do endpoint `/health` ainda não foi confirmada por uma chamada externa nesta sessão; não confundir estado `live` com health 200.
 - [ ] CEO pode validar pelo Android: abrir o app, autenticar, executar análise BTC/USDT e confirmar gráfico com candles, suporte, resistência e faixa de consolidação quando aplicável.
 - [ ] Próxima engenharia autônoma: evoluir extremos simples para zonas baseadas em pivôs, agrupamento, toques/rejeições e evidência estatística.
+
+
+## PR #234 — zonas de suporte/resistência por pivôs — em validação — 01/01/2027
+
+- [x] Criada branch `feat/pivot-cluster-support-resistance-zones` a partir do merge da PR #233.
+- [x] Implementada detecção de pivôs confirmados com dois candles à direita, agrupamento por proximidade e métricas de toques, rejeições e distância.
+- [x] Mantidos campos antigos para compatibilidade; sem mudança nos gates, sinais ou execução.
+- [x] Adicionada visualização de faixas agrupadas no gráfico com fallback aos níveis anteriores.
+- [x] Adicionados testes para clusters repetidos e séries sem pivôs confirmados.
+- [ ] PR #234 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/234
+- [ ] CI run `53133758320` ainda sem conclusão observada; não integrar nem publicar até unit-tests e web-e2e verdes e revisão final.
+- [ ] A validação estatística dos parâmetros (tolerância de 0,35%, pivô 2+2 candles e força por número de toques) ainda não foi realizada; manter como heurística experimental.
