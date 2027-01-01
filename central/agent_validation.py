@@ -83,6 +83,7 @@ def analyze_price_action(candles: list[dict[str, Any]] | None) -> dict[str, Any]
         "range_pct_20": round(range_pct, 4) if range_pct is not None else None,
         "support_zone": round(min(lows), 10),
         "resistance_zone": round(max(highs), 10),
+        "support_resistance_zones": _pivot_zone_summary(valid[-60:], current["close"]),
         "breakout": breakout,
         "last_candle_patterns": patterns,
         "pattern_confirmation": "last_closed_ohlc_candle",
@@ -97,6 +98,89 @@ def _finite(value: Any) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return number if math.isfinite(number) else None
+
+
+
+def _pivot_zone_summary(candles: list[dict[str, Any]], last_price: float) -> dict[str, Any]:
+    """Cluster confirmed two-sided swing pivots into nearby S/R zones.
+
+    A pivot is only counted after two candles have closed on its right. The
+    output is descriptive evidence, not a trade signal or institutional order
+    block. Clusters are selected by proximity first, then by repeated touches.
+    """
+    if len(candles) < 5 or last_price <= 0:
+        return {"support": None, "resistance": None, "method": "two-sided-pivots"}
+    tolerance = max(last_price * 0.0035, 1e-12)
+    candidates: dict[str, list[dict[str, float]]] = {"support": [], "resistance": []}
+    for index in range(2, len(candles) - 2):
+        row = candles[index]
+        left = candles[index - 2:index]
+        right = candles[index + 1:index + 3]
+        body = abs(row["close"] - row["open"])
+        lower_wick = min(row["open"], row["close"]) - row["low"]
+        upper_wick = row["high"] - max(row["open"], row["close"])
+        if (row["low"] <= min(item["low"] for item in left)
+                and row["low"] < min(item["low"] for item in right)
+                and row["low"] <= last_price):
+            candidates["support"].append({
+                "price": row["low"],
+                "rejection": 1.0 if lower_wick >= max(body, 1e-12) * 1.5 and row["close"] > row["low"] else 0.0,
+            })
+        if (row["high"] >= max(item["high"] for item in left)
+                and row["high"] > max(item["high"] for item in right)
+                and row["high"] >= last_price):
+            candidates["resistance"].append({
+                "price": row["high"],
+                "rejection": 1.0 if upper_wick >= max(body, 1e-12) * 1.5 and row["close"] < row["high"] else 0.0,
+            })
+
+    def choose(points: list[dict[str, float]], side: str) -> dict[str, Any] | None:
+        if not points:
+            return None
+        groups: list[list[dict[str, float]]] = []
+        for point in sorted(points, key=lambda item: item["price"]):
+            if not groups:
+                groups.append([point])
+                continue
+            center = sum(item["price"] for item in groups[-1]) / len(groups[-1])
+            if abs(point["price"] - center) <= tolerance:
+                groups[-1].append(point)
+            else:
+                groups.append([point])
+        eligible = [
+            group for group in groups
+            if (sum(item["price"] for item in group) / len(group) <= last_price if side == "support"
+                else sum(item["price"] for item in group) / len(group) >= last_price)
+        ]
+        if not eligible:
+            return None
+        selected = min(
+            eligible,
+            key=lambda group: (
+                abs(last_price - sum(item["price"] for item in group) / len(group)),
+                -len(group),
+            ),
+        )
+        prices = [item["price"] for item in selected]
+        center = sum(prices) / len(prices)
+        half_width = max((max(prices) - min(prices)) / 2, center * 0.0005)
+        return {
+            "low": round(min(min(prices), center - half_width), 10),
+            "high": round(max(max(prices), center + half_width), 10),
+            "center": round(center, 10),
+            "pivot_touches": len(selected),
+            "rejections": int(sum(item["rejection"] for item in selected)),
+            "distance_pct": round(abs(last_price - center) / last_price * 100, 4),
+            "strength": "moderate" if len(selected) >= 3 else "early",
+        }
+
+    return {
+        "support": choose(candidates["support"], "support"),
+        "resistance": choose(candidates["resistance"], "resistance"),
+        "method": "confirmed-two-sided-swing-pivots-clustered-within-0.35pct",
+        "candles_scanned": len(candles),
+        "confirmation": "two candles to the right of each pivot",
+    }
 
 
 def _close(actual: Any, expected: float, tolerance: float) -> bool:
