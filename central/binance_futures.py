@@ -137,9 +137,12 @@ def _parse_ticker_24h(payload: Any, symbol: str) -> dict[str, Any]:
 
 def fetch_futures_context(symbol: str) -> dict[str, Any]:
     """Fetch public USD-M mark/funding, open interest, order-book depth and 24h ticker."""
-    symbol = str(symbol or "").strip().upper()
-    if not SYMBOL_PATTERN.fullmatch(symbol):
+    requested_symbol = str(symbol or "").strip().upper()
+    if not SYMBOL_PATTERN.fullmatch(requested_symbol):
         raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
+    # Binance USD-M has no BTCBRL linear contract. Route BTC/BRL requests to
+    # the liquid BTCUSDT perpetual while keeping the quote-currency distinction explicit.
+    symbol = "BTCUSDT" if requested_symbol == "BTCBRL" else requested_symbol
     query = urlencode({"symbol": symbol})
     endpoints = {
         "mark": MARK_PRICE_URL + "?" + query,
@@ -220,7 +223,11 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
     if errors:
         limitations.append("Uma ou mais fontes públicas de futuros falharam ou foram rejeitadas: " + " | ".join(errors))
     return {
-        "status": status, "symbol": symbol, "market": "Binance USD-M Futures",
+        "status": status, "symbol": symbol, "requested_symbol": requested_symbol,
+        "contract_mapping": ({"requested": "BTCBRL", "contract": "BTCUSDT",
+            "reason": "Binance USD-M não oferece contrato linear BTCBRL; foi usado BTCUSDT. Preços e volumes permanecem em USDT, sem conversão cambial implícita."}
+            if requested_symbol == "BTCBRL" else None),
+        "market": "Binance USD-M Futures",
         "source": "Binance USD-M Futures public market-data API",
         "observed_at": datetime.now(timezone.utc).isoformat(),
         "mark_price": mark_price, "index_price": index_price,
@@ -238,4 +245,123 @@ def fetch_futures_context(symbol: str) -> dict[str, Any]:
             "ticker_24h": "available" if ticker_24h is not None else "unavailable",
         },
         "limitations": limitations, "execution": "disabled",
+    }
+
+
+def _rsi(values: list[float], period: int = 14) -> float | None:
+    if len(values) <= period:
+        return None
+    changes = [values[i] - values[i - 1] for i in range(1, len(values))]
+    gains = [max(change, 0.0) for change in changes]
+    losses = [max(-change, 0.0) for change in changes]
+    avg_gain = sum(gains[:period]) / period
+    avg_loss = sum(losses[:period]) / period
+    for gain, loss in zip(gains[period:], losses[period:]):
+        avg_gain = (avg_gain * (period - 1) + gain) / period
+        avg_loss = (avg_loss * (period - 1) + loss) / period
+    if avg_gain == 0 and avg_loss == 0:
+        return 50.0
+    if avg_loss == 0:
+        return 100.0
+    if avg_gain == 0:
+        return 0.0
+    return 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+
+
+def _parse_futures_klines(payload: Any, symbol: str, interval: str) -> dict[str, Any]:
+    if not isinstance(payload, list) or len(payload) < 51:
+        raise FuturesDataError(f"Histórico Futures insuficiente para {interval}; são necessários ao menos 51 candles.")
+    rows: list[dict[str, Any]] = []
+    try:
+        for raw in payload:
+            if not isinstance(raw, (list, tuple)) or len(raw) < 10:
+                raise ValueError("kline shape")
+            row = {
+                "open_time": _iso_ms(raw[0], "kline open time"),
+                "open": _finite_number(raw[1], "kline open", positive=True),
+                "high": _finite_number(raw[2], "kline high", positive=True),
+                "low": _finite_number(raw[3], "kline low", positive=True),
+                "close": _finite_number(raw[4], "kline close", positive=True),
+                "volume": _finite_number(raw[5], "kline volume", nonnegative=True),
+                "close_time": _iso_ms(raw[6], "kline close time"),
+                "quote_volume": _finite_number(raw[7], "kline quote volume", nonnegative=True),
+                "trades": int(raw[8]),
+                "taker_buy_volume": _finite_number(raw[9], "kline taker buy volume", nonnegative=True),
+            }
+            if row["high"] < max(row["open"], row["close"], row["low"]) or row["low"] > min(row["open"], row["close"], row["high"]):
+                raise ValueError("invalid OHLC ordering")
+            rows.append(row)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise FuturesDataError(f"OHLCV Futures inválido em {interval}.") from exc
+    # Binance includes the currently forming candle; exclude it from closed-candle signals.
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    closed = [row for row, raw in zip(rows, payload) if int(raw[6]) < now_ms]
+    if len(closed) < 51:
+        raise FuturesDataError(f"Histórico fechado Futures insuficiente para {interval}.")
+    closes = [row["close"] for row in closed]
+    volumes = [row["volume"] for row in closed]
+    latest = closed[-1]
+    sma20 = sum(closes[-20:]) / 20
+    sma50 = sum(closes[-50:]) / 50
+    avg_volume = sum(volumes[-20:]) / 20
+    volume_ratio = volumes[-1] / avg_volume if avg_volume > 0 else None
+    taker_buy_ratio = latest["taker_buy_volume"] / latest["volume"] if latest["volume"] > 0 else None
+    true_ranges = []
+    for i in range(1, len(closed)):
+        current, previous = closed[i], closed[i - 1]
+        true_ranges.append(max(current["high"] - current["low"],
+                               abs(current["high"] - previous["close"]),
+                               abs(current["low"] - previous["close"])))
+    atr14 = sum(true_ranges[-14:]) / 14 if len(true_ranges) >= 14 else None
+    bias = "altista" if latest["close"] > sma20 > sma50 else "baixista" if latest["close"] < sma20 < sma50 else "misto/lateral"
+    return {
+        "status": "available", "symbol": symbol, "interval": interval,
+        "closed_candles": len(closed), "last_closed_at": latest["close_time"],
+        "last_price": latest["close"], "sma20": round(sma20, 8), "sma50": round(sma50, 8),
+        "rsi14": round(_rsi(closes, 14), 2) if _rsi(closes, 14) is not None else None,
+        "atr14": round(atr14, 8) if atr14 is not None else None,
+        "volume": latest["volume"], "average_volume20": round(avg_volume, 8),
+        "volume_vs_avg20": round(volume_ratio, 3) if volume_ratio is not None else None,
+        "taker_buy_volume": latest["taker_buy_volume"],
+        "taker_buy_ratio": round(taker_buy_ratio, 4) if taker_buy_ratio is not None else None,
+        "support_20": min(row["low"] for row in closed[-20:]),
+        "resistance_20": max(row["high"] for row in closed[-20:]),
+        "bias": bias,
+        "limitations": ["Níveis são extremos dos últimos 20 candles fechados, não zonas institucionais.",
+                        "RSI, médias e ATR são indicadores descritivos; não constituem sinal isolado de entrada."],
+    }
+
+
+def fetch_futures_technical_context(symbol: str, intervals: tuple[str, ...] = ("15m", "1h", "4h", "1d")) -> dict[str, Any]:
+    """Fetch and independently summarize closed USD-M Futures candles across timeframes."""
+    requested_symbol = str(symbol or "").strip().upper()
+    if not SYMBOL_PATTERN.fullmatch(requested_symbol):
+        raise ValueError("Símbolo inválido. Use letras e números, por exemplo BTCUSDT.")
+    contract_symbol = "BTCUSDT" if requested_symbol == "BTCBRL" else requested_symbol
+    if not intervals or any(interval not in {"1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"} for interval in intervals):
+        raise ValueError("Timeframe Futures inválido.")
+    results: dict[str, Any] = {}
+    errors: list[str] = []
+    with ThreadPoolExecutor(max_workers=min(4, len(intervals))) as executor:
+        futures = {
+            interval: executor.submit(
+                _fetch_json,
+                BASE_URL + "/fapi/v1/klines?" + urlencode({"symbol": contract_symbol, "interval": interval, "limit": 100}),
+            )
+            for interval in intervals
+        }
+        for interval, future in futures.items():
+            try:
+                results[interval] = _parse_futures_klines(future.result(timeout=9), contract_symbol, interval)
+            except Exception as exc:
+                errors.append(f"{interval}: {str(exc)[:140]}")
+    if not results:
+        raise FuturesDataError("Nenhum timeframe técnico Futures pôde ser validado: " + " | ".join(errors))
+    return {
+        "status": "available" if not errors else "partial",
+        "requested_symbol": requested_symbol, "contract_symbol": contract_symbol,
+        "market": "Binance USD-M Futures", "quote_asset": "USDT",
+        "timeframes": results, "errors": errors,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "execution": "disabled",
     }
