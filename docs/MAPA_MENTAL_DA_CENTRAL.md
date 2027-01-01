@@ -2377,3 +2377,15 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Executar uma análise gráfica real após deploy e confirmar: (1) previsão no Neon; (2) outbox exportado; (3) marcador/entrada no mapa externo.
 - [ ] Confirmar reenvio automático em uma nova análise depois de uma falha temporária. Sem token configurado, os registros ficam em fila, mas não chegam ao GitHub.
 - Limite operacional: a tentativa automática ocorre em cada análise e em chamadas explícitas de reenvio; não há worker agendado independente nesta PR. Se o serviço ficar sem novas requisições, itens pendentes aguardam a próxima tentativa ou o endpoint de sync.
+
+## Publicação da PR #240 — 01/01/2027
+
+- [x] PR #240 integrada por squash; merge commit `5a48299bc8f8f43c46a5cd2b2ba6ae48df71df71`.
+- [x] CI no head final da PR: 656 testes unitários aprovados em 26,146s; job `web-e2e` concluído com sucesso, etapas de browser puladas por não haver alteração web.
+- [x] Gravação do snapshot e criação do evento de exportação agora são atômicas na mesma transação Neon.
+- [x] Atualizações de avaliação também geram eventos append-only atômicos ligados ao ID original.
+- [x] Mapa externo atualizado com o estado de implementação e evidências de merge/CI.
+- [ ] Deploy Render `dep-dcrqnc6i0phs73c94ha0` build concluído; aguardar estado `live` e health check.
+- [ ] Após deploy, verificar migração aditiva da tabela outbox no Neon e rotas autenticadas de status/sync.
+- [ ] Configurar no Render a variável secreta `CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN` (fine-grained, somente repositório `gs176814-sudo/central-obsidian`, Contents read/write).
+- [ ] Executar uma análise gráfica autenticada e confirmar registro Neon → outbox → GitHub; depois confirmar também evento de avaliação.
