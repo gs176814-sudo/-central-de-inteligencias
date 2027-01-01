@@ -78,7 +78,7 @@ class BinanceFuturesContextTests(unittest.TestCase):
         result=fetch_futures_context("BTC/BRL")
         self.assertEqual(result["requested_symbol"],"BTC/BRL")
         self.assertEqual(result["symbol"],"BTCUSDT")
-        self.assertIn("não possui contrato BTCBRL", result["quote_mapping_note"])
+        self.assertIn("não lista contrato BTCBRL", result["quote_mapping_note"])
 
     def test_closed_futures_candles_return_multitimeframe_evidence(self):
         rows=[]
