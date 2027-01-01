@@ -56,6 +56,33 @@ class AgentValidationTests(unittest.TestCase):
         self.assertIn(result["trend"], {"altista", "lateral", "baixista"})
         self.assertGreater(result["resistance_zone"], result["support_zone"])
 
+
+    def test_price_action_clusters_confirmed_swing_pivots(self):
+        candles = []
+        # Repeated swing lows around 98 and swing highs around 102.
+        values = [
+            (100, 101, 99, 100), (100, 101, 98, 99), (99, 101, 99, 100),
+            (100, 102, 99, 101), (101, 101, 99, 100), (100, 101, 98.05, 99),
+            (99, 102, 99, 101), (101, 101, 99, 100), (100, 102, 99, 101),
+            (101, 101, 99, 100), (100, 102, 98.02, 99), (99, 101, 99, 100),
+            (100, 102, 99, 101), (101, 101, 99, 100), (100, 101, 99, 100),
+        ]
+        for open_, high, low, close in values:
+            candles.append({"open": open_, "high": high, "low": low, "close": close, "volume": 10})
+        result = analyze_price_action(candles)
+        zones = result["support_resistance_zones"]
+        self.assertEqual(zones["method"], "confirmed-two-sided-swing-pivots-clustered-within-0.35pct")
+        self.assertIsNotNone(zones["support"])
+        self.assertGreaterEqual(zones["support"]["pivot_touches"], 2)
+        self.assertLessEqual(zones["support"]["low"], zones["support"]["center"])
+        self.assertGreaterEqual(zones["support"]["high"], zones["support"]["center"])
+
+    def test_pivot_zones_do_not_invent_levels_without_confirmed_pivots(self):
+        candles = [{"open": 100+i, "high": 101+i, "low": 99+i, "close": 100.5+i} for i in range(8)]
+        result = analyze_price_action(candles)
+        self.assertEqual(result["support_resistance_zones"]["support"], None)
+        self.assertEqual(result["support_resistance_zones"]["resistance"], None)
+
     def test_price_action_reports_insufficient_ohlc_instead_of_inventing_patterns(self):
         result = analyze_price_action([{"close": 100.0}, {"close": 101.0}])
         self.assertEqual(result["status"], "insufficient_ohlc")
