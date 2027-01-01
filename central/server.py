@@ -3241,9 +3241,15 @@ def binance_futures_context(
     symbol: str = Query(default="BTCUSDT", min_length=5, max_length=20),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Return public USD-M Futures mark price, funding rate and open interest."""
+    """Return public USD-M Futures derivatives context and technical candles."""
     try:
-        return fetch_futures_context(symbol)
+        context = fetch_futures_context(symbol)
+        try:
+            context["technical"] = fetch_futures_technical_context(symbol)
+        except (FuturesDataError, ValueError) as technical_exc:
+            context["technical"] = {"status": "unavailable", "timeframes": {},
+                                    "errors": [str(technical_exc)[:180]]}
+        return context
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FuturesDataError as exc:
