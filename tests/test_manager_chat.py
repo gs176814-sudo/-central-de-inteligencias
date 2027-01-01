@@ -185,6 +185,15 @@ class ManagerChatApiTests(unittest.TestCase):
         self.assertEqual(parsed["futures_symbol"], "BTCUSDT")
         self.assertEqual(parsed["candidates"], [])
 
+    def test_manager_market_parser_maps_btcbrl_to_listed_usdm_contract(self):
+        parsed = _parse_manager_market_request(
+            "Analise BTC/BRL no mercado Futures da Binance"
+        )
+        self.assertEqual(parsed["market_type"], "futures")
+        self.assertEqual(parsed["requested_symbol"], "BTC/BRL")
+        self.assertEqual(parsed["futures_symbol"], "BTCUSDT")
+        self.assertIn("não possui contrato USD-M direto", parsed["futures_quote_mapping_note"])
+
     def test_generic_opportunity_request_does_not_fall_back_to_stale_snapshot(self):
         response = self.client.post(
             "/api/chat",
