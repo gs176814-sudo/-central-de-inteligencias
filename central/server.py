@@ -1182,6 +1182,9 @@ class CentralStore:
         self.initialize()
         record_id, now = str(uuid.uuid4()), utc_now()
         encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        export_payload = {**data, "id": record_id, "created_at": now, "updated_at": now}
+        export_encoded = json.dumps(export_payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        export_event_id = f"analysis:{record_id}"
         with self.session() as db:
             db.execute(
                 "INSERT INTO market_forecasts(id, data, created_at, updated_at) VALUES (?, ?, ?, ?)",
@@ -1196,6 +1199,12 @@ class CentralStore:
                 "INSERT INTO audit_log(event, resource, record_id, occurred_at, details) "
                 "VALUES (?, ?, ?, ?, ?)",
                 ("market_forecast_created", "market_forecasts", record_id, now, details)
+            )
+            db.execute(
+                "INSERT INTO market_forecast_exports "
+                "(event_id, forecast_id, event_type, payload, status, attempts, created_at, updated_at) "
+                "VALUES (?, ?, 'analysis', ?, 'pending', 0, ?, ?)",
+                (export_event_id, record_id, export_encoded, now, now),
             )
         return {**data, "id": record_id, "created_at": now, "updated_at": now}
 
@@ -1378,7 +1387,23 @@ class CentralStore:
             row = db.execute(
                 "SELECT created_at FROM market_forecasts WHERE id = ?", (record_id,)
             ).fetchone()
-        self.enqueue_market_forecast_evaluation_export(record_id, data, now)
+            export_payload = {**data, "id": record_id, "updated_at": now}
+            export_encoded = json.dumps(
+                export_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
+            event_hash = hashlib.sha256(export_encoded.encode("utf-8")).hexdigest()[:20]
+            event_id = f"evaluation:{record_id}:{event_hash}"
+            event_payload = json.dumps(
+                {"event_type": "evaluation_update", "event_id": event_id, "forecast": export_payload},
+                ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+            )
+            db.execute(
+                "INSERT INTO market_forecast_exports "
+                "(event_id, forecast_id, event_type, payload, status, attempts, created_at, updated_at) "
+                "VALUES (?, ?, 'evaluation_update', ?, 'pending', 0, ?, ?) "
+                "ON CONFLICT (event_id) DO NOTHING",
+                (event_id, record_id, event_payload, now, now),
+            )
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def save_mt5_snapshot(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2982,7 +3007,6 @@ def _persist_market_analysis(
     forecast = build_market_forecast(snapshot, review)
     stored = configured_store().create_market_forecast(forecast)
     store = configured_store()
-    store.enqueue_market_forecast_export(stored)
     export_status = _sync_pending_market_forecast_exports(store, limit=5)
     review["forecast_record"] = {
         "id": stored["id"],
