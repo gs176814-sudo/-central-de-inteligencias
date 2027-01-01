@@ -35,11 +35,13 @@ def render_analysis_entry(record: dict) -> str:
     record_id = str(record.get("id") or "").strip()
     if not record_id:
         raise ValueError("Registro de análise sem ID persistente.")
-    snapshot = record.get("snapshot") if isinstance(record.get("snapshot"), dict) else {}
-    indicators = snapshot.get("indicators") if isinstance(snapshot.get("indicators"), dict) else {}
+    context = record.get("market_context") if isinstance(record.get("market_context"), dict) else {}
+    indicators = context.get("indicators") if isinstance(context.get("indicators"), dict) else {}
+    levels = context.get("levels") if isinstance(context.get("levels"), dict) else {}
     decision = record.get("decision_status") or "não_classificada"
-    direction = record.get("direction") or record.get("technical_direction") or "não informado"
-    source = record.get("market_data_source") or snapshot.get("market_data_source") or record.get("source") or "não informado"
+    decision_detail = record.get("decision") if isinstance(record.get("decision"), dict) else {}
+    direction = decision_detail.get("direction") or "não informado"
+    source = record.get("market_data_source") or record.get("source") or "não informado"
     lines = [
         f"<!-- central-forecast:{record_id} -->",
         f"### {_local_date(record.get('created_at') or record.get('observed_at'))} — {record.get('symbol', 'ativo não informado')} / {record.get('interval', 'timeframe não informado')}",
@@ -48,14 +50,15 @@ def render_analysis_entry(record: dict) -> str:
         f"- **Fonte/venue:** {source}",
         f"- **Decisão:** {decision}",
         f"- **Direção técnica:** {direction}",
-        f"- **Preço de referência:** {snapshot.get('price', record.get('reference_price', 'não informado'))}",
-        f"- **Último candle fechado:** {snapshot.get('last_candle_close_time', 'não informado')}",
+        f"- **Preço de referência:** {record.get('reference_price', 'não informado')}",
+        f"- **Último candle fechado:** {record.get('last_candle_close_time', 'não informado')}",
         "- **Indicadores registrados:**",
     ]
     indicator_labels = {
         "sma20": "SMA20", "sma50": "SMA50", "rsi14": "RSI14",
         "atr14": "ATR14", "volume_vs_avg20": "Volume relativo (média 20)",
-        "average_volume20": "Volume médio 20", "taker_buy_ratio_20": "Taker-buy ratio 20",
+        "average_volume20": "Volume médio 20", "volume_sma5_vs_avg20": "Volume SMA5 / média20",
+        "taker_buy_ratio_20": "Taker-buy ratio 20",
     }
     found = False
     for key, label in indicator_labels.items():
@@ -68,21 +71,28 @@ def render_analysis_entry(record: dict) -> str:
         ("support_zones", "Zonas de suporte"), ("resistance_zones", "Zonas de resistência"),
         ("support", "Suporte"), ("resistance", "Resistência"),
     ):
-        value = snapshot.get(key)
+        value = levels.get(key)
         if value is not None:
             lines.append(f"- **{label}:** {json.dumps(value, ensure_ascii=False, separators=(',', ':'))[:1200]}")
-    liquidity = snapshot.get("liquidity") if isinstance(snapshot.get("liquidity"), dict) else {}
+    liquidity = context.get("liquidity") if isinstance(context.get("liquidity"), dict) else {}
     if liquidity:
         for key, label in (
             ("spread_bps", "Spread (bps)"), ("depth_1pct", "Profundidade 1%"),
             ("imbalance", "Desequilíbrio do livro"), ("observed_at", "Livro observado em"),
+            ("reference_time_gap_seconds", "Defasagem candle/livro (s)"),
         ):
             if liquidity.get(key) is not None:
                 lines.append(f"- **{label}:** {liquidity[key]}")
-    rationale = str(record.get("manager_report") or record.get("rationale") or "")[:2500].strip()
+    rationale = str(decision_detail.get("reason") or "")[:1200].strip()
     if rationale:
         lines.extend(["", "**Justificativa consolidada**", "", rationale])
-    limitations = record.get("limitations") or snapshot.get("limitations") or []
+    roles = record.get("roles") if isinstance(record.get("roles"), list) else []
+    if roles:
+        lines.extend(["", "**Evidências dos agentes**", ""])
+        for role in roles[:6]:
+            if isinstance(role, dict) and role.get("finding"):
+                lines.append(f"- **{str(role.get('agent') or 'Agente')[:100]}:** {str(role['finding'])[:450]}")
+    limitations = record.get("limitations") or context.get("limitations") or []
     if limitations:
         lines.extend(["", "**Limitações da coleta**", ""])
         lines.extend(f"- {str(item)[:300]}" for item in limitations[:12])
