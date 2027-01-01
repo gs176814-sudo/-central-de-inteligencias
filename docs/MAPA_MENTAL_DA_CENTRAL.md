@@ -2356,3 +2356,24 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Ainda falta validar estatisticamente os indicadores e testar outros ativos. BTC é o único ativo confirmado por teste funcional do CEO.
 - [ ] Fonte CoinBoss não substitui o livro Futures: spread, profundidade, imbalance, fluxo agressor, funding e OI seguem indisponíveis quando Binance 451.
 - [ ] Não classificar a etapa completa de inteligência Futures enquanto não houver fontes auditáveis e atuais para microestrutura/derivativos e validação de precisão fora da amostra.
+
+## PR #240 — registro automático de todas as análises gráficas — em validação — 01/01/2027
+
+- [x] Identificado que `GET /api/market/agents` executava a análise sem gravar previsão; `POST` já gravava.
+- [x] PR #240 criada: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/240.
+- [x] Ambos os métodos GET e POST passam a gravar um snapshot de cada análise gráfica no diário operacional Neon.
+- [x] Criada tabela `market_forecast_exports` como outbox durável, com estado, tentativas, erro sanitizado, commit GitHub e timestamps.
+- [x] Criado módulo `central/analysis_export.py` para anexar cada registro ao mapa externo em Markdown, com marcador idempotente por ID; conflito concorrente é tentado novamente.
+- [x] O espelho inclui data/hora São Paulo, ativo, timeframe, fonte, decisão, preço, último candle, indicadores presentes, níveis, liquidez e evidências dos agentes; campos ausentes não são inventados.
+- [x] Falha/indisponibilidade GitHub não interrompe a análise: registro fica pendente no outbox. Neon permanece fonte operacional da verdade.
+- [x] Endpoints autenticados de status e reenvio: `GET /api/market/forecasts/exports` e `POST /api/market/forecasts/exports/sync`.
+- [x] Cada atualização de avaliação gera evento append-only separado, ligado ao ID da previsão original; o snapshot inicial não é sobrescrito no mapa externo.
+- [x] O outbox aceita eventos de análise e de avaliação; reenvio idempotente usa marcador exclusivo por evento.
+- [x] Acesso ao histórico de previsões também tenta reenviar até cinco eventos pendentes, além de cada nova análise e do endpoint explícito de sync.
+- [x] Testes adicionados para renderização, ausência de token, idempotência, escrita GitHub simulada, outbox e persistência via GET.
+- [ ] Aguardar CI completo da PR #240; corrigir todas as falhas antes de integrar.
+- [ ] Configurar no Render `CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN` com fine-grained token restrito ao repositório `gs176814-sudo/central-obsidian` e permissão Contents: Read and write. Não guardar token no código, no mapa ou no chat.
+- [ ] Integrar PR #240 e publicar no Render (AutoDeploy está desativado); confirmar health e rotas autenticadas.
+- [ ] Executar uma análise gráfica real após deploy e confirmar: (1) previsão no Neon; (2) outbox exportado; (3) marcador/entrada no mapa externo.
+- [ ] Confirmar reenvio automático em uma nova análise depois de uma falha temporária. Sem token configurado, os registros ficam em fila, mas não chegam ao GitHub.
+- Limite operacional: a tentativa automática ocorre em cada análise e em chamadas explícitas de reenvio; não há worker agendado independente nesta PR. Se o serviço ficar sem novas requisições, itens pendentes aguardam a próxima tentativa ou o endpoint de sync.
