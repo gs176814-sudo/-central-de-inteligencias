@@ -2280,30 +2280,27 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Próxima engenharia autônoma: evoluir extremos simples para zonas baseadas em pivôs, agrupamento, toques/rejeições e evidência estatística.
 
 
-## PR #234 — zonas de suporte/resistência por pivôs — em validação — 01/01/2027
+## PR #234 — zonas de suporte/resistência por pivôs — integrada — 01/01/2027
 
-- [x] Criada branch `feat/pivot-cluster-support-resistance-zones` a partir do merge da PR #233.
+- [x] PR #234 integrada via squash; merge commit `16a2aff8b3bb2653a39292b5287a44c519e8e133`.
+- [x] CI run `53133758320` (run #1039): `unit-tests` e `web-e2e` concluídos com sucesso.
 - [x] Implementada detecção de pivôs confirmados com dois candles à direita, agrupamento por proximidade e métricas de toques, rejeições e distância.
 - [x] Mantidos campos antigos para compatibilidade; sem mudança nos gates, sinais ou execução.
 - [x] Adicionada visualização de faixas agrupadas no gráfico com fallback aos níveis anteriores.
-- [x] Adicionados testes para clusters repetidos e séries sem pivôs confirmados.
-- [ ] PR #234 aberta: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/234
-- [ ] CI run `53133758320` ainda sem conclusão observada; não integrar nem publicar até unit-tests e web-e2e verdes e revisão final.
-- [ ] A validação estatística dos parâmetros (tolerância de 0,35%, pivô 2+2 candles e força por número de toques) ainda não foi realizada; manter como heurística experimental.
+- [x] Deploy ainda não realizado isoladamente; será publicado junto com a próxima integração validada.
+- [ ] Validação estatística dos parâmetros (tolerância de 0,35%, pivô 2+2 candles e força por número de toques); manter como heurística experimental até backtest fora da amostra.
 
+## PR #236 — roteamento BTC/BRL e análise técnica USD-M Futures — em validação — 01/01/2027
 
-
-## PR #235 — análise técnica de Binance USD-M Futures e roteamento BTC/BRL — em validação — 01/01/2027
-
-- [x] Confirmado por Exchange Information público que a Binance USD-M lista BTCUSDT Perpetual, mas não lista contrato BTCBRL Perpetual.
-- [x] Criada PR #235: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/235 — branch `feat/futures-brl-routing-technical-analysis`, head `049da3ab924954df343cadf2b76870c87868e935`.
-- [x] O pedido BTC/BRL é roteado para BTCUSDT Perpetual, com aviso explícito de que a cotação permanece em USDT; não inventar conversão para BRL.
-- [x] Implementada coleta de candles USD-M Futures fechados em 15m, 1h, 4h e 1d e cálculo de SMA20/50, RSI14 simples, estrutura, extremos de suporte/resistência, volume relativo à média de 20 candles e taker-buy ratio.
-- [x] Resposta do Gerente-Geral e painel Futures foram ampliados para mostrar contrato real, incompatibilidade de cotação e evidências técnicas multi-timeframe.
-- [x] Execução real permanece desabilitada; a mudança é somente para dados públicos de mercado.
-- [ ] CI run `53135667726` ainda estava em execução na última verificação; aguardar `unit-tests` e `web-e2e` verdes e revisar falhas antes de integrar.
-- [ ] Após CI, fazer revisão crítica do cálculo de candles fechados, indicadores e apresentação; integrar somente com evidência.
-- [ ] Publicar manualmente no Render (AutoDeploy OFF) após merge e validar endpoints.
+- [x] Causa raiz identificada: a Central encaminhava BTCBRL diretamente à API Binance USD-M, mas não existe contrato linear BTCBRL listado. A API exige um símbolo real de contrato; a falha conjunta de mark/funding e open interest era compatível com símbolo inválido, não prova de indisponibilidade geral da API pública.
+- [x] Criada PR #236: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/236 — branch `feat/futures-contract-routing-and-technical-analysis`, head `9d7b4ea3f57ea11bdd1153d62172de94e6ca7ed3`.
+- [x] Pedido BTC/BRL passa a ser roteado explicitamente para BTCUSDT; a resposta identifica o contrato real e mantém preço, volume e profundidade em USDT. Não há conversão cambial implícita nem uso de Spot como substituto.
+- [x] Implementada coleta de candles fechados Futures em 15m, 1h, 4h e 1d, com SMA20/SMA50, RSI14, ATR14, volume relativo, taker-buy ratio, extremos dos últimos 20 candles e viés técnico descritivo.
+- [x] Chat do Gerente-Geral e endpoint `/api/market/futures` preparados para expor o contexto de derivativos e os timeframes técnicos; execução real continua desabilitada.
+- [x] Testes adicionados para mapeamento BTCBRL → BTCUSDT, indicadores e candles fechados; testes do chat atualizados.
+- [ ] CI run `53135746481`: `web-e2e` passou; `unit-tests` ainda em execução na última consulta.
+- [ ] Revisar e corrigir qualquer falha de teste antes do merge; não publicar enquanto CI unitário não estiver verde.
+- [ ] Após merge, publicar manualmente no Render (AutoDeploy OFF) e verificar `/health`, `/api/market/futures?symbol=BTCUSDT` e análise do chat com BTC/BRL.
 - [ ] Adicionar fonte independente e verificável de USDT/BRL antes de apresentar qualquer preço convertido para reais.
-- [ ] Separar no produto elegibilidade de conta/execução da disponibilidade de dados públicos: a possibilidade de analisar dados públicos Futures não significa que uma conta brasileira esteja autorizada ou habilitada a operar Futuros na Binance.
-- Limitação: o mapeamento BTC/BRL → BTCUSDT é proxy analítico, não contrato BTCBRL, nem conversão cambial. Os indicadores são evidências técnicas heurísticas; não são estratégia validada nem garantia de rentabilidade.
+- [ ] Separar disponibilidade de dados públicos Futures de elegibilidade da conta e autorização de execução; nenhuma operação real deve ser enviada sem validação regulatória/operacional e aprovação explícita do CEO.
+- Limitação: BTC/BRL → BTCUSDT é mapeamento para o contrato negociável, não contrato BTCBRL nem conversão cambial. Indicadores técnicos são heurísticos e ainda precisam de validação estatística fora da amostra.
