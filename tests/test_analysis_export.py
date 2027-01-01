@@ -81,10 +81,12 @@ class AnalysisExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = CentralStore(f"{directory}/central.sqlite3")
             record = forecast_record()
-            store.enqueue_market_forecast_export(record)
+            record.pop("id")
+            created = store.create_market_forecast(record)
+            forecast_id = created["id"]
             pending = store.list_market_forecast_exports(pending_only=True)
             self.assertEqual(len(pending), 1)
-            self.assertEqual(pending[0]["payload"]["id"], record["id"])
+            self.assertEqual(pending[0]["payload"]["id"], forecast_id)
             updated = store.update_market_forecast_export(
                 pending[0]["event_id"], {"status": "exported", "commit_sha": "commit-sha"}
             )
@@ -94,7 +96,7 @@ class AnalysisExportTests(unittest.TestCase):
             evaluated = {**record, "evaluation_status": "completed",
                          "evaluation": {"1h": {"status": "evaluated", "observed_price": 96000,
                                                "return_pct": 1.05, "evaluated_at": "2027-01-01T13:00:00+00:00"}}}
-            store.enqueue_market_forecast_evaluation_export(record["id"], evaluated, "2027-01-01T13:00:00+00:00")
+            store.update_market_forecast(forecast_id, evaluated)
             events = store.list_market_forecast_exports(pending_only=True)
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["event_type"], "evaluation_update")
