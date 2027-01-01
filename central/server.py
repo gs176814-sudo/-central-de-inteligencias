@@ -1089,7 +1089,6 @@ class CentralStore:
                 "VALUES (?, ?, ?, ?, ?)",
                 (event, "paper_trades", record_id, now, details)
             )
-        self.enqueue_market_forecast_evaluation_export(record_id, data, now)
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def create_trade_proposal(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -1379,6 +1378,7 @@ class CentralStore:
             row = db.execute(
                 "SELECT created_at FROM market_forecasts WHERE id = ?", (record_id,)
             ).fetchone()
+        self.enqueue_market_forecast_evaluation_export(record_id, data, now)
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def save_mt5_snapshot(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -2970,8 +2970,15 @@ def _sync_pending_market_forecast_exports(store: CentralStore, limit: int = 5) -
             "exported": exported, "errors": errors[:5]}
 
 
-def _persist_market_analysis(snapshot: dict[str, Any], review: dict[str, Any]) -> dict[str, Any]:
+def _persist_market_analysis(
+    snapshot: dict[str, Any], review: dict[str, Any],
+    symbol: str | None = None, interval: str | None = None,
+) -> dict[str, Any]:
     """Persist every completed graphical review and enqueue its external mirror."""
+    if symbol:
+        snapshot.setdefault("symbol", symbol.strip().upper())
+    if interval:
+        snapshot.setdefault("interval", interval.strip().lower())
     forecast = build_market_forecast(snapshot, review)
     stored = configured_store().create_market_forecast(forecast)
     store = configured_store()
@@ -3000,7 +3007,7 @@ def run_multi_agent_market_review(
 ) -> dict[str, Any]:
     """Run, persist, and queue a review against the explicitly selected market source."""
     snapshot, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
-    _persist_market_analysis(snapshot, review)
+    _persist_market_analysis(snapshot, review, symbol, interval)
     return review
 
 
@@ -3015,7 +3022,7 @@ def create_market_agent_forecast(
 ) -> dict[str, Any]:
     """Run the review and persist its decision for later outcome evaluation."""
     snapshot, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
-    stored = _persist_market_analysis(snapshot, review)
+    stored = _persist_market_analysis(snapshot, review, symbol, interval)
     plan = review.get("trade_plan") or {}
     if plan.get("status") == "proposta":
         now = datetime.now(timezone.utc)
