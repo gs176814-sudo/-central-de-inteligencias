@@ -124,7 +124,7 @@ def _pivot_zone_summary(candles: list[dict[str, Any]], last_price: float) -> dic
                 and row["low"] <= last_price):
             candidates["support"].append({
                 "price": row["low"],
-                "rejection": 1.0 if lower_wick >= max(body, row["high"] - row["low"] * 0.0) * 0.5 and row["close"] > row["low"] else 0.0,
+                "rejection": 1.0 if lower_wick >= max(body, 1e-12) * 1.5 and row["close"] > row["low"] else 0.0,
             })
         if (row["high"] >= max(item["high"] for item in left)
                 and row["high"] > max(item["high"] for item in right)
