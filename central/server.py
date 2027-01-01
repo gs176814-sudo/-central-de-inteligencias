@@ -2998,7 +2998,7 @@ def run_multi_agent_market_review(
     venue: str | None = Query(default=None),
     _: str = Depends(require_ceo),
 ) -> dict[str, Any]:
-    """Run a read-only review against the explicitly selected market source."""
+    """Run, persist, and queue a review against the explicitly selected market source."""
     snapshot, review = _build_market_agent_review(symbol, interval, limit, source=source, venue=venue)
     _persist_market_analysis(snapshot, review)
     return review
@@ -3267,6 +3267,7 @@ def list_market_forecasts(
 ) -> dict[str, Any]:
     """Return a page of forecasts plus a bounded 1,000-record performance window."""
     store = configured_store()
+    export_sync = _sync_pending_market_forecast_exports(store, limit=5)
     items = store.list_market_forecasts(limit, offset)
     total = store.count_market_forecasts()
     window = store.list_market_forecasts(1000)
@@ -3276,6 +3277,7 @@ def list_market_forecasts(
         "offset": offset,
         "limit": limit,
         "has_more": offset + len(items) < total,
+        "external_export": export_sync,
         "performance_summary": summarize_forecast_performance(window),
         "summary": {
             "total": total,
