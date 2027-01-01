@@ -628,7 +628,9 @@ class CentralStore:
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS market_forecast_exports (
-                    forecast_id TEXT PRIMARY KEY,
+                    event_id TEXT PRIMARY KEY,
+                    forecast_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
                     payload TEXT NOT NULL,
                     status TEXT NOT NULL,
                     attempts INTEGER NOT NULL DEFAULT 0,
@@ -1087,6 +1089,7 @@ class CentralStore:
                 "VALUES (?, ?, ?, ?, ?)",
                 (event, "paper_trades", record_id, now, details)
             )
+        self.enqueue_market_forecast_evaluation_export(record_id, data, now)
         return {**data, "id": record_id, "created_at": row["created_at"], "updated_at": now}
 
     def create_trade_proposal(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -1222,25 +1225,48 @@ class CentralStore:
         return int(row["total"] or 0)
 
     def enqueue_market_forecast_export(self, forecast: dict[str, Any]) -> dict[str, Any]:
-        """Durably queue the immutable forecast payload for the external audit mirror."""
+        """Durably queue the immutable forecast snapshot for the external audit mirror."""
         if not isinstance(forecast, dict) or not forecast.get("id"):
             raise ValueError("Previsão sem ID para exportação.")
         self.initialize()
         now = utc_now()
+        forecast_id = str(forecast["id"])
+        event_id = f"analysis:{forecast_id}"
         payload = json.dumps(forecast, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         with self.session() as db:
             db.execute(
                 "INSERT INTO market_forecast_exports "
-                "(forecast_id, payload, status, attempts, created_at, updated_at) "
-                "VALUES (?, ?, 'pending', 0, ?, ?) ON CONFLICT (forecast_id) DO NOTHING",
-                (str(forecast["id"]), payload, now, now),
+                "(event_id, forecast_id, event_type, payload, status, attempts, created_at, updated_at) "
+                "VALUES (?, ?, 'analysis', ?, 'pending', 0, ?, ?) ON CONFLICT (event_id) DO NOTHING",
+                (event_id, forecast_id, payload, now, now),
             )
             row = db.execute(
-                "SELECT forecast_id, status, attempts, last_error, github_commit, exported_at "
-                "FROM market_forecast_exports WHERE forecast_id = ?",
-                (str(forecast["id"]),),
+                "SELECT event_id, forecast_id, event_type, status, attempts, last_error, github_commit, exported_at "
+                "FROM market_forecast_exports WHERE event_id = ?", (event_id,)
             ).fetchone()
         return dict(row)
+
+    def enqueue_market_forecast_evaluation_export(self, forecast_id: str, data: dict[str, Any], updated_at: str) -> None:
+        """Queue each distinct evaluation revision as an append-only event."""
+        if not isinstance(data, dict) or data.get("kind") != "market_forecast":
+            raise ValueError("Avaliação de previsão inválida para exportação.")
+        payload_data = {**data, "id": forecast_id, "updated_at": updated_at}
+        encoded = json.dumps(payload_data, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        event_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:20]
+        event_id = f"evaluation:{forecast_id}:{event_hash}"
+        payload = json.dumps(
+            {"event_type": "evaluation_update", "event_id": event_id, "forecast": payload_data},
+            ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+        )
+        now = utc_now()
+        with self.session() as db:
+            db.execute(
+                "INSERT INTO market_forecast_exports "
+                "(event_id, forecast_id, event_type, payload, status, attempts, created_at, updated_at) "
+                "VALUES (?, ?, 'evaluation_update', ?, 'pending', 0, ?, ?) "
+                "ON CONFLICT (event_id) DO NOTHING",
+                (event_id, forecast_id, payload, now, now),
+            )
 
     def list_market_forecast_exports(self, limit: int = 20, pending_only: bool = False) -> list[dict[str, Any]]:
         if not 1 <= limit <= 200:
@@ -1249,13 +1275,13 @@ class CentralStore:
         where = "WHERE status != 'exported'" if pending_only else ""
         with self.session() as db:
             rows = db.execute(
-                "SELECT forecast_id, payload, status, attempts, last_error, github_commit, "
-                "created_at, updated_at, exported_at FROM market_forecast_exports "
+                "SELECT event_id, forecast_id, event_type, payload, status, attempts, last_error, "
+                "github_commit, created_at, updated_at, exported_at FROM market_forecast_exports "
                 + where + " ORDER BY created_at ASC LIMIT ?", (limit,)
             ).fetchall()
         return [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
 
-    def update_market_forecast_export(self, forecast_id: str, result: dict[str, Any]) -> dict[str, Any] | None:
+    def update_market_forecast_export(self, event_id: str, result: dict[str, Any]) -> dict[str, Any] | None:
         if not isinstance(result, dict):
             raise ValueError("Resultado de exportação inválido.")
         self.initialize()
@@ -1268,13 +1294,13 @@ class CentralStore:
                 "UPDATE market_forecast_exports SET status = ?, attempts = attempts + ?, "
                 "last_error = ?, github_commit = COALESCE(?, github_commit), "
                 "updated_at = ?, exported_at = CASE WHEN ? = 'exported' THEN ? ELSE exported_at END "
-                "WHERE forecast_id = ?",
+                "WHERE event_id = ?",
                 (status_value, 0 if result.get("status") == "blocked_missing_token" else 1,
-                 detail or None, commit, now, status_value, now, forecast_id),
+                 detail or None, commit, now, status_value, now, event_id),
             )
             row = db.execute(
-                "SELECT forecast_id, status, attempts, last_error, github_commit, exported_at "
-                "FROM market_forecast_exports WHERE forecast_id = ?", (forecast_id,)
+                "SELECT event_id, forecast_id, event_type, status, attempts, last_error, github_commit, exported_at "
+                "FROM market_forecast_exports WHERE event_id = ?", (event_id,)
             ).fetchone()
         return dict(row) if row else None
 
@@ -2934,7 +2960,7 @@ def _sync_pending_market_forecast_exports(store: CentralStore, limit: int = 5) -
             result = append_analysis_to_github(item["payload"])
         except Exception as exc:
             result = {"status": "retry", "detail": f"{type(exc).__name__}: {str(exc)[:180]}"}
-        saved = store.update_market_forecast_export(item["forecast_id"], result)
+        saved = store.update_market_forecast_export(item["event_id"], result)
         if saved and saved["status"] == "exported":
             exported += 1
         elif result.get("detail"):
@@ -3217,7 +3243,7 @@ def market_forecast_export_status(
         "path": os.getenv("CENTRAL_ANALYSIS_LOG_GITHUB_PATH", "01 - Central de Inteligencias/Registro de Desempenho das Analises Graficas.md"),
         "token_configured": bool(os.getenv("CENTRAL_ANALYSIS_LOG_GITHUB_TOKEN", "").strip()),
         "items": [{key: item.get(key) for key in (
-            "forecast_id", "status", "attempts", "last_error", "github_commit",
+            "event_id", "forecast_id", "event_type", "status", "attempts", "last_error", "github_commit",
             "created_at", "updated_at", "exported_at"
         )} for item in items],
         "pending_in_page": pending,
