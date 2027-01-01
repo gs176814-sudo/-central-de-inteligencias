@@ -2304,3 +2304,37 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Adicionar fonte independente e verificável de USDT/BRL antes de apresentar qualquer preço convertido para reais.
 - [ ] Separar disponibilidade de dados públicos Futures de elegibilidade da conta e autorização de execução; nenhuma operação real deve ser enviada sem validação regulatória/operacional e aprovação explícita do CEO.
 - Limitação: BTC/BRL → BTCUSDT é mapeamento para o contrato negociável, não contrato BTCBRL nem conversão cambial. Indicadores técnicos são heurísticos e ainda precisam de validação estatística fora da amostra.
+
+
+## Atualização — PRs #237 e #238 integradas; fallback técnico CoinBoss publicado — 01/01/2027
+
+### Diagnóstico confirmado da Binance USD-M
+- [x] PR #237 integrada por squash: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/237; merge commit `cf649534a90362f01862655354391ec852f3dca5`.
+- [x] Correção mantém análise técnica independente quando mark/funding e open interest falham; erros são expostos sem interromper outras famílias de dados.
+- [x] Deploy Render `dep-dcrpmj2vcj2c7383nh00` LIVE; logs mostraram `/health` HTTP 200.
+- [x] Teste real do CEO para BTCUSDT confirmou contrato correto, mas HTTP 451 nos endpoints USD-M e candles 15m/1h/4h/1d. O mapeamento BTCBRL → BTCUSDT resolveu o símbolo, não a restrição de elegibilidade/região. Sem dados válidos, não foi calculada tendência, volume, liquidez ou entrada.
+- [x] Nenhuma ordem enviada; execução financeira desabilitada.
+- [ ] Não repetir o teste como se o símbolo fosse o único problema; manter HTTP 451 como restrição e não contornar.
+
+### PR #238 — contingência técnica CoinBoss
+- [x] PR #238 integrada por squash: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/238; merge commit `87a236c5ec617398fa01246135f35b92128d1549`.
+- [x] Adaptador `central/coinboss_futures.py`: API pública CoinBoss sem chave, somente GET, valida símbolo, resposta, OHLC, candles fechados e idade do último candle.
+- [x] Timeframes: 1h, 4h e 1d. 15m não é suportado pelo endpoint gratuito.
+- [x] Indicadores: SMA20/SMA50, RSI14, ATR14, volume relativo à média20 e extremos dos últimos 20 candles.
+- [x] Taker-buy fica null porque o endpoint não fornece agressão compradora. Volume é em unidades do ativo-base, não volume cotado em USD.
+- [x] Proveniência: rotulado CoinBoss. A documentação diz Binance USDT-M preferencial e OKX swap como fallback, mas o payload não expõe a venue por candle; não atribuir os dados a Binance ou OKX individualmente.
+- [x] Fallback só é consultado quando candles diretos Binance USD-M estão indisponíveis; os dois blocos permanecem separados.
+- [x] Nenhum fallback de livro de ofertas foi adicionado: cobertura de profundidade é parcial/freshness-sensitive. Livro, spread e profundidade permanecem indisponíveis quando Binance retorna 451.
+- [x] CI PR #238: `unit-tests` success; `web-e2e` job success, mas etapas reais de browser foram skipped por ausência de alterações web. Não contar E2E visual como executado.
+- [x] Render deploy `dep-dcrps6ss728c73djpqu0`, commit `87a236c5ec617398fa01246135f35b92128d1549`, LIVE em `2027-01-01T12:38:24Z`.
+- [x] Logs: `Application startup complete`, `GET /health` 200, `GET /` 200 e `Your service is live`.
+- [ ] Teste funcional autenticado do CEO: executar no chat `Análise de BTCUSDT em Futuros` e confirmar CoinBoss 1h/4h/1d, status, idade e limitações reais.
+- [ ] Se CoinBoss retornar stale, indisponível ou payload inválido, não gerar sinal.
+- [ ] Não generalizar cobertura de BTC para outros ativos sem teste.
+- [ ] Continuar procurando fonte gratuita de livro Futures com snapshots atuais, timestamp por venue e qualidade auditável.
+
+### Segurança e qualidade
+- [x] Nenhuma API key nova ou dado privado de conta exigido.
+- [x] Nenhum proxy, VPN, Worker ou troca de host para mascarar localização/contornar restrição Binance.
+- [x] Execução real permanece desabilitada; Futures são operados manualmente pelo usuário.
+- [ ] Não declarar análise CoinBoss operacionalmente validada até o teste autenticado retornar dados atuais no Render.
