@@ -2248,3 +2248,14 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [ ] Para Futuros/Margem/Opções, não habilitar chamadas nem sugerir uso por conta brasileira quando o produto não estiver disponível; não tentar contornar HTTP 451/403 com VPN, proxy ou troca de domínio para mascarar localização.
 - [ ] Diagnosticar Binance Spot separadamente, pois a restrição oficial de Futuros não prova que o acesso público Spot esteja indisponível. Validar no Render, por endpoint, com status HTTP e timestamp sanitizados.
 - [ ] Se Spot falhar por bloqueio regional ou de rede, preservar alternativa oficial OKX/Kraken com identificação explícita da corretora; nunca atribuir dados dessas fontes à Binance.
+
+
+## Evidência histórica específica — Binance API privada — 28/12/2026
+
+- [x] Teste da API privada Binance Spot `GET /api/v3/account` em modo somente leitura retornou HTTP 451, código Binance 0, mensagem: `Service unavailable from a restricted location according to 'b. Eligibility'`.
+- [x] O host oficial alternativo `api-gcp.binance.com` foi testado e também retornou HTTP 451; trocar o host não resolveu.
+- [x] Dados públicos Binance Spot estavam funcionando no teste histórico. Portanto, não generalizar a falha da API privada para todos os feeds públicos Spot.
+- [x] Não há evidência de que a API Key/Secret ou suas permissões tenham causado o HTTP 451; não regenerar nem substituir credenciais como tentativa de correção.
+- [x] Restrição explícita do CEO: não contornar bloqueio geográfico; confirmar elegibilidade com o suporte oficial Binance.
+- [ ] Aguardar confirmação da Binance sobre elegibilidade para API privada Spot da conta e região. Somente após eventual liberação oficial, repetir o teste autenticado.
+- [ ] Até lá: manter Binance Spot pública para dados de mercado quando disponível; conta privada marcada como bloqueada por elegibilidade; execução real desabilitada.
