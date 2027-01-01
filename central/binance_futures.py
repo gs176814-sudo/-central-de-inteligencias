@@ -192,10 +192,12 @@ def _parse_futures_klines(payload: Any, interval: str) -> dict[str, Any]:
 
 def _resolve_futures_symbol(requested: str) -> tuple[str, str | None]:
     """Resolve a user-facing BTC/BRL request to an actually listed USD-M contract."""
-    compact = str(requested or "").strip().upper().replace("/", "").replace("-", "")
-    if compact == "BTCBRL":
+    raw = str(requested or "").strip().upper()
+    if raw in {"BTC/BRL", "BTC-BRL", "BTCBRL"}:
         return "BTCUSDT", "Binance USD-M não lista contrato BTCBRL. A análise usa BTCUSDT perpetual; valores em USDT não equivalem a BTC/BRL. Conversão para BRL exige câmbio USDT/BRL independente."
-    return compact, None
+    # Do not silently normalize malformed pairs such as BTC/USDT; callers must
+    # pass a listed contract symbol or the one explicitly supported BRL alias.
+    return raw, None
 
 
 def fetch_futures_context(symbol: str) -> dict[str, Any]:
