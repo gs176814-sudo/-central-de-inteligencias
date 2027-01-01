@@ -2259,3 +2259,13 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] Restrição explícita do CEO: não contornar bloqueio geográfico; confirmar elegibilidade com o suporte oficial Binance.
 - [ ] Aguardar confirmação da Binance sobre elegibilidade para API privada Spot da conta e região. Somente após eventual liberação oficial, repetir o teste autenticado.
 - [ ] Até lá: manter Binance Spot pública para dados de mercado quando disponível; conta privada marcada como bloqueada por elegibilidade; execução real desabilitada.
+
+
+## Atualização de execução — PR #233 integrada e deploy iniciado — 01/01/2027
+
+- [x] PR #233 integrada via squash após CI verde no SHA `a2073c98e3ed3bb74d22e6a4e0c6229aec9d647d`; merge commit `3f25e0d70fe2f16068ac882ce8dad2119a8a016e`.
+- [x] CI run `53078808498`: `unit-tests` e `web-e2e` concluídos com sucesso; o E2E executou verificações responsivas e enviou capturas desktop/mobile.
+- [x] O gráfico de candles agora recebe os níveis observados de suporte/resistência e destaca consolidação heurística, sem alterar gates, sinais ou execução.
+- [ ] Deploy Render `dep-dcrp2bqvcj2c7381r370` iniciado para o merge commit; aguardar estado `live` e validar `/health` antes de marcar publicação concluída.
+- [ ] Melhorar a análise estrutural além dos extremos da janela: pivôs, agrupamento de zonas, toques/rejeições e validação histórica; overlays atuais não representam zonas institucionais confirmadas.
+- [ ] Validação autenticada do gráfico no dispositivo do CEO ainda pendente.
