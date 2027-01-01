@@ -3,7 +3,7 @@ import unittest
 from urllib.error import URLError
 from unittest.mock import patch
 
-from central.binance_futures import FuturesDataError, fetch_futures_context
+from central.binance_futures import FuturesDataError, fetch_futures_context, _parse_futures_klines
 
 
 class FakeResponse:
@@ -71,6 +71,28 @@ class BinanceFuturesContextTests(unittest.TestCase):
         self.assertEqual(result["data_quality"]["order_book"],"available")
         self.assertEqual(result["execution"],"disabled")
         self.assertTrue(result["limitations"])
+
+    @patch("central.binance_futures.urlopen")
+    def test_btcbrl_request_uses_listed_btcusdt_contract_and_discloses_quote_mapping(self, mocked):
+        mocked.side_effect=lambda request,timeout=6: response_for(request)
+        result=fetch_futures_context("BTC/BRL")
+        self.assertEqual(result["requested_symbol"],"BTC/BRL")
+        self.assertEqual(result["symbol"],"BTCUSDT")
+        self.assertIn("não possui contrato BTCBRL", result["quote_mapping_note"])
+
+    def test_closed_futures_candles_return_multitimeframe_evidence(self):
+        rows=[]
+        start=1760000000000
+        for i in range(60):
+            close=100+i*0.2
+            rows.append([start+i*3600000,"100",str(close+1),str(close-1),str(close),
+                         "10",start+(i+1)*3600000-1,"1000","100","6","600","0"])
+        result=_parse_futures_klines(rows,"1h")
+        self.assertEqual(result["status"],"available")
+        self.assertEqual(result["interval"],"1h")
+        self.assertEqual(result["structure"],"bullish")
+        self.assertGreater(result["taker_buy_ratio"],0.5)
+        self.assertGreater(result["volume_vs_20_average"],0)
 
     @patch("central.binance_futures.urlopen")
     def test_negative_funding_identifies_shorts_paying_longs(self, mocked):
