@@ -84,11 +84,19 @@ class AnalysisExportTests(unittest.TestCase):
             self.assertEqual(len(pending), 1)
             self.assertEqual(pending[0]["payload"]["id"], record["id"])
             updated = store.update_market_forecast_export(
-                record["id"], {"status": "exported", "commit_sha": "commit-sha"}
+                pending[0]["event_id"], {"status": "exported", "commit_sha": "commit-sha"}
             )
             self.assertEqual(updated["status"], "exported")
             self.assertEqual(updated["github_commit"], "commit-sha")
             self.assertEqual(store.list_market_forecast_exports(pending_only=True), [])
+            evaluated = {**record, "evaluation_status": "completed",
+                         "evaluation": {"1h": {"status": "evaluated", "observed_price": 96000,
+                                               "return_pct": 1.05, "evaluated_at": "2027-01-01T13:00:00+00:00"}}}
+            store.enqueue_market_forecast_evaluation_export(record["id"], evaluated, "2027-01-01T13:00:00+00:00")
+            events = store.list_market_forecast_exports(pending_only=True)
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["event_type"], "evaluation_update")
+            self.assertEqual(events[0]["payload"]["forecast"]["evaluation_status"], "completed")
 
 
 if __name__ == "__main__":
