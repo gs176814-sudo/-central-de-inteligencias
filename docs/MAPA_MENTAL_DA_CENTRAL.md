@@ -2397,3 +2397,12 @@ Segurança: alteração somente de leitura e simulação; nenhuma ordem real foi
 - [x] PR #241 criada: https://github.com/gs176814-sudo/-central-de-inteligencias/pull/241; adiciona `requests>=2.31.0` ao conjunto de dependências de produção.
 - [ ] CI da PR #241 ainda em execução; não integrar até o resultado final.
 - [ ] O deploy #240 permanece em `update_in_progress`; não marcar LIVE. Após merge da PR #241, publicar novamente a main e verificar startup/health 200.
+
+## PR #241 integrada — dependência de runtime — 01/01/2027
+
+- [x] PR #241 integrada por squash; merge commit `34bce79cde6ccc5f9f779f6b7e7f29a3af7d34f7`.
+- [x] `requests>=2.31.0` incluído em `requirements-central.txt`, que é o arquivo realmente instalado por `Dockerfile.central`.
+- [x] CI PR #241: 656 testes unitários aprovados em 27,077s; `web-e2e` success, verificações de browser puladas por não haver mudança de interface.
+- [x] Mapa externo atualizado com merge e evidências.
+- [ ] Deploy Render `dep-dcrqp19k9phs73c2a5cg` em fila; deploy anterior `dep-dcrqnc6i0phs73c94ha0` ainda aparece `update_in_progress`.
+- [ ] Confirmar nova instância, startup, health 200 e estado LIVE. Não declarar publicado antes dessa evidência.
