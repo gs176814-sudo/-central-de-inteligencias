@@ -999,6 +999,10 @@ class MarketApiRouteTests(unittest.TestCase):
         macro.assert_called_once()
         news.assert_called_once()
         review.assert_called_once()
+        history = self.client.get("/api/market/forecasts?limit=10", headers=self.headers)
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(history.json()["total_count"], 1)
+        self.assertEqual(history.json()["items"][0]["symbol"], "BTCUSDT")
 
 
     @patch("central.server._build_market_agent_review")
