@@ -166,6 +166,11 @@ def append_analysis_to_github(record: dict, token: str | None = None) -> dict:
             return {"status": "retry", "detail": "GitHub returned an invalid Markdown file payload"}
         if marker in existing:
             return {"status": "exported", "commit_sha": None, "already_present": True}
+        date_value = forecast.get("created_at") or forecast.get("observed_at") or forecast.get("updated_at")
+        date_key = _local_date(date_value)[:10]
+        date_marker = f"<!-- central-date:{date_key} -->"
+        if date_marker not in existing:
+            entry = f"{date_marker}\n## {date_key}\n\n{entry}"
         updated = existing.rstrip() + "\n\n" + entry
         payload = {
             "message": f"Registro gráfico automático: {forecast.get('symbol', 'ativo')} {forecast.get('interval', '')}".strip()[:120],
