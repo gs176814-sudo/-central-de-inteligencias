@@ -13,7 +13,7 @@ class CoinBossFuturesTests(unittest.TestCase):
     def _payload(self, interval="1h", count=100):
         duration_ms = {"1h": 3600000, "4h": 14400000, "1d": 86400000}[interval]
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-        start = now_ms - (count + 3) * duration_ms
+        start = now_ms - (count + 1) * duration_ms
         rows = []
         for index in range(count):
             close = 100 + index * 0.25
