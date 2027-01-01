@@ -36,6 +36,7 @@ class AnalysisExportTests(unittest.TestCase):
     def test_render_includes_date_asset_timeframe_source_and_indicators(self):
         rendered = render_analysis_entry(forecast_record())
         self.assertIn("BTCUSDT / 1h", rendered)
+        self.assertIn("2027-01-01", rendered)
         self.assertIn("CoinBoss public futures fallback", rendered)
         self.assertIn("SMA20: 94900", rendered)
         self.assertIn("RSI14: 54.2", rendered)
@@ -64,6 +65,7 @@ class AnalysisExportTests(unittest.TestCase):
         payload = put.call_args.kwargs["json"]
         decoded = base64.b64decode(payload["content"]).decode()
         self.assertIn("central-forecast:forecast-test-001", decoded)
+        self.assertIn("## 2027-01-01", decoded)
         self.assertEqual(payload["sha"], "blob-sha")
 
         get.return_value.json.return_value = {
